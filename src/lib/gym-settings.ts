@@ -19,6 +19,12 @@ export const SETTING_KEYS = [
   "currency",
   "receiptFooter",
   "expiryWarningDays",
+  "maxFrontDeskDiscountPercent",
+  "multi_branch_hq",
+  "member_app_otp",
+  "trainer_payroll",
+  "biometric_sync",
+  "leads_board",
 ] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 

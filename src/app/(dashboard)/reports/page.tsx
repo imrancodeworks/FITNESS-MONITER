@@ -10,36 +10,45 @@ export default async function ReportsPage() {
   await requirePageCapability("finance.view");
   const gym = await getCurrentGym();
 
-  const [memberships, payments] = await Promise.all([
-    prisma.membership.findMany({
+  const [membershipTotals, paymentTotals, paymentMethods, outstandingRows] = await Promise.all([
+    prisma.membership.aggregate({
       where: { gymId: gym.id },
-      include: { allocations: { where: { payment: { isReversed: false } } } }
+      _sum: { fee: true, admissionFee: true, discount: true },
     }),
-    prisma.payment.findMany({
-      where: { gymId: gym.id, isReversed: false }
-    })
+    prisma.payment.aggregate({
+      where: { gymId: gym.id, isReversed: false },
+      _sum: { amount: true },
+    }),
+    prisma.payment.groupBy({
+      by: ["method"],
+      where: { gymId: gym.id, isReversed: false },
+      _sum: { amount: true },
+    }),
+    prisma.$queryRaw<{ totalOutstanding: number }[]>`
+      SELECT
+        COALESCE(SUM(GREATEST(0, (m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0)) - COALESCE(alloc.paid, 0))), 0)::float AS "totalOutstanding"
+      FROM "Membership" m
+      LEFT JOIN (
+        SELECT pa."membershipId", SUM(pa.amount) AS paid
+        FROM "PaymentAllocation" pa
+        JOIN "Payment" p ON p.id = pa."paymentId"
+        WHERE p."isReversed" = false AND p."gymId" = ${gym.id}
+        GROUP BY pa."membershipId"
+      ) alloc ON alloc."membershipId" = m.id
+      WHERE m."gymId" = ${gym.id}`,
   ]);
 
-  let totalCharges = 0;
-  let totalOutstanding = 0;
-  
-  memberships.forEach(m => {
-    const totalDue = m.fee + (m.admissionFee || 0) - (m.discount || 0);
-    const totalPaid = m.allocations.reduce((sum, a) => sum + a.amount, 0);
-    totalCharges += totalDue;
-    
-    const balance = totalDue - totalPaid;
-    if (balance > 0) {
-      totalOutstanding += balance;
-    }
-  });
+  const totalCharges =
+    (membershipTotals._sum.fee ?? 0) +
+    (membershipTotals._sum.admissionFee ?? 0) -
+    (membershipTotals._sum.discount ?? 0);
+  const totalCollected = paymentTotals._sum.amount ?? 0;
+  const totalOutstanding = outstandingRows[0]?.totalOutstanding ?? 0;
 
-  const totalCollected = payments.reduce((sum, p) => sum + p.amount, 0);
-
-  const paymentsByMethod = payments.reduce((acc, p) => {
-    acc[p.method] = (acc[p.method] || 0) + p.amount;
-    return acc;
-  }, {} as Record<string, number>);
+  const paymentsByMethod: Record<string, number> = {};
+  for (const pm of paymentMethods) {
+    paymentsByMethod[pm.method] = pm._sum.amount ?? 0;
+  }
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">

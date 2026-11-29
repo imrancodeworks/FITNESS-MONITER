@@ -33,6 +33,7 @@ import { cn } from "@/lib/utils";
 import { logout } from "@/app/actions/auth";
 import BranchSwitcher, { type BranchOption } from "@/components/BranchSwitcher";
 import { ROLE_LABELS, can, type Capability, type RoleValue } from "@/lib/permissions";
+import type { FeatureFlag } from "@/lib/feature-flags";
 
 type IconType = ComponentType<SVGProps<SVGSVGElement> & { className?: string }>;
 
@@ -44,6 +45,8 @@ interface NavLink {
   badge?: "deniedToday" | "leadsFollowUp";
   /** Hidden unless the signed-in role has this capability. */
   cap?: Capability;
+  /** Hidden if this feature flag is disabled for the gym. */
+  feature?: FeatureFlag;
 }
 
 interface NavSection {
@@ -55,7 +58,7 @@ const navigation: NavSection[] = [
   {
     title: "Main",
     links: [
-      { name: "Chain HQ", href: "/hq", icon: Network, cap: "hq.view" },
+      { name: "Chain HQ", href: "/hq", icon: Network, cap: "hq.view", feature: "multi_branch_hq" },
       { name: "Dashboard", href: "/", icon: LayoutDashboard },
       { name: "All Members", href: "/members", icon: Users },
       { name: "Add Member", href: "/members/new", icon: UserPlus },
@@ -65,7 +68,7 @@ const navigation: NavSection[] = [
   {
     title: "Growth",
     links: [
-      { name: "Leads CRM", href: "/leads", icon: Kanban, badge: "leadsFollowUp" },
+      { name: "Leads CRM", href: "/leads", icon: Kanban, badge: "leadsFollowUp", feature: "leads_board" },
       { name: "Trainers & PT", href: "/trainers", icon: Award },
     ],
   },
@@ -89,7 +92,7 @@ const navigation: NavSection[] = [
     title: "Business",
     links: [
       { name: "Reports & Analytics", href: "/reports", icon: BarChart3, cap: "finance.view" },
-      { name: "Trainer Payroll", href: "/reports/trainers", icon: Wallet, cap: "payroll.view" },
+      { name: "Trainer Payroll", href: "/reports/trainers", icon: Wallet, cap: "payroll.view", feature: "trainer_payroll" },
     ],
   },
   {
@@ -198,11 +201,28 @@ export interface SidebarBranches {
   options: BranchOption[];
 }
 
-export function Sidebar({ gym, user, branches }: { gym: SidebarGym; user: SidebarUser; branches: SidebarBranches | null }) {
+export function Sidebar({
+  gym,
+  user,
+  branches,
+  features,
+}: {
+  gym: SidebarGym;
+  user: SidebarUser;
+  branches: SidebarBranches | null;
+  features?: Record<FeatureFlag, boolean>;
+}) {
   const pathname = usePathname();
-  // Role masking: drop links (and then empty sections) the role cannot use.
+  // Role & feature flag masking: drop links (and then empty sections).
   const visibleNav = navigation
-    .map((section) => ({ ...section, links: section.links.filter((l) => !l.cap || can(user.role, l.cap)) }))
+    .map((section) => ({
+      ...section,
+      links: section.links.filter((l) => {
+        if (l.cap && !can(user.role, l.cap)) return false;
+        if (l.feature && features && features[l.feature] === false) return false;
+        return true;
+      }),
+    }))
     .filter((section) => section.links.length > 0);
   const [isOpen, setIsOpen] = useState(false);
   const current = activeHref(pathname);
@@ -231,6 +251,8 @@ export function Sidebar({ gym, user, branches }: { gym: SidebarGym; user: Sideba
 
   const close = () => setIsOpen(false);
 
+  const showBranches = Boolean(branches && branches.options.length > 1 && features?.multi_branch_hq !== false);
+
   const content = (
     <>
       <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-800/80 px-5">
@@ -245,7 +267,7 @@ export function Sidebar({ gym, user, branches }: { gym: SidebarGym; user: Sideba
         </button>
       </div>
 
-      {branches && branches.options.length > 1 ? (
+      {showBranches && branches ? (
         <BranchSwitcher branches={branches.options} activeGymId={branches.activeGymId} organizationName={branches.organizationName} />
       ) : (
         <GymBadge gym={gym} onNavigate={close} linkToSettings={can(user.role, "settings.manage")} />

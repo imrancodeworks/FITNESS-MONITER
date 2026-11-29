@@ -3,7 +3,9 @@ import { connection } from "next/server";
 import { 
   updateAdmissionFee, 
   updatePaymentSettings, 
-  addMembershipPlan 
+  addMembershipPlan,
+  updateFeatureSettings,
+  updateDiscountCap
 } from "@/app/actions/settings";
 import { Save, Plus } from "lucide-react";
 import EditablePlanRow from "@/components/EditablePlanRow";
@@ -101,6 +103,68 @@ export default async function SettingsPage() {
               </div>
               <button type="submit" className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-10 px-4">
                 <Save className="mr-2 h-4 w-4" /> Save Payment Methods
+              </button>
+            </form>
+          </section>
+
+          {/* Section 6: Front-Desk Discount Cap */}
+          <section className="bg-card text-card-foreground border border-border rounded-xl shadow-sm">
+            <div className="p-6 border-b border-border/50">
+              <h2 className="text-xl font-semibold">Front-Desk Discount Cap</h2>
+            </div>
+            <form action={updateDiscountCap} className="p-6 space-y-4">
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Max Discount Percent (%)</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  max="100"
+                  name="maxFrontDeskDiscountPercent"
+                  defaultValue={settings.maxFrontDeskDiscountPercent ?? ""}
+                  placeholder="e.g. 10 (leave empty for unlimited)"
+                  className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Front Desk staff cannot grant discounts above this percentage. Managers and Owners remain unrestricted.
+                </p>
+              </div>
+              <button type="submit" className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-10 px-4">
+                <Save className="mr-2 h-4 w-4" /> Save Discount Cap
+              </button>
+            </form>
+          </section>
+
+          {/* Section 7: Per-Gym Feature Flags */}
+          <section className="bg-card text-card-foreground border border-border rounded-xl shadow-sm">
+            <div className="p-6 border-b border-border/50">
+              <h2 className="text-xl font-semibold">Module Feature Flags</h2>
+            </div>
+            <form action={updateFeatureSettings} className="p-6 space-y-4">
+              <div className="space-y-3">
+                <div className="flex items-center space-x-2">
+                  <input type="checkbox" id="multi_branch_hq" name="multi_branch_hq" value="true" defaultChecked={settings.multi_branch_hq !== 'false'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
+                  <label htmlFor="multi_branch_hq" className="text-sm font-medium">Multi-Branch HQ Dashboard</label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <input type="checkbox" id="member_app_otp" name="member_app_otp" value="true" defaultChecked={settings.member_app_otp !== 'false'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
+                  <label htmlFor="member_app_otp" className="text-sm font-medium">Member App &amp; WhatsApp OTP</label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <input type="checkbox" id="trainer_payroll" name="trainer_payroll" value="true" defaultChecked={settings.trainer_payroll !== 'false'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
+                  <label htmlFor="trainer_payroll" className="text-sm font-medium">Trainer Payroll &amp; Commissions</label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <input type="checkbox" id="biometric_sync" name="biometric_sync" value="true" defaultChecked={settings.biometric_sync !== 'false'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
+                  <label htmlFor="biometric_sync" className="text-sm font-medium">Biometric Turnstile Sync (ADMS)</label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <input type="checkbox" id="leads_board" name="leads_board" value="true" defaultChecked={settings.leads_board !== 'false'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
+                  <label htmlFor="leads_board" className="text-sm font-medium">Leads Kanban CRM Board</label>
+                </div>
+              </div>
+              <button type="submit" className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-10 px-4">
+                <Save className="mr-2 h-4 w-4" /> Save Module Flags
               </button>
             </form>
           </section>

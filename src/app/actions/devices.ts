@@ -10,6 +10,7 @@ import { enqueueAccessCommands, generateDeviceKey, syncMemberAccess } from "@/li
 import { derivedAccessStatus, evaluateAccess } from "@/lib/access";
 import { accessMemberInclude } from "@/lib/devices";
 import { audit } from "@/lib/audit";
+import { assertFeatureForAction } from "@/lib/feature-flags";
 
 export interface FormState {
   ok?: boolean;
@@ -32,6 +33,7 @@ const deviceSchema = z.object({
 export async function addDevice(_prev: FormState, fd: FormData): Promise<FormState> {
   const ctx = await requireCapability("devices.manage");
   const gym = await getCurrentGym();
+  await assertFeatureForAction(gym.id, "biometric_sync");
   const parsed = deviceSchema.safeParse({
     serialNumber: text(fd, "serialNumber").toUpperCase(),
     deviceName: text(fd, "deviceName"),
@@ -72,6 +74,7 @@ export async function addDevice(_prev: FormState, fd: FormData): Promise<FormSta
 async function ownDevice(deviceId: string) {
   const ctx = await requireCapability("devices.manage");
   const gym = await getCurrentGym();
+  await assertFeatureForAction(gym.id, "biometric_sync");
   const device = await prisma.biometricDevice.findFirst({ where: { id: deviceId, gymId: gym.id } });
   if (!device) throw new Error("Device not found");
   return { ctx, gym, device };

@@ -73,7 +73,7 @@ export async function membersByPhone(national: string) {
   if (!rows.length) return [];
   return prisma.member.findMany({
     where: { id: { in: rows.map((r) => r.id) } },
-    select: { id: true, fullName: true, memberId: true, gym: { select: { name: true, branchCode: true } } },
+    select: { id: true, fullName: true, memberId: true, gymId: true, gym: { select: { id: true, name: true, branchCode: true } } },
   });
 }
 

@@ -1,0 +1,28 @@
+[Unit]
+Description=Gym CRM Next.js Standalone Web Server
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=gymcrm
+Group=gymcrm
+WorkingDirectory=/srv/gym-crm
+EnvironmentFile=/etc/gym-crm/env
+Environment=NODE_ENV=production
+Environment=PORT=3060
+Environment=HOSTNAME=127.0.0.1
+ExecStart=/usr/bin/node /srv/gym-crm/.next/standalone/server.js
+Restart=always
+RestartSec=5s
+MemoryMax=900M
+NoNewPrivileges=true
+PrivateTmp=true
+
+# Logging to journald
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=gym-crm-web
+
+[Install]
+WantedBy=multi-user.target

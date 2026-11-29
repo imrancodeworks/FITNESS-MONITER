@@ -22,6 +22,7 @@ const SELF_AUTHENTICATED_PREFIXES = [
   '/api/iclock',
   '/api/hardware/',
   '/api/kiosk/scan',
+  '/api/health',
   // Member app (PWA): own OTP / signed-link auth, plus its public assets.
   '/m',
   '/manifest.json',

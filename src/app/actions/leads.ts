@@ -8,6 +8,7 @@ import { getCurrentGymId } from "@/lib/gym";
 import { normalizeIndianPhone } from "@/lib/phone";
 import { parseIstTimestamp } from "@/lib/time";
 import { LEAD_SOURCES, LEAD_STATUSES, type LeadStatusValue } from "@/lib/crm";
+import { assertFeatureForAction } from "@/lib/feature-flags";
 
 export interface LeadFormState {
   ok?: boolean;
@@ -42,6 +43,7 @@ const createSchema = z.object({
 export async function createLead(_prev: LeadFormState, fd: FormData): Promise<LeadFormState> {
   await requireCapability("desk.operate");
   const gymId = await getCurrentGymId();
+  await assertFeatureForAction(gymId, "leads_board");
 
   const parsed = createSchema.safeParse({
     name: text(fd, "name"),
@@ -130,6 +132,7 @@ export async function updateLeadStatus(
 ): Promise<LeadActionResult> {
   await requireCapability("desk.operate");
   const gymId = await getCurrentGymId();
+  await assertFeatureForAction(gymId, "leads_board");
   const parsed = moveSchema.safeParse({ status, ...extra });
   if (!parsed.success) return { ok: false, error: "Invalid status change." };
   if (status === "WON") return { ok: false, error: "Use “Convert to member” to mark a lead as won." };

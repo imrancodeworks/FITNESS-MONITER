@@ -115,7 +115,7 @@ model User {
   paymentsRecorded Payment[]
   auditLogs        AuditLog[]
 
-  @@index([gymId])
+  @@index([gymId, isActive])
 }
 
 model Member {
@@ -156,7 +156,9 @@ model Member {
   @@unique([gymId, biometricId])
   @@unique([gymId, accessCardNo])
   @@unique([gymId, phoneNumber])
-  @@index([gymId])
+  @@index([gymId, isArchived, createdAt])
+  @@index([gymId, accessStatus])
+  @@index([gymId, createdAt])
 }
 
 model MembershipPlan {
@@ -174,7 +176,7 @@ model MembershipPlan {
 
   memberships Membership[]
 
-  @@index([gymId])
+  @@index([gymId, isActive])
 }
 
 model Membership {
@@ -203,7 +205,9 @@ model Membership {
   idempotencyKey String?
 
   @@unique([gymId, idempotencyKey])
-  @@index([gymId])
+  @@index([gymId, endDate])
+  @@index([gymId, memberId, endDate])
+  @@index([gymId, startDate])
 }
 
 model Payment {
@@ -253,8 +257,9 @@ model Payment {
 
   @@unique([gymId, idempotencyKey])
   @@unique([gymId, utrKey])
-  @@index([gymId])
-  @@index([gymId, date])
+  @@index([gymId, isReversed, createdAt])
+  @@index([gymId, isReversed, date])
+  @@index([gymId, memberId, createdAt])
   @@index([ptPackageId])
 }
 
@@ -266,6 +271,9 @@ model PaymentAllocation {
   membership   Membership @relation(fields: [membershipId], references: [id])
   amount       Float
   createdAt    DateTime   @default(now())
+
+  @@index([paymentId])
+  @@index([membershipId])
 }
 
 /// Append-only: a database trigger rejects every UPDATE and DELETE.
@@ -290,6 +298,7 @@ model AuditLog {
 
   @@index([gymId, createdAt])
   @@index([memberId, createdAt])
+  @@index([createdAt])
 }
 
 model Attendance {
@@ -313,6 +322,8 @@ model Attendance {
   @@unique([gymId, externalId])
   @@index([gymId, date])
   @@index([gymId, verifiedStatus, checkIn])
+  @@index([gymId, checkIn])
+  @@index([gymId, memberId, checkIn])
   @@index([memberId, checkIn])
 }
 
@@ -336,7 +347,7 @@ model BiometricDevice {
 
   commands DeviceCommand[]
 
-  @@index([gymId])
+  @@index([gymId, isEnabled])
 }
 
 /// Commands queued for a device, delivered via ADMS GET /iclock/getrequest as
@@ -473,6 +484,7 @@ model Lead {
   @@index([gymId, status])
   @@index([gymId, phone])
   @@index([gymId, trialDate])
+  @@index([gymId, createdAt])
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -498,7 +510,7 @@ model Trainer {
   ptLogs     PTSessionLog[]
   user       User?
 
-  @@index([gymId])
+  @@index([gymId, isActive])
 }
 
 /// A PT package sold to a member (e.g. 12 / 24 / 36 sessions).
@@ -525,6 +537,7 @@ model PersonalTrainingSession {
 
   @@index([gymId, status])
   @@index([trainerId, startDate])
+  @@index([gymId, memberId])
 }
 
 /// One delivered PT session; commission is credited per session.
@@ -563,6 +576,7 @@ model MemberOtp {
   createdAt  DateTime  @default(now())
 
   @@index([phone, createdAt])
+  @@index([expiresAt])
 }
 
 /// Per-gym key/value settings (admission fee, receipt footer, expiry window…).
@@ -605,4 +619,5 @@ model JobRun {
 
   @@unique([job, runKey])
   @@index([job, startedAt])
+  @@index([status, startedAt])
 }

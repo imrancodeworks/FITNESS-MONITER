@@ -4,6 +4,7 @@ import { staffForRoute } from "@/lib/auth-guard";
 import { getCurrentGym } from "@/lib/gym";
 import { istMonthRange, trainerMonthStats } from "@/lib/trainer-stats";
 import { round2 } from "@/lib/payments";
+import { guardFeatureForApi } from "@/lib/feature-flags";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,9 @@ export async function GET(req: NextRequest) {
 
   try {
     const gym = await getCurrentGym();
+    const guard = await guardFeatureForApi(gym.id, "trainer_payroll");
+    if (guard) return guard;
+
     const range = istMonthRange(req.nextUrl.searchParams.get("month") ?? undefined);
     const rows = await trainerMonthStats(gym.id, range);
 

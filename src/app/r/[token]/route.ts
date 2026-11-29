@@ -17,10 +17,25 @@ export async function GET(_req: NextRequest, ctx: RouteContext<"/r/[token]">) {
     paymentId = verifyReceiptToken(decodeURIComponent(token));
   } catch (error) {
     log.error("r.token", "Receipt link verification unavailable", error);
-    return new NextResponse("Receipt links are not configured.", { status: 503 });
+    return new NextResponse("Receipt links are not configured.", {
+      status: 503,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
   }
   if (!paymentId) {
-    return new NextResponse("Receipt not found", { status: 404, headers: { "X-Robots-Tag": "noindex" } });
+    return new NextResponse("Receipt not found", {
+      status: 404,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+        "X-Robots-Tag": "noindex",
+      },
+    });
   }
 
   try {

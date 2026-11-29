@@ -6,6 +6,7 @@ import { getCurrentGym } from "@/lib/gym";
 import { needsFollowUpToday, type LeadDTO } from "@/lib/crm";
 import { istDateKey } from "@/lib/time";
 import LeadsBoard from "@/components/leads/LeadsBoard";
+import { requireFeatureForPage } from "@/lib/feature-flags";
 
 const CLOSED_LEAD_WINDOW_DAYS = 45;
 
@@ -16,6 +17,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
   const sp = await searchParams;
   const view = sp.view === "table" ? "table" : "kanban";
   const gym = await getCurrentGym();
+  await requireFeatureForPage(gym.id, "leads_board");
   const now = new Date();
   const closedSince = new Date(now.getTime() - CLOSED_LEAD_WINDOW_DAYS * 24 * 60 * 60 * 1000);
 
@@ -28,9 +30,9 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
       },
       orderBy: [{ trialDate: "asc" }, { createdAt: "desc" }],
       include: { assignedTrainer: { select: { name: true } } },
-      take: 500,
+      take: 100,
     }),
-    prisma.trainer.findMany({ where: { gymId: gym.id, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    prisma.trainer.findMany({ where: { gymId: gym.id, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true }, take: 100 }),
     prisma.lead.count({
       where: { gymId: gym.id, status: "WON", updatedAt: { gte: new Date(`${istDateKey(now).slice(0, 7)}-01T00:00:00+05:30`) } },
     }),

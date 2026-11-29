@@ -12,6 +12,7 @@ import { ptBalance } from "@/lib/crm";
 import { istDateKey } from "@/lib/time";
 import { istMonthRange, trainerMonthStats } from "@/lib/trainer-stats";
 import { cn } from "@/lib/utils";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 import { toggleTrainerActive } from "@/app/actions/trainers";
 import { CancelPackageButton, EmptyTrainers, SessionPunchButton, TrainerToolbar } from "@/components/trainers/TrainerActions";
 
@@ -19,8 +20,8 @@ export default async function TrainersPage() {
   await connection();
   const ctx = await requirePageCapability("pt.sell");
   const canManage = can(ctx.role, "pt.manage");
-  const canPayroll = can(ctx.role, "payroll.view");
   const gymId = await getCurrentGymId();
+  const canPayroll = can(ctx.role, "payroll.view") && (await isFeatureEnabled(gymId, "trainer_payroll"));
   const now = new Date();
   const month = istMonthRange(undefined, now);
 
@@ -30,15 +31,18 @@ export default async function TrainersPage() {
       where: { gymId, isActive: true },
       orderBy: { name: "asc" },
       select: { id: true, name: true, ptCommissionPercent: true },
+      take: 100,
     }),
     prisma.member.findMany({
       where: { gymId, isArchived: false },
       orderBy: { fullName: "asc" },
       select: { id: true, fullName: true, memberId: true },
+      take: 100,
     }),
     prisma.personalTrainingSession.findMany({
       where: { gymId, status: "ACTIVE" },
       orderBy: { endDate: "asc" },
+      take: 100,
       include: {
         member: { select: { id: true, fullName: true, memberId: true } },
         trainer: { select: { name: true } },

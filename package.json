@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "next dev -p 3060",
     "build": "next build",
+    "postbuild": "node scripts/copy-standalone-assets.js",
+    "build:vps": "next build",
     "start": "next start",
     "lint": "eslint",
     "postinstall": "prisma generate",
@@ -12,7 +14,8 @@
     "db:migrate:status": "prisma migrate status",
     "job:daily-maintenance": "tsx scripts/jobs/run-job.ts daily-maintenance",
     "job:biometric-sync": "tsx scripts/jobs/run-job.ts biometric-sync",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:security": "tsx --test tests/**/*.test.ts"
   },
   "prisma": {
     "seed": "node prisma/seed.js"

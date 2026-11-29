@@ -6,39 +6,71 @@ import { connection } from "next/server";
 import { getCurrentGym } from "@/lib/gym";
 import { PAYMENT_MODE_LABELS, formatINR, membershipBalance } from "@/lib/payments";
 import { rejectPaymentClaim } from "@/app/actions/pay-claim";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
-export default async function PaymentsPage() {
+export default async function PaymentsPage({ searchParams }: PageProps<"/payments">) {
   await connection();
   // Role check on the page itself: the layout is not a security boundary.
   await requirePageCapability("desk.operate");
   const gym = await getCurrentGym();
+  const sp = await searchParams;
+  const page = Math.max(1, parseInt(typeof sp.page === "string" ? sp.page : "1", 10) || 1);
+  const requestedTake = parseInt(typeof sp.take === "string" ? sp.take : "50", 10) || 50;
+  const pageSize = Math.min(Math.max(1, requestedTake), 100); // Hard maximum 100
+  const skip = (page - 1) * pageSize;
 
-  const payments = await prisma.payment.findMany({
-    where: { isReversed: false, gymId: gym.id },
-    orderBy: { date: 'desc' },
-    include: {
-      member: true,
-      // Only the name: never load staff password hashes into a page render.
-      recordedBy: { select: { name: true } }
-    }
-  });
+  const where = { isReversed: false, gymId: gym.id };
 
-  const claims = await prisma.paymentClaim.findMany({
-    where: { gymId: gym.id, status: "PENDING" },
-    orderBy: { createdAt: "asc" },
-    include: { member: { select: { id: true, fullName: true, memberId: true } } },
-  });
+  const [totalCount, payments, claims] = await Promise.all([
+    prisma.payment.count({ where }),
+    prisma.payment.findMany({
+      where,
+      skip,
+      take: pageSize,
+      orderBy: { date: "desc" },
+      select: {
+        id: true,
+        amount: true,
+        date: true,
+        mode: true,
+        isSplitPayment: true,
+        referenceNumber: true,
+        member: {
+          select: { id: true, fullName: true, memberId: true },
+        },
+        recordedBy: { select: { name: true } },
+      },
+    }),
+    prisma.paymentClaim.findMany({
+      where: { gymId: gym.id, status: "PENDING" },
+      orderBy: { createdAt: "asc" },
+      take: 50,
+      select: {
+        id: true,
+        amount: true,
+        utr: true,
+        createdAt: true,
+        membershipId: true,
+        member: { select: { id: true, fullName: true, memberId: true } },
+      },
+    }),
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+
   // Dues → collect against that membership; renewals → renew first.
-  const claimMemberships = await prisma.membership.findMany({
-    where: { id: { in: claims.map((c) => c.membershipId) }, gymId: gym.id },
-    select: {
-      id: true,
-      fee: true,
-      admissionFee: true,
-      discount: true,
-      allocations: { where: { payment: { isReversed: false } }, select: { amount: true } },
-    },
-  });
+  const claimMemberships = claims.length > 0
+    ? await prisma.membership.findMany({
+        where: { id: { in: claims.map((c) => c.membershipId) }, gymId: gym.id },
+        select: {
+          id: true,
+          fee: true,
+          admissionFee: true,
+          discount: true,
+          allocations: { where: { payment: { isReversed: false } }, select: { amount: true } },
+        },
+      })
+    : [];
   const dueByMembership = new Map(claimMemberships.map((m) => [m.id, membershipBalance(m).balance]));
 
   return (
@@ -47,6 +79,9 @@ export default async function PaymentsPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Payment History</h1>
           <p className="text-muted-foreground mt-1">A comprehensive log of all payments collected.</p>
+        </div>
+        <div className="text-sm text-muted-foreground">
+          Total {totalCount} payments
         </div>
       </div>
 
@@ -111,7 +146,7 @@ export default async function PaymentsPage() {
               ) : payments.map(p => (
                 <tr key={p.id} className="hover:bg-muted/30 transition-colors">
                   <td className="px-6 py-4">{formatIst(p.date, 'MMM dd, yyyy')}</td>
-                  <td className="px-6 py-4 font-mono text-xs">{p.id.split('-')[0].toUpperCase()}</td>
+                  <td className="px-6 py-4 font-mono text-xs">{p.id.split('-')[0]!.toUpperCase()}</td>
                   <td className="px-6 py-4">
                     <Link href={`/members/${p.member.id}`} className="font-medium hover:underline">
                       {p.member.fullName}
@@ -138,6 +173,30 @@ export default async function PaymentsPage() {
               ))}
             </tbody>
           </table>
+        </div>
+        <div className="p-4 border-t border-border flex items-center justify-between text-xs text-zinc-500">
+          <div>
+            Showing {payments.length > 0 ? skip + 1 : 0}–{Math.min(skip + payments.length, totalCount)} of {totalCount} payments
+          </div>
+          {totalPages > 1 && (
+            <div className="flex items-center gap-2">
+              <Link
+                href={`/payments?page=${page - 1}`}
+                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-border text-xs ${page <= 1 ? "pointer-events-none opacity-50" : "hover:bg-muted"}`}
+              >
+                <ChevronLeft className="h-3.5 w-3.5" /> Previous
+              </Link>
+              <span className="tabular font-medium text-zinc-400">
+                Page {page} of {totalPages}
+              </span>
+              <Link
+                href={`/payments?page=${page + 1}`}
+                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-border text-xs ${page >= totalPages ? "pointer-events-none opacity-50" : "hover:bg-muted"}`}
+              >
+                Next <ChevronRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          )}
         </div>
       </div>
     </div>

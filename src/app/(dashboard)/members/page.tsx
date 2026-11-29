@@ -2,35 +2,83 @@ import { istTodayKey } from "@/lib/ist-date";
 import { requirePageCapability } from "@/lib/auth-guard";
 import { getCurrentGym } from "@/lib/gym";
 import { prisma } from "@/lib/prisma";
-import { Plus, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
+import type { Prisma } from "@prisma/client";
 import AttendanceButton from "@/components/AttendanceButton";
 
-export default async function AllMembersPage() {
+export default async function AllMembersPage({ searchParams }: PageProps<"/members">) {
   await connection();
   // Role check on the page itself: the layout is not a security boundary.
   await requirePageCapability("desk.operate");
   const gym = await getCurrentGym();
-  const members = await prisma.member.findMany({
-    where: { gymId: gym.id, isArchived: false },
-    include: {
-      memberships: {
-        orderBy: { startDate: 'desc' },
-        take: 1,
-        include: {
-          plan: true,
-          allocations: { where: { payment: { isReversed: false } } }
+  const sp = await searchParams;
+  const page = Math.max(1, parseInt(typeof sp.page === "string" ? sp.page : "1", 10) || 1);
+  const requestedTake = parseInt(typeof sp.take === "string" ? sp.take : "50", 10) || 50;
+  const pageSize = Math.min(Math.max(1, requestedTake), 100); // Hard limit 100
+  const skip = (page - 1) * pageSize;
+  const q = (typeof sp.q === "string" ? sp.q : "").trim();
+
+  const where: Prisma.MemberWhereInput = {
+    gymId: gym.id,
+    isArchived: false,
+    ...(q
+      ? {
+          OR: [
+            { fullName: { contains: q, mode: "insensitive" } },
+            { memberId: { contains: q, mode: "insensitive" } },
+            { phoneNumber: { contains: q } },
+          ],
         }
+      : {}),
+  };
+
+  const [totalCount, members] = await Promise.all([
+    prisma.member.count({ where }),
+    prisma.member.findMany({
+      where,
+      skip,
+      take: pageSize,
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        memberId: true,
+        fullName: true,
+        phoneNumber: true,
+        createdAt: true,
+        memberships: {
+          orderBy: { startDate: "desc" },
+          take: 1,
+          select: {
+            id: true,
+            startDate: true,
+            endDate: true,
+            fee: true,
+            admissionFee: true,
+            discount: true,
+            plan: { select: { name: true } },
+            allocations: {
+              where: { payment: { isReversed: false } },
+              select: { amount: true },
+            },
+          },
+        },
+        attendances: {
+          where: { date: istTodayKey(), verifiedStatus: "ALLOWED" },
+          orderBy: { checkIn: "desc" },
+          take: 1,
+          select: {
+            id: true,
+            checkIn: true,
+            checkOut: true,
+          },
+        },
       },
-      attendances: {
-        where: { date: istTodayKey(), verifiedStatus: 'ALLOWED' },
-        orderBy: { checkIn: 'desc' },
-        take: 1
-      }
-    },
-    orderBy: { createdAt: 'desc' }
-  });
+    }),
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   return (
     <div className="space-y-6">
@@ -47,15 +95,19 @@ export default async function AllMembersPage() {
 
       <div className="rounded-xl border border-border bg-card">
         <div className="p-4 border-b border-border flex items-center justify-between gap-4">
-          <div className="relative flex-1 max-w-sm">
+          <form method="get" className="relative flex-1 max-w-sm">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-zinc-500" />
             <input 
               type="text"
+              name="q"
+              defaultValue={q}
               placeholder="Search members..."
               className="w-full bg-background border border-border rounded-md h-9 pl-9 pr-4 text-sm focus:outline-none focus:ring-1 focus:ring-brand-500"
             />
+          </form>
+          <div className="text-sm text-muted-foreground">
+            Total {totalCount} members
           </div>
-          {/* Filters can go here */}
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
@@ -74,7 +126,7 @@ export default async function AllMembersPage() {
             <tbody className="divide-y divide-border">
               {members.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-zinc-500">
+                  <td colSpan={8} className="px-4 py-8 text-center text-zinc-500">
                     No members found.
                   </td>
                 </tr>
@@ -99,7 +151,8 @@ export default async function AllMembersPage() {
                   }
 
                   const totalPaid = currentMembership.allocations.reduce((sum, a) => sum + a.amount, 0);
-                  const balance = currentMembership.fee - totalPaid;
+                  const totalDue = currentMembership.fee + (currentMembership.admissionFee || 0) - (currentMembership.discount || 0);
+                  const balance = totalDue - totalPaid;
 
                   if (balance <= 0) {
                     paymentStatus = "Paid";
@@ -150,8 +203,29 @@ export default async function AllMembersPage() {
             </tbody>
           </table>
         </div>
-        <div className="p-4 border-t border-border text-xs text-zinc-500">
-          Showing {members.length} member(s)
+        <div className="p-4 border-t border-border flex items-center justify-between text-xs text-zinc-500">
+          <div>
+            Showing {members.length > 0 ? skip + 1 : 0}–{Math.min(skip + members.length, totalCount)} of {totalCount} members
+          </div>
+          {totalPages > 1 && (
+            <div className="flex items-center gap-2">
+              <Link
+                href={`/members?page=${page - 1}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
+                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-border text-xs ${page <= 1 ? "pointer-events-none opacity-50" : "hover:bg-muted"}`}
+              >
+                <ChevronLeft className="h-3.5 w-3.5" /> Previous
+              </Link>
+              <span className="tabular font-medium text-zinc-400">
+                Page {page} of {totalPages}
+              </span>
+              <Link
+                href={`/members?page=${page + 1}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
+                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-border text-xs ${page >= totalPages ? "pointer-events-none opacity-50" : "hover:bg-muted"}`}
+              >
+                Next <ChevronRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -33,7 +33,14 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/receipts/[id
     });
 
     if (!payment) {
-      return new NextResponse("Receipt not found", { status: 404 });
+      return new NextResponse("Receipt not found", {
+        status: 404,
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
     }
 
     const footer = await getGymSetting(gym.id, "receiptFooter");
@@ -51,12 +58,20 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/receipts/[id
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
         "Content-Security-Policy":
           "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
       },
     });
   } catch (error) {
     log.error("api.receipts.id", "Receipt render error", error);
-    return new NextResponse("Internal Server Error", { status: 500 });
+    return new NextResponse("Internal Server Error", {
+      status: 500,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
   }
 }

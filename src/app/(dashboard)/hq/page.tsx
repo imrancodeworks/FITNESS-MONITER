@@ -5,6 +5,7 @@ import { requirePageCapability } from "@/lib/auth-guard";
 import { chainBranchStats, chainMonthlyRevenue } from "@/lib/hq";
 import { formatINR, round2 } from "@/lib/payments";
 import OpenBranchButton from "@/components/hq/OpenBranchButton";
+import { requireFeatureForPage } from "@/lib/feature-flags";
 
 function compactINR(n: number): string {
   if (n >= 1_00_00_000) return `₹${(n / 1_00_00_000).toFixed(1)}Cr`;
@@ -16,6 +17,7 @@ function compactINR(n: number): string {
 export default async function HqPage() {
   await connection();
   const ctx = await requirePageCapability("hq.view");
+  await requireFeatureForPage(ctx.activeGymId, "multi_branch_hq");
 
   const org = ctx.organizationId
     ? await prisma.organization.findUnique({ where: { id: ctx.organizationId }, select: { name: true } })

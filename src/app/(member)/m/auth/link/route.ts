@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { createMemberSession, verifyMemberLink } from "@/lib/member-auth";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 
 export const dynamic = "force-dynamic";
 
@@ -14,10 +15,14 @@ export async function GET(req: NextRequest) {
     memberId = null;
   }
   const member = memberId
-    ? await prisma.member.findUnique({ where: { id: memberId }, select: { id: true, isArchived: true } })
+    ? await prisma.member.findUnique({ where: { id: memberId }, select: { id: true, gymId: true, isArchived: true } })
     : null;
   if (!member || member.isArchived) {
     return NextResponse.redirect(new URL("/m/login?expired=1", req.url));
+  }
+  const enabled = await isFeatureEnabled(member.gymId, "member_app_otp");
+  if (!enabled) {
+    return new NextResponse("Member portal is not enabled for your gym.", { status: 403 });
   }
   await createMemberSession(member.id);
   return NextResponse.redirect(new URL("/m", req.url));

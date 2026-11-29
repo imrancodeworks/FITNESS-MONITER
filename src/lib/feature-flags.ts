@@ -1,0 +1,73 @@
+import { notFound } from "next/navigation";
+import { getGymSetting } from "@/lib/gym-settings";
+
+export const FEATURE_FLAGS = [
+  "multi_branch_hq",
+  "member_app_otp",
+  "trainer_payroll",
+  "biometric_sync",
+  "leads_board",
+] as const;
+
+export type FeatureFlag = (typeof FEATURE_FLAGS)[number];
+
+export function isFeatureFlag(key: string): key is FeatureFlag {
+  return (FEATURE_FLAGS as readonly string[]).includes(key as FeatureFlag);
+}
+
+/**
+ * Checks if a feature flag is enabled for a given gym.
+ * Default is true unless explicitly set to "false", "0", or "disabled".
+ * This ensures existing seeded test expectations and default gym operations continue passing.
+ */
+export async function isFeatureEnabled(gymId: string, flag: FeatureFlag): Promise<boolean> {
+  const value = await getGymSetting(gymId, flag as any);
+  if (value === "false" || value === "0" || value === "disabled") {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Server guard for page.tsx boundaries. Triggers Next.js notFound() (HTTP 404) if disabled.
+ */
+export async function requireFeatureForPage(gymId: string, flag: FeatureFlag): Promise<void> {
+  const enabled = await isFeatureEnabled(gymId, flag);
+  if (!enabled) {
+    notFound();
+  }
+}
+
+/**
+ * Server guard for Route Handlers / API boundaries. Returns 403 Response if disabled, null if enabled.
+ */
+export async function guardFeatureForApi(gymId: string, flag: FeatureFlag): Promise<Response | null> {
+  const enabled = await isFeatureEnabled(gymId, flag);
+  if (!enabled) {
+    return new Response(JSON.stringify({ error: `Feature ${flag} is disabled for this gym` }), {
+      status: 403,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+  return null;
+}
+
+/**
+ * Server guard for Server Actions. Throws an error if disabled.
+ */
+export async function assertFeatureForAction(gymId: string, flag: FeatureFlag): Promise<void> {
+  const enabled = await isFeatureEnabled(gymId, flag);
+  if (!enabled) {
+    throw new Error(`Feature ${flag} is disabled for this gym.`);
+  }
+}
+
+/**
+ * Loads all feature flags for a gym in parallel.
+ */
+export async function getGymFeatureFlags(gymId: string): Promise<Record<FeatureFlag, boolean>> {
+  const flags = await Promise.all(
+    FEATURE_FLAGS.map(async (flag) => [flag, await isFeatureEnabled(gymId, flag)] as const)
+  );
+  return Object.fromEntries(flags) as Record<FeatureFlag, boolean>;
+}

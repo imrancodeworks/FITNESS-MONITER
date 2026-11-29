@@ -50,6 +50,8 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/receipt
   const showFinance = can(ctx.role, "finance.view");
   const sp = await searchParams;
   const q = (typeof sp.q === "string" ? sp.q : "").trim();
+  const page = Math.max(1, parseInt(typeof sp.page === "string" ? sp.page : "1", 10) || 1);
+  const skip = (page - 1) * PAGE_SIZE;
   const gym = await getCurrentGym();
 
   const where: Prisma.PaymentWhereInput = { gymId: gym.id };
@@ -64,10 +66,12 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/receipt
     ];
   }
 
-  const [payments, totals] = await Promise.all([
+  const [totalCount, payments, totals] = await Promise.all([
+    prisma.payment.count({ where }),
     prisma.payment.findMany({
       where,
       orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+      skip,
       take: PAGE_SIZE,
       include: {
         member: { select: { fullName: true, memberId: true, phoneNumber: true } },
@@ -200,6 +204,30 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/receipt
             </tbody>
           </table>
         </div>
+        {Math.ceil(totalCount / PAGE_SIZE) > 1 && (
+          <div className="flex items-center justify-between border-t border-slate-800 p-4 text-xs text-slate-400">
+            <div>
+              Showing {payments.length > 0 ? skip + 1 : 0}–{Math.min(skip + payments.length, totalCount)} of {totalCount} receipts
+            </div>
+            <div className="flex items-center gap-2">
+              <Link
+                href={`/receipts?page=${page - 1}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
+                className={`inline-flex items-center rounded-md border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:border-slate-600 ${page <= 1 ? "pointer-events-none opacity-50" : ""}`}
+              >
+                Previous
+              </Link>
+              <span className="tabular font-medium text-slate-400">
+                Page {page} of {Math.ceil(totalCount / PAGE_SIZE)}
+              </span>
+              <Link
+                href={`/receipts?page=${page + 1}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
+                className={`inline-flex items-center rounded-md border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:border-slate-600 ${page >= Math.ceil(totalCount / PAGE_SIZE) ? "pointer-events-none opacity-50" : ""}`}
+              >
+                Next
+              </Link>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { ACTIVE_GYM_COOKIE, AuthorizationError, requireBranchAccess, requireCapability, type StaffContext } from "@/lib/auth-guard";
 import { audit } from "@/lib/audit";
+import { assertFeatureForAction } from "@/lib/feature-flags";
 
 export interface SwitchBranchResult {
   ok: boolean;
@@ -21,6 +22,7 @@ export async function switchBranch(gymId: string): Promise<SwitchBranchResult> {
   try {
     ctx = await requireCapability("branch.switch");
     await requireBranchAccess(gymId);
+    await assertFeatureForAction(ctx.activeGymId, "multi_branch_hq");
   } catch (err) {
     if (err instanceof AuthorizationError) return { ok: false, error: err.message };
     throw err;

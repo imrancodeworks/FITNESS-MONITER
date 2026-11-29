@@ -5,6 +5,7 @@ import { requirePageCapability } from "@/lib/auth-guard";
 import { can } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { istDateKey } from "@/lib/time";
+import { getGymFeatureFlags } from "@/lib/feature-flags";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,8 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
   }
   // Trial-day boundary: end of today in IST.
   const endOfTodayIst = new Date(`${istDateKey(new Date())}T23:59:59.999+05:30`);
-  const [deniedToday, leadsFollowUp] = await Promise.all([
+  const [enabledFeatures, deniedToday, leadsFollowUp] = await Promise.all([
+    getGymFeatureFlags(gym.id),
     prisma.attendance
       .count({ where: { gymId: gym.id, date: istDateKey(new Date()), verifiedStatus: { not: "ALLOWED" } } })
       .catch(() => 0),
@@ -55,7 +57,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex min-h-screen w-full flex-col bg-background lg:flex-row">
       <div className="print:hidden">
-        <Sidebar gym={sidebarGym} user={{ name: ctx.name, role: ctx.role }} branches={branches} />
+        <Sidebar gym={sidebarGym} user={{ name: ctx.name, role: ctx.role }} branches={branches} features={enabledFeatures} />
       </div>
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64 print:pl-0">
         <main className="flex-1 animate-fade-in p-4 md:p-6 lg:p-8 print:p-0">{children}</main>

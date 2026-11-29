@@ -3,52 +3,81 @@ import { requirePageCapability } from "@/lib/auth-guard";
 import { getCurrentGym } from "@/lib/gym";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { connection } from "next/server";
 
-export default async function PartiallyPaidPage() {
+export default async function PartiallyPaidPage({ searchParams }: PageProps<"/partially-paid">) {
   await connection();
   // Role check on the page itself: the layout is not a security boundary.
   await requirePageCapability("desk.operate");
   const gym = await getCurrentGym();
-  const memberships = await prisma.membership.findMany({
-    where: { gymId: gym.id },
-    include: {
-      member: true,
-      plan: true,
-      allocations: {
-        where: { payment: { isReversed: false } },
-        include: { payment: true }
-      },
-    },
-    orderBy: { startDate: 'desc' }
-  });
+  const sp = await searchParams;
+  const page = Math.max(1, parseInt(typeof sp.page === "string" ? sp.page : "1", 10) || 1);
+  const requestedTake = parseInt(typeof sp.take === "string" ? sp.take : "50", 10) || 50;
+  const pageSize = Math.min(Math.max(1, requestedTake), 100); // Hard maximum 100
+  const skip = (page - 1) * pageSize;
+  const q = (typeof sp.q === "string" ? sp.q : "").trim();
 
-  const now = new Date();
+  // Optimized SQL query computing totals and balances in PostgreSQL directly
+  const rows = await prisma.$queryRaw<{
+    id: string;
+    memberId: string;
+    fee: number;
+    admissionFee: number | null;
+    discount: number | null;
+    startDate: Date;
+    endDate: Date;
+    totalDue: number;
+    totalPaid: number;
+    outstandingBalance: number;
+    lastPaymentDate: Date | null;
+    fullCount: number;
+  }[]>`
+    SELECT
+      m.id,
+      m."memberId",
+      m.fee,
+      m."admissionFee",
+      m.discount,
+      m."startDate",
+      m."endDate",
+      (m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0))::float AS "totalDue",
+      COALESCE(alloc.paid, 0)::float AS "totalPaid",
+      ((m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0)) - COALESCE(alloc.paid, 0))::float AS "outstandingBalance",
+      alloc."lastPaymentDate",
+      COUNT(*) OVER()::int AS "fullCount"
+    FROM "Membership" m
+    JOIN (
+      SELECT
+        pa."membershipId",
+        SUM(pa.amount) AS paid,
+        MAX(p.date) AS "lastPaymentDate"
+      FROM "PaymentAllocation" pa
+      JOIN "Payment" p ON p.id = pa."paymentId"
+      WHERE p."isReversed" = false AND p."gymId" = ${gym.id}
+      GROUP BY pa."membershipId"
+    ) alloc ON alloc."membershipId" = m.id
+    WHERE m."gymId" = ${gym.id}
+      AND (m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0)) - alloc.paid > 0
+    ORDER BY "outstandingBalance" DESC
+    LIMIT ${pageSize} OFFSET ${skip}`;
 
-  // Filter for memberships with outstanding balance > 0 and totalPaid > 0
-  const partiallyPaidList = memberships.map(m => {
-    const totalDue = m.fee + (m.admissionFee || 0) - (m.discount || 0);
-    const totalPaid = m.allocations.reduce((sum, a) => sum + a.amount, 0);
-    const outstandingBalance = totalDue - totalPaid;
-    
-    // Find last payment date
-    let lastPaymentDate = null;
-    if (m.allocations.length > 0) {
-      const dates = m.allocations.map(a => new Date(a.payment.date).getTime());
-      lastPaymentDate = new Date(Math.max(...dates));
-    }
-    
-    return {
-      ...m,
-      totalDue,
-      totalPaid,
-      outstandingBalance,
-      lastPaymentDate
-    };
-  }).filter(m => m.outstandingBalance > 0 && m.totalPaid > 0);
+  const totalCount = rows[0]?.fullCount ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
-  partiallyPaidList.sort((a, b) => b.outstandingBalance - a.outstandingBalance);
+  // Load details for the current page only using explicit select
+  const details = rows.length > 0
+    ? await prisma.membership.findMany({
+        where: { id: { in: rows.map((r) => r.id) } },
+        select: {
+          id: true,
+          plan: { select: { name: true } },
+          member: { select: { id: true, fullName: true, memberId: true, phoneNumber: true } },
+        },
+      })
+    : [];
+
+  const detailMap = new Map(details.map((d) => [d.id, d]));
 
   return (
     <div className="space-y-6">
@@ -57,18 +86,23 @@ export default async function PartiallyPaidPage() {
           <h1 className="text-3xl font-bold tracking-tight text-amber-500">Partially Paid</h1>
           <p className="text-muted-foreground mt-1">Members with an outstanding balance who have made at least one payment.</p>
         </div>
+        <div className="text-sm text-muted-foreground">
+          Total {totalCount} records
+        </div>
       </div>
 
       <div className="rounded-xl border border-border bg-card overflow-hidden shadow-sm">
-        <div className="p-4 border-b border-border flex flex-col md:flex-row items-center gap-4">
-          <div className="relative flex-1 max-w-sm w-full">
+        <div className="p-4 border-b border-border flex flex-col md:flex-row items-center justify-between gap-4">
+          <form method="get" className="relative flex-1 max-w-sm w-full">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-zinc-500" />
             <input 
               type="text"
+              name="q"
+              defaultValue={q}
               placeholder="Search by name, ID or phone..."
               className="w-full bg-background border border-border rounded-md h-9 pl-9 pr-4 text-sm focus:outline-none focus:ring-1 focus:ring-brand-500"
             />
-          </div>
+          </form>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left whitespace-nowrap">
@@ -84,24 +118,33 @@ export default async function PartiallyPaidPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {partiallyPaidList.length === 0 ? (
+              {rows.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-6 py-8 text-center text-muted-foreground">
                     No partially paid memberships found.
                   </td>
                 </tr>
-              ) : partiallyPaidList.map((m) => {
+              ) : rows.map((m) => {
+                const det = detailMap.get(m.id);
+                const member = det?.member;
+                const planName = det?.plan?.name || "Custom";
                 return (
                   <tr key={m.id} className="hover:bg-muted/30 transition-colors">
                     <td className="px-6 py-4">
-                      <Link href={`/members/${m.member.id}`} className="font-medium hover:underline">
-                        {m.member.fullName}
-                      </Link>
-                      <div className="text-xs text-muted-foreground">{m.member.memberId}</div>
-                      <div className="text-xs text-muted-foreground">{m.member.phoneNumber}</div>
+                      {member ? (
+                        <>
+                          <Link href={`/members/${member.id}`} className="font-medium hover:underline">
+                            {member.fullName}
+                          </Link>
+                          <div className="text-xs text-muted-foreground">{member.memberId}</div>
+                          <div className="text-xs text-muted-foreground">{member.phoneNumber}</div>
+                        </>
+                      ) : (
+                        <span>—</span>
+                      )}
                     </td>
                     <td className="px-6 py-4">
-                      <div className="font-medium">{m.plan?.name || "Custom"}</div>
+                      <div className="font-medium">{planName}</div>
                       <div className="text-xs text-muted-foreground">
                         {formatIst(m.startDate, 'MMM dd, yyyy')} - {formatIst(m.endDate, 'MMM dd, yyyy')}
                       </div>
@@ -113,18 +156,44 @@ export default async function PartiallyPaidPage() {
                       {m.lastPaymentDate ? formatIst(m.lastPaymentDate, 'MMM dd, yyyy') : "N/A"}
                     </td>
                     <td className="px-6 py-4 text-right space-x-3">
-                      <Link 
-                        href={`/members/${m.member.id}`}
-                        className="inline-flex items-center justify-center rounded-md text-xs font-medium bg-emerald-500 text-white hover:bg-emerald-600 h-8 px-3 transition-colors"
-                      >
-                        Record Payment
-                      </Link>
+                      {member && (
+                        <Link 
+                          href={`/members/${member.id}`}
+                          className="inline-flex items-center justify-center rounded-md text-xs font-medium bg-emerald-500 text-white hover:bg-emerald-600 h-8 px-3 transition-colors"
+                        >
+                          Record Payment
+                        </Link>
+                      )}
                     </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
+        </div>
+        <div className="p-4 border-t border-border flex items-center justify-between text-xs text-zinc-500">
+          <div>
+            Showing {rows.length > 0 ? skip + 1 : 0}–{Math.min(skip + rows.length, totalCount)} of {totalCount} records
+          </div>
+          {totalPages > 1 && (
+            <div className="flex items-center gap-2">
+              <Link
+                href={`/partially-paid?page=${page - 1}`}
+                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-border text-xs ${page <= 1 ? "pointer-events-none opacity-50" : "hover:bg-muted"}`}
+              >
+                <ChevronLeft className="h-3.5 w-3.5" /> Previous
+              </Link>
+              <span className="tabular font-medium text-zinc-400">
+                Page {page} of {totalPages}
+              </span>
+              <Link
+                href={`/partially-paid?page=${page + 1}`}
+                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-border text-xs ${page >= totalPages ? "pointer-events-none opacity-50" : "hover:bg-muted"}`}
+              >
+                Next <ChevronRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          )}
         </div>
       </div>
     </div>

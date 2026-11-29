@@ -1,0 +1,95 @@
+# Nginx Reverse Proxy Configuration for Gym CRM
+# Install:
+#   1. Copy to /etc/nginx/sites-available/gym-crm.conf
+#   2. Link to /etc/nginx/sites-enabled/gym-crm.conf
+#   3. Test with nginx -t && systemctl reload nginx
+
+upstream gym_crm_upstream {
+    server 127.0.0.1:3060 fail_timeout=0;
+    keepalive 32;
+}
+
+# HTTP to HTTPS redirect
+server {
+    listen 80;
+    listen [::]:80;
+    server_name gym.example.com;
+
+    # Let's Encrypt / ACME challenge
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+# HTTPS Main Server
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name gym.example.com;
+
+    # TLS Certificates (certbot / Let's Encrypt)
+    ssl_certificate /etc/letsencrypt/live/gym.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/gym.example.com/privkey.pem;
+
+    # Modern TLS Security Configuration
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384;
+    ssl_prefer_server_ciphers off;
+    ssl_session_timeout 1d;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_tickets off;
+
+    # Request size limits
+    client_max_body_size 10M;
+
+    # Compression
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_comp_level 6;
+    gzip_types text/plain text/css text/xml application/json application/javascript application/rss+xml image/svg+xml;
+
+    # Next.js Immutable Static Cache
+    location /_next/static/ {
+        alias /srv/gym-crm/.next/static/;
+        expires 365d;
+        access_log off;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    # Public uploads / static assets
+    location /public/ {
+        alias /srv/gym-crm/public/;
+        expires 30d;
+        access_log off;
+        add_header Cache-Control "public, max-age=2592000";
+    }
+
+    # Proxy to Next.js Standalone
+    location / {
+        proxy_pass http://gym_crm_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+
+        # Strict X-Forwarded-For matching TRUSTED_PROXY_HOPS=1:
+        # $remote_addr is guaranteed to be the real external client IP.
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port $server_port;
+
+        # Security: Strip any client-supplied x-middleware-subrequest header to prevent bypasses
+        proxy_set_header x-middleware-subrequest "";
+
+        proxy_read_timeout 60s;
+        proxy_connect_timeout 10s;
+        proxy_send_timeout 60s;
+    }
+}

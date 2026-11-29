@@ -33,11 +33,14 @@ export function legacyMethodFor(mode: PaymentModeValue, isSplit: boolean): strin
       return "CASH";
     case "UPI_QR":
     case "UPI_AUTOPAY":
+    case "UPI" as any:
       return "UPI";
     case "CARD":
       return "CARD";
     case "NETBANKING":
       return "BANK_TRANSFER";
+    default:
+      return "CASH";
   }
 }
 

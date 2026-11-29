@@ -33,6 +33,7 @@ import {
 import { formatINR } from "@/lib/payments";
 import { formatIstTime, hourLabel, istDateKey } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 import { HourlyTrafficChart, WeeklyHeatmap } from "@/components/attendance/TrafficCharts";
 import AddDeviceForm from "@/components/attendance/AddDeviceForm";
 import { pushAccessListToDevice, rotateDeviceKey, toggleDevice } from "@/app/actions/devices";
@@ -65,13 +66,14 @@ export default async function AttendancePage({ searchParams }: PageProps<"/atten
   await connection();
   const sp = await searchParams;
   const ctx = await requirePageCapability("desk.operate");
-  const canManageDevices = can(ctx.role, "devices.manage");
+  const gym = await getCurrentGym();
+  const biometricSyncEnabled = await isFeatureEnabled(gym.id, "biometric_sync");
+  const canManageDevices = can(ctx.role, "devices.manage") && biometricSyncEnabled;
   const requestedTab: Tab = sp.tab === "denied" || sp.tab === "devices" ? sp.tab : "overview";
   const tab: Tab = requestedTab === "devices" && !canManageDevices ? "overview" : requestedTab;
   const daysParam = Number(typeof sp.days === "string" ? sp.days : 30);
   const days = (RANGES as readonly number[]).includes(daysParam) ? daysParam : 30;
 
-  const gym = await getCurrentGym();
   const now = new Date();
   const since = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
   const today = istDateKey(now);

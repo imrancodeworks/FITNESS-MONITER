@@ -32,74 +32,73 @@ export default async function DashboardPage() {
 
   const [
     totalMembers,
-    memberships,
-    totalPayments
+    activeCount,
+    expiringSoonCount,
+    expiredCount,
+    notStartedCount,
+    totalPayments,
+    paymentStatsRows,
   ] = await Promise.all([
     prisma.member.count({ where: { gymId: gym.id, isArchived: false } }),
-    prisma.membership.findMany({
-      where: { gymId: gym.id },
-      include: {
-        allocations: { where: { payment: { isReversed: false } } },
-      }
+    prisma.membership.count({
+      where: { gymId: gym.id, startDate: { lte: now }, endDate: { gt: warningDate } },
+    }),
+    prisma.membership.count({
+      where: { gymId: gym.id, startDate: { lte: now }, endDate: { gte: now, lte: warningDate } },
+    }),
+    prisma.membership.count({
+      where: { gymId: gym.id, endDate: { lt: now } },
+    }),
+    prisma.membership.count({
+      where: { gymId: gym.id, startDate: { gt: now } },
     }),
     prisma.payment.aggregate({
       where: { gymId: gym.id, isReversed: false },
-      _sum: { amount: true }
-    })
+      _sum: { amount: true },
+    }),
+    prisma.$queryRaw<{
+      outstandingTotal: number;
+      fullyPaidCount: number;
+      partiallyPaidCount: number;
+      unpaidCount: number;
+    }[]>`
+      SELECT
+        COALESCE(SUM(GREATEST(0, (m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0)) - COALESCE(alloc.paid, 0))), 0)::float AS "outstandingTotal",
+        COUNT(CASE WHEN (m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0)) - COALESCE(alloc.paid, 0) <= 0 THEN 1 END)::int AS "fullyPaidCount",
+        COUNT(CASE WHEN COALESCE(alloc.paid, 0) > 0 AND (m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0)) - COALESCE(alloc.paid, 0) > 0 THEN 1 END)::int AS "partiallyPaidCount",
+        COUNT(CASE WHEN COALESCE(alloc.paid, 0) = 0 AND (m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0)) > 0 THEN 1 END)::int AS "unpaidCount"
+      FROM "Membership" m
+      LEFT JOIN (
+        SELECT pa."membershipId", SUM(pa.amount) AS paid
+        FROM "PaymentAllocation" pa
+        JOIN "Payment" p ON p.id = pa."paymentId"
+        WHERE p."isReversed" = false AND p."gymId" = ${gym.id}
+        GROUP BY pa."membershipId"
+      ) alloc ON alloc."membershipId" = m.id
+      WHERE m."gymId" = ${gym.id}`,
   ]);
 
-  // Membership Status Counts
-  let activeCount = 0;
-  let expiringSoonCount = 0;
-  let expiredCount = 0;
-  let notStartedCount = 0;
-  
-  // Payment Status Counts
-  let fullyPaidCount = 0;
-  let partiallyPaidCount = 0;
-  let unpaidCount = 0;
-  
-  let outstandingPaymentsTotal = 0;
+  const pStats = paymentStatsRows[0] ?? {
+    outstandingTotal: 0,
+    fullyPaidCount: 0,
+    partiallyPaidCount: 0,
+    unpaidCount: 0,
+  };
 
-  memberships.forEach(m => {
-    // 1. Evaluate Membership Status
-    if (m.startDate > now) {
-      notStartedCount++;
-    } else if (m.endDate < now) {
-      expiredCount++;
-    } else if (m.endDate <= warningDate) {
-      expiringSoonCount++;
-    } else {
-      activeCount++;
-    }
-
-    // 2. Evaluate Payment Status
-    const totalDue = m.fee + (m.admissionFee || 0) - (m.discount || 0);
-    const totalPaid = m.allocations.reduce((sum, a) => sum + a.amount, 0);
-    const balance = totalDue - totalPaid;
-
-    if (balance > 0) {
-      outstandingPaymentsTotal += balance;
-    }
-
-    if (balance <= 0) {
-      fullyPaidCount++;
-    } else if (totalPaid > 0) {
-      partiallyPaidCount++;
-    } else {
-      unpaidCount++;
-    }
-  });
+  const outstandingPaymentsTotal = pStats.outstandingTotal;
+  const fullyPaidCount = pStats.fullyPaidCount;
+  const partiallyPaidCount = pStats.partiallyPaidCount;
+  const unpaidCount = pStats.unpaidCount;
 
   const mainStats = [
     { name: "Total Members", value: totalMembers, icon: Users, color: "text-blue-500", href: "/members" },
     { name: "Active Memberships", value: activeCount + expiringSoonCount, icon: UserCheck, color: "text-brand-500", href: "/members" },
     { name: "Expiring Soon", value: expiringSoonCount, icon: AlertTriangle, color: "text-amber-500", href: "/expiring-soon" },
     { name: "Expired Memberships", value: expiredCount, icon: XCircle, color: "text-zinc-500", href: "/members" },
-    { name: "Outstanding Payments", value: `₹${outstandingPaymentsTotal}`, icon: AlertCircle, color: "text-rose-500", href: "/unpaid" },
+    { name: "Outstanding Payments", value: `₹${outstandingPaymentsTotal.toLocaleString('en-IN')}`, icon: AlertCircle, color: "text-rose-500", href: "/unpaid" },
     // Overall revenue is hidden from front desk (manager / owner only).
     ...(showFinance
-      ? [{ name: "Total Collections", value: `₹${totalPayments._sum.amount || 0}`, icon: Banknote, color: "text-emerald-500", href: "/reports" }]
+      ? [{ name: "Total Collections", value: `₹${(totalPayments._sum.amount || 0).toLocaleString('en-IN')}`, icon: Banknote, color: "text-emerald-500", href: "/reports" }]
       : []),
   ];
 

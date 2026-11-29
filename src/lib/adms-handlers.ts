@@ -4,6 +4,7 @@ import { countRecords, formatCommands, handshakeResponse, parseAttLog, parseDevi
 import { acknowledgeCommands, syncMemberAccessSafely, takeCommandsForDevice } from "@/lib/devices";
 import { admsText, deviceFromRequest } from "@/lib/iclock-http";
 import { processDevicePunches } from "@/lib/punch";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 
 /**
  * ADMS (eSSL / ZKTeco push protocol) handlers. Every call is authenticated by
@@ -17,6 +18,9 @@ const MAX_BODY_BYTES = 2 * 1024 * 1024;
 export async function admsPing(req: NextRequest, pushToken: string | null): Promise<NextResponse> {
   const resolved = await deviceFromRequest(req, pushToken);
   if ("response" in resolved) return resolved.response;
+  if (!(await isFeatureEnabled(resolved.lookup.device.gymId, "biometric_sync"))) {
+    return admsText("ERROR: forbidden (biometric_sync disabled)", 403);
+  }
   return admsText("OK");
 }
 
@@ -25,6 +29,7 @@ export async function admsCdataGet(req: NextRequest, pushToken: string | null): 
   const resolved = await deviceFromRequest(req, pushToken);
   if ("response" in resolved) return resolved.response;
   const { device } = resolved.lookup;
+  if (!(await isFeatureEnabled(device.gymId, "biometric_sync"))) return admsText("ERROR: forbidden", 403);
   if (req.nextUrl.searchParams.get("options") === "all" || req.nextUrl.searchParams.has("pushver")) {
     return admsText(handshakeResponse(device.serialNumber));
   }
@@ -36,6 +41,7 @@ export async function admsCdataPost(req: NextRequest, pushToken: string | null):
   const resolved = await deviceFromRequest(req, pushToken);
   if ("response" in resolved) return resolved.response;
   const { device } = resolved.lookup;
+  if (!(await isFeatureEnabled(device.gymId, "biometric_sync"))) return admsText("ERROR: forbidden", 403);
 
   const declared = Number(req.headers.get("content-length") ?? "0");
   if (declared > MAX_BODY_BYTES) return admsText("ERROR: payload too large", 413);
@@ -91,6 +97,7 @@ export async function admsCdataPost(req: NextRequest, pushToken: string | null):
 export async function admsGetRequest(req: NextRequest, pushToken: string | null): Promise<NextResponse> {
   const resolved = await deviceFromRequest(req, pushToken);
   if ("response" in resolved) return resolved.response;
+  if (!(await isFeatureEnabled(resolved.lookup.device.gymId, "biometric_sync"))) return admsText("ERROR: forbidden", 403);
   try {
     const commands = await takeCommandsForDevice(resolved.lookup.device.id);
     return admsText(commands.length ? formatCommands(commands) : "OK");
@@ -104,6 +111,7 @@ export async function admsGetRequest(req: NextRequest, pushToken: string | null)
 export async function admsDeviceCmd(req: NextRequest, pushToken: string | null): Promise<NextResponse> {
   const resolved = await deviceFromRequest(req, pushToken);
   if ("response" in resolved) return resolved.response;
+  if (!(await isFeatureEnabled(resolved.lookup.device.gymId, "biometric_sync"))) return admsText("ERROR: forbidden", 403);
   try {
     const replies = parseDeviceCmdReplies(await req.text());
     await acknowledgeCommands(resolved.lookup.device.id, replies);

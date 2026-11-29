@@ -262,3 +262,37 @@ export async function editMembershipPlan(formData: FormData) {
 
   revalidatePath("/settings");
 }
+
+export async function updateFeatureSettings(formData: FormData): Promise<void> {
+  const ctx = await requireCapability("settings.manage");
+  const gym = await getCurrentGym();
+  const getFlag = (k: string) => (formData.get(k) === "true" ? "true" : "false");
+  await saveGymSettings(
+    ctx,
+    gym.id,
+    {
+      multi_branch_hq: getFlag("multi_branch_hq"),
+      member_app_otp: getFlag("member_app_otp"),
+      trainer_payroll: getFlag("trainer_payroll"),
+      biometric_sync: getFlag("biometric_sync"),
+      leads_board: getFlag("leads_board"),
+    },
+    "FEATURE_FLAGS_UPDATED",
+  );
+  revalidatePath("/", "layout");
+  revalidatePath("/settings");
+}
+
+export async function updateDiscountCap(formData: FormData): Promise<void> {
+  const ctx = await requireCapability("settings.manage");
+  const gym = await getCurrentGym();
+  const val = String(formData.get("maxFrontDeskDiscountPercent") ?? "").trim();
+  const num = val === "" ? "" : String(Math.max(0, Math.min(100, Number.parseFloat(val) || 0)));
+  await saveGymSettings(
+    ctx,
+    gym.id,
+    { maxFrontDeskDiscountPercent: num },
+    "DISCOUNT_CAP_UPDATED",
+  );
+  revalidatePath("/settings");
+}

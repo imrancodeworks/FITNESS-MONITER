@@ -5,12 +5,14 @@ import { requirePageCapability } from "@/lib/auth-guard";
 import { formatINR, round2 } from "@/lib/payments";
 import { istMonthRange, recentMonths, trainerMonthStats } from "@/lib/trainer-stats";
 import PayrollControls from "@/components/trainers/PayrollControls";
+import { requireFeatureForPage } from "@/lib/feature-flags";
 
 export default async function TrainerPayrollPage({ searchParams }: PageProps<"/reports/trainers">) {
   await connection();
   await requirePageCapability("payroll.view");
   const sp = await searchParams;
   const gym = await getCurrentGym();
+  await requireFeatureForPage(gym.id, "trainer_payroll");
   const range = istMonthRange(typeof sp.month === "string" ? sp.month : undefined);
   const rows = await trainerMonthStats(gym.id, range);
   const months = recentMonths(12).map((m) => ({ key: m.key, label: m.label }));

@@ -7,6 +7,8 @@ import { sendOtpWhatsApp } from "@/lib/whatsapp";
 import { requestIp } from "@/lib/devices";
 import { hitRateLimit } from "@/lib/rate-limit";
 import { log } from "@/lib/logger";
+import { isFeatureEnabled } from "@/lib/feature-flags";
+import { prisma } from "@/lib/prisma";
 import {
   createMemberSession,
   destroyMemberSession,
@@ -44,6 +46,8 @@ export async function requestMemberOtp(_prev: MemberLoginState, fd: FormData): P
   const info = "If this number is registered with your gym, a 6-digit code is on its way on WhatsApp.";
   const members = await membersByPhone(phone.national);
   if (members.length) {
+    const enabled = await isFeatureEnabled(members[0]!.gymId, "member_app_otp");
+    if (!enabled) return { step: "phone", error: "Member portal is not enabled for your gym." };
     const issued = await issueOtp(phone.national);
     if (!issued.ok) return { step: "code", phone: phone.national, error: "Too many codes requested. Wait 15 minutes, then try again." };
     const sent = await sendOtpWhatsApp(phone.e164, issued.code, members[0]!.gym.name);
@@ -62,8 +66,19 @@ export async function verifyMemberOtp(_prev: MemberLoginState, fd: FormData): Pr
 
   if (!(await verifyOtp(phone, code))) return { step: "code", phone, error: "That code is incorrect or has expired." };
 
-  const members = await membersByPhone(phone);
-  if (members.length === 0) return { step: "phone", error: "No active membership found for this number." };
+  const allMembers = await membersByPhone(phone);
+  const members = [];
+  for (const m of allMembers) {
+    if (await isFeatureEnabled(m.gymId, "member_app_otp")) {
+      members.push(m);
+    }
+  }
+  if (members.length === 0) {
+    return {
+      step: "phone",
+      error: allMembers.length > 0 ? "Member portal is not enabled for your gym." : "No active membership found for this number.",
+    };
+  }
   if (members.length === 1) {
     await createMemberSession(members[0]!.id);
     redirect("/m");
@@ -83,6 +98,10 @@ export async function verifyMemberOtp(_prev: MemberLoginState, fd: FormData): Pr
 export async function pickMemberAccount(token: string): Promise<void> {
   const memberId = verifyAccountPick(token);
   if (!memberId) redirect("/m/login?expired=1");
+  const member = await prisma.member.findUnique({ where: { id: memberId }, select: { gymId: true } });
+  if (!member || !(await isFeatureEnabled(member.gymId, "member_app_otp"))) {
+    redirect("/m/login?expired=1");
+  }
   await createMemberSession(memberId);
   redirect("/m");
 }

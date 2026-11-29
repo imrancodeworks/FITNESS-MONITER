@@ -13,6 +13,7 @@ import {
   type PaymentModeValue,
 } from "@/lib/payments";
 import { istAddDays, istAddMonths, istToday } from "@/lib/ist-date";
+import { getGymSetting } from "@/lib/gym-settings";
 
 /**
  * Single billing engine for every money-moving desk flow: "Record payment",
@@ -190,7 +191,7 @@ export async function collectPayment(
       referenceNumber: referenceNumber || null,
       utrKey,
       idempotencyKey: input.idempotencyKey,
-      notes: input.notes.trim().slice(0, 500) || null,
+      notes: input.notes?.trim().slice(0, 500) || null,
       taxPercent: gst.taxPercent,
       cgstAmount: gst.cgstAmount,
       sgstAmount: gst.sgstAmount,
@@ -340,6 +341,26 @@ export async function createMembershipWithPayment(
   const discount = round2(input.discount);
   if (!Number.isFinite(discount) || discount < 0) throw new BillingError("Discount cannot be negative.", "discount");
   if (discount > fee + admissionFee) throw new BillingError(`Discount cannot exceed ${formatINR(fee + admissionFee)}.`, "discount");
+
+  // Front-Desk Discount Cap enforcement:
+  // Managers, Chain Owners, and Super Admins remain unrestricted.
+  // Front Desk discounts above the configured cap are rejected server-side.
+  if (actor.role === "FRONT_DESK" && discount > 0) {
+    const maxSetting = await getGymSetting(gym.id, "maxFrontDeskDiscountPercent", tx);
+    if (maxSetting !== null && maxSetting !== "") {
+      const maxCap = Number.parseFloat(maxSetting);
+      if (Number.isFinite(maxCap) && maxCap >= 0) {
+        const baseAmount = fee + admissionFee;
+        const discountPercent = baseAmount > 0 ? (discount / baseAmount) * 100 : 0;
+        if (discountPercent > maxCap + 1e-4) {
+          throw new BillingError(
+            `Front Desk discount cannot exceed ${maxCap}% (requested ${round2(discountPercent)}%). Manager authorization required.`,
+            "discount"
+          );
+        }
+      }
+    }
+  }
 
   const membership = await tx.membership.create({
     data: {
