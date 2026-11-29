@@ -1,0 +1,158 @@
+import { prisma } from "@/lib/prisma";
+import { connection } from "next/server";
+import { 
+  updateAdmissionFee, 
+  updatePaymentSettings, 
+  addMembershipPlan 
+} from "@/app/actions/settings";
+import { Save, Plus } from "lucide-react";
+import EditablePlanRow from "@/components/EditablePlanRow";
+import GymProfileForm from "@/components/settings/GymProfileForm";
+import { getCurrentGym } from "@/lib/gym";
+import { requirePageCapability } from "@/lib/auth-guard";
+import { getGymSettings } from "@/lib/gym-settings";
+
+export default async function SettingsPage() {
+  await connection();
+  await requirePageCapability("settings.manage");
+  const gym = await getCurrentGym();
+
+  const [settings, plans] = await Promise.all([
+    getGymSettings(gym.id),
+    prisma.membershipPlan.findMany({ where: { gymId: gym.id }, orderBy: { durationMonths: 'asc' } })
+  ]);
+  
+  return (
+    <div className="space-y-8 max-w-5xl mx-auto">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
+        <p className="text-muted-foreground mt-2">Manage gym configuration, admission fees, and memberships.</p>
+      </div>
+
+      <div className="grid gap-8 md:grid-cols-2">
+        {/* Section 1 & 4: Gym Information & Expiry */}
+        <section className="bg-card text-card-foreground border border-border rounded-xl shadow-sm">
+          <div className="p-6 border-b border-border/50">
+            <h2 className="text-xl font-semibold">Gym Profile</h2>
+          </div>
+          <GymProfileForm
+            gym={{
+              name: gym.name,
+              phone: gym.phone ?? "",
+              email: gym.email ?? "",
+              address: gym.address ?? "",
+              city: gym.city ?? "",
+              state: gym.state ?? "",
+              pincode: gym.pincode ?? "",
+              gstin: gym.gstin ?? "",
+              upiId: gym.upiId,
+              upiMerchantName: gym.upiMerchantName,
+            }}
+            currency={settings.currency || "₹"}
+            receiptFooter={settings.receiptFooter || `Thank you for choosing ${gym.name}!`}
+            expiryWarningDays={settings.expiryWarningDays || "7"}
+          />
+        </section>
+
+        <div className="space-y-8">
+          {/* Section 2: Admission Fee */}
+          <section className="bg-card text-card-foreground border border-border rounded-xl shadow-sm">
+            <div className="p-6 border-b border-border/50">
+              <h2 className="text-xl font-semibold">Admission Fee</h2>
+            </div>
+            <form action={updateAdmissionFee} className="p-6 space-y-4">
+              <div className="flex items-center space-x-2">
+                <input type="checkbox" id="admissionFeeEnabled" name="admissionFeeEnabled" value="true" defaultChecked={settings.admissionFeeEnabled === 'true'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
+                <label htmlFor="admissionFeeEnabled" className="text-sm font-medium">Enable one-time admission fee for new members</label>
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Fee Amount</label>
+                <input type="number" step="0.01" name="admissionFeeAmount" defaultValue={settings.admissionFeeAmount || "500"} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm" />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Description</label>
+                <input name="admissionFeeDescription" defaultValue={settings.admissionFeeDescription || "Registration & ID Card"} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm" />
+              </div>
+              <button type="submit" className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-10 px-4">
+                <Save className="mr-2 h-4 w-4" /> Save Admission Fee
+              </button>
+            </form>
+          </section>
+
+          {/* Section 5: Payment Configuration */}
+          <section className="bg-card text-card-foreground border border-border rounded-xl shadow-sm">
+            <div className="p-6 border-b border-border/50">
+              <h2 className="text-xl font-semibold">Payment Methods</h2>
+            </div>
+            <form action={updatePaymentSettings} className="p-6 space-y-4">
+              <div className="space-y-3">
+                <div className="flex items-center space-x-2">
+                  <input type="checkbox" id="cash" name="paymentMethodCash" value="true" defaultChecked={settings.paymentMethodCash !== 'false'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
+                  <label htmlFor="cash" className="text-sm font-medium">Cash</label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <input type="checkbox" id="upi" name="paymentMethodUPI" value="true" defaultChecked={settings.paymentMethodUPI !== 'false'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
+                  <label htmlFor="upi" className="text-sm font-medium">UPI / QR Code</label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <input type="checkbox" id="bank" name="paymentMethodBank" value="true" defaultChecked={settings.paymentMethodBank !== 'false'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
+                  <label htmlFor="bank" className="text-sm font-medium">Bank Transfer</label>
+                </div>
+              </div>
+              <button type="submit" className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-10 px-4">
+                <Save className="mr-2 h-4 w-4" /> Save Payment Methods
+              </button>
+            </form>
+          </section>
+        </div>
+      </div>
+
+      {/* Section 3: Membership Pricing & Duration */}
+      <section className="bg-card text-card-foreground border border-border rounded-xl shadow-sm">
+        <div className="p-6 border-b border-border/50 flex items-center justify-between">
+          <h2 className="text-xl font-semibold">Membership Pricing & Duration</h2>
+        </div>
+        
+        <div className="p-6">
+          <div className="rounded-md border mb-6">
+            <table className="w-full text-sm text-left">
+              <thead className="text-xs text-muted-foreground uppercase bg-muted/50 border-b">
+                <tr>
+                  <th className="px-4 py-3 font-medium">Name</th>
+                  <th className="px-4 py-3 font-medium">Duration</th>
+                  <th className="px-4 py-3 font-medium">Price</th>
+                  <th className="px-4 py-3 font-medium">Status</th>
+                  <th className="px-4 py-3 font-medium text-right">Toggle</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {plans.map((plan) => (
+                  <EditablePlanRow key={plan.id} plan={plan} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <form action={addMembershipPlan} className="bg-muted/30 p-4 rounded-lg border border-border flex flex-col md:flex-row items-end gap-4">
+            <div className="space-y-2 flex-1 w-full">
+              <label className="text-xs font-medium">New Plan Name</label>
+              <input name="name" required placeholder="e.g. Quarterly" className="w-full h-9 px-3 rounded-md border border-input bg-background text-sm" />
+            </div>
+            <div className="space-y-2 w-full md:w-32">
+              <label className="text-xs font-medium">Duration (Months)</label>
+              <input type="number" name="durationMonths" required min="1" placeholder="3" className="w-full h-9 px-3 rounded-md border border-input bg-background text-sm" />
+            </div>
+            <div className="space-y-2 w-full md:w-32">
+              <label className="text-xs font-medium">Price</label>
+              <input type="number" name="fee" required min="0" step="0.01" placeholder="2500" className="w-full h-9 px-3 rounded-md border border-input bg-background text-sm" />
+            </div>
+            <input type="hidden" name="isActive" value="true" />
+            <button type="submit" className="w-full md:w-auto inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-slate-800 text-slate-100 hover:bg-slate-700 border border-slate-700 h-9 px-4">
+              <Plus className="mr-2 h-4 w-4" /> Add Plan
+            </button>
+          </form>
+        </div>
+      </section>
+    </div>
+  );
+}

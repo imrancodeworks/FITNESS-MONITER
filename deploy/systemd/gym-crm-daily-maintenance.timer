@@ -1,0 +1,11 @@
+[Unit]
+Description=Gym CRM daily maintenance at 00:05 IST
+
+[Timer]
+# systemd >= 235 accepts a timezone in OnCalendar, independent of the server zone.
+OnCalendar=*-*-* 00:05:00 Asia/Kolkata
+Persistent=true
+Unit=gym-crm-job@daily-maintenance.service
+
+[Install]
+WantedBy=timers.target

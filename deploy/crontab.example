@@ -1,0 +1,30 @@
+# Gym CRM — VPS scheduled jobs (replaces vercel.json crons).
+# Install for the app user:   crontab -u gymcrm deploy/crontab.example
+#
+# Schedules below are IST wall-clock times.
+#   * cronie (RHEL/Alma/Rocky/Fedora, Arch) honours CRON_TZ.
+#   * Debian/Ubuntu "cron" (Vixie) ignores CRON_TZ and uses the system zone:
+#     either `timedatectl set-timezone Asia/Kolkata`, convert the times to UTC
+#     (00:05 IST = 18:35 UTC), or use the systemd timers in deploy/systemd/.
+# Correctness does NOT depend on cron's timezone: each job computes its IST
+# run window itself and records it in the JobRun table, so a duplicate or
+# overlapping trigger for the same window is a safe no-op.
+CRON_TZ=Asia/Kolkata
+SHELL=/bin/bash
+PATH=/usr/local/bin:/usr/bin:/bin
+
+# App directory and environment file (mode 600, owned by the app user).
+APP_DIR=/srv/gym-crm
+ENV_FILE=/etc/gym-crm/env
+
+# ── Daily maintenance — 00:05 IST ───────────────────────────────────────────
+# Expiry / dues lock-out sweep, reminders (no-op when WhatsApp is not
+# configured), housekeeping of rate-limit / OTP / job-run tables.
+5 0 * * *   cd "$APP_DIR" && set -a && . "$ENV_FILE" && set +a && npm run -s job:daily-maintenance >> /var/log/gym-crm/daily-maintenance.log 2>&1
+
+# ── Biometric access sync — hourly at :20 IST ──────────────────────────────
+# Re-checks access status and re-queues failed/exhausted device commands.
+20 * * * *  cd "$APP_DIR" && set -a && . "$ENV_FILE" && set +a && npm run -s job:biometric-sync >> /var/log/gym-crm/biometric-sync.log 2>&1
+
+# Dry run (prints what would change, writes nothing):
+#   cd /srv/gym-crm && set -a && . /etc/gym-crm/env && set +a && npm run -s job:daily-maintenance -- --dry-run

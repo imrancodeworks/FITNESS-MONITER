@@ -1,0 +1,10 @@
+[Unit]
+Description=Gym CRM biometric access sync, hourly at :20 IST
+
+[Timer]
+OnCalendar=*-*-* *:20:00 Asia/Kolkata
+Persistent=true
+Unit=gym-crm-job@biometric-sync.service
+
+[Install]
+WantedBy=timers.target

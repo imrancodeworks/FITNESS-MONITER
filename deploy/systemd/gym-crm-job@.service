@@ -1,0 +1,21 @@
+# Templated one-shot job unit: gym-crm-job@daily-maintenance / gym-crm-job@biometric-sync
+# Install: cp deploy/systemd/gym-crm-job@.service deploy/systemd/gym-crm-*.timer /etc/systemd/system/
+#          systemctl daemon-reload
+#          systemctl enable --now gym-crm-daily-maintenance.timer gym-crm-biometric-sync.timer
+# Logs:    journalctl -u gym-crm-job@daily-maintenance -o cat
+[Unit]
+Description=Gym CRM scheduled job (%i)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=gymcrm
+WorkingDirectory=/srv/gym-crm
+EnvironmentFile=/etc/gym-crm/env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/npm run -s job:%i
+# A hung job is killed; the JobRun claim becomes stale and the next trigger takes over.
+TimeoutStartSec=30min
+NoNewPrivileges=true
+PrivateTmp=true

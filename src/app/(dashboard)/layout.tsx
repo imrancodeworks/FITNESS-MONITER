@@ -1,0 +1,65 @@
+import { Sidebar, type SidebarBranches, type SidebarGym } from "@/components/Sidebar";
+import { redirect } from "next/navigation";
+import { getCurrentGym } from "@/lib/gym";
+import { requirePageCapability } from "@/lib/auth-guard";
+import { can } from "@/lib/permissions";
+import { prisma } from "@/lib/prisma";
+import { istDateKey } from "@/lib/time";
+
+export const dynamic = "force-dynamic";
+
+export default async function DashboardLayout({ children }: LayoutProps<"/">) {
+  const ctx = await requirePageCapability();
+  // Trainers get their own streamlined portal, never the desk dashboard.
+  if (ctx.role === "TRAINER") redirect("/trainer-portal");
+  const gym = await getCurrentGym();
+
+  // Branch switcher for chain owners / platform admins (hidden for solo gyms).
+  let branches: SidebarBranches | null = null;
+  if (can(ctx.role, "branch.switch")) {
+    const where = ctx.role === "SUPER_ADMIN" ? { isActive: true } : { isActive: true, organizationId: ctx.organizationId ?? "__none__" };
+    const [options, org] = await Promise.all([
+      prisma.gym.findMany({ where, orderBy: [{ branchCode: "asc" }, { name: "asc" }], select: { id: true, name: true, branchCode: true, city: true } }),
+      ctx.organizationId ? prisma.organization.findUnique({ where: { id: ctx.organizationId }, select: { name: true } }) : null,
+    ]);
+    branches = { organizationName: org?.name ?? null, activeGymId: ctx.activeGymId, options };
+  }
+  // Trial-day boundary: end of today in IST.
+  const endOfTodayIst = new Date(`${istDateKey(new Date())}T23:59:59.999+05:30`);
+  const [deniedToday, leadsFollowUp] = await Promise.all([
+    prisma.attendance
+      .count({ where: { gymId: gym.id, date: istDateKey(new Date()), verifiedStatus: { not: "ALLOWED" } } })
+      .catch(() => 0),
+    // Same rule as needsFollowUpToday(): new, trial due/overdue, or trial attended.
+    prisma.lead
+      .count({
+        where: {
+          gymId: gym.id,
+          OR: [
+            { status: { in: ["NEW", "TRIAL_ATTENDED"] } },
+            { status: "TRIAL_SCHEDULED", trialDate: { lte: endOfTodayIst } },
+          ],
+        },
+      })
+      .catch(() => 0),
+  ]);
+  const sidebarGym: SidebarGym = {
+    name: gym.name,
+    location: [gym.city, gym.state].filter(Boolean).join(", ") || null,
+    upiEnabled: gym.upiId.length > 0,
+    gstRegistered: Boolean(gym.gstin),
+    deniedToday,
+    leadsFollowUp,
+  };
+
+  return (
+    <div className="flex min-h-screen w-full flex-col bg-background lg:flex-row">
+      <div className="print:hidden">
+        <Sidebar gym={sidebarGym} user={{ name: ctx.name, role: ctx.role }} branches={branches} />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col lg:pl-64 print:pl-0">
+        <main className="flex-1 animate-fade-in p-4 md:p-6 lg:p-8 print:p-0">{children}</main>
+      </div>
+    </div>
+  );
+}

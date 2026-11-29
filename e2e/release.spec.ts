@@ -1,0 +1,80 @@
+import { test, expect } from '@playwright/test';
+import fs from 'fs';
+import path from 'path';
+import { USERS, login } from './helpers';
+
+test.describe('Release Verification', () => {
+  test('Capture screenshots of all key routes', async ({ page }, testInfo) => {
+    const screenshotDir = path.join(process.cwd(), 'test-results', 'responsive-audit');
+    if (!fs.existsSync(screenshotDir)) {
+      fs.mkdirSync(screenshotDir, { recursive: true });
+    }
+
+    // Helper to format viewport name
+    const projectName = testInfo.project.name.toLowerCase().replace(/ /g, '-');
+    const viewport = testInfo.project.use.viewport;
+    const viewportStr = viewport ? `${viewport.width}x${viewport.height}` : 'unknown';
+
+    // Login as branch staff (chain owners land on /hq instead).
+    await login(page, USERS.branchManager, '/');
+    await expect(page.locator('h1:has-text("Dashboard")')).toBeVisible();
+    await page.screenshot({ path: path.join(screenshotDir, `dashboard-${projectName}-${viewportStr}.png`), fullPage: true });
+
+    // All Members
+    await page.goto('/members');
+    await expect(page.locator('h1:has-text("All Members")')).toBeVisible();
+    await page.screenshot({ path: path.join(screenshotDir, `members-${projectName}-${viewportStr}.png`), fullPage: true });
+
+    // Add Member
+    await page.goto('/members/new');
+    await expect(page.locator('text=Register New Member').first()).toBeVisible();
+    await page.screenshot({ path: path.join(screenshotDir, `add-member-${projectName}-${viewportStr}.png`), fullPage: true });
+
+    // Partially Paid
+    await page.goto('/partially-paid');
+    await expect(page.locator('h1:has-text("Partially Paid")')).toBeVisible();
+    await page.screenshot({ path: path.join(screenshotDir, `partially-paid-${projectName}-${viewportStr}.png`), fullPage: true });
+
+    // Unpaid Members
+    await page.goto('/unpaid');
+    await expect(page.locator('h1:has-text("Unpaid Members")')).toBeVisible();
+    await page.screenshot({ path: path.join(screenshotDir, `unpaid-${projectName}-${viewportStr}.png`), fullPage: true });
+
+    // Payment History
+    await page.goto('/payments');
+    await expect(page.locator('h1:has-text("Payment History")')).toBeVisible();
+    await page.screenshot({ path: path.join(screenshotDir, `payments-${projectName}-${viewportStr}.png`), fullPage: true });
+
+    // Settings
+    await page.goto('/settings');
+    await expect(page.locator('h1:has-text("Settings")')).toBeVisible();
+    await page.screenshot({ path: path.join(screenshotDir, `settings-${projectName}-${viewportStr}.png`), fullPage: true });
+
+    // Reports & Analytics
+    await page.goto('/reports');
+    await expect(page.locator('h1:has-text("Reports & Analytics")')).toBeVisible();
+    await page.screenshot({ path: path.join(screenshotDir, `reports-${projectName}-${viewportStr}.png`), fullPage: true });
+  });
+  
+
+
+  // Receipts are printable HTML tax invoices (print → "Save as PDF"), not file downloads.
+  test('Receipt opens as a printable receipt', async ({ page, request }) => {
+    await login(page, USERS.branchManager, '/');
+
+    await page.goto('/receipts');
+    const firstReceipt = page.locator('a[href^="/receipts/"]').first();
+    await expect(firstReceipt).toBeVisible();
+    const id = (await firstReceipt.getAttribute('href'))!.split('/').pop()!.split('?')[0];
+
+    const res = await page.request.get(`/api/receipts/${id}`);
+    expect(res.status()).toBe(200);
+    expect(res.headers()['content-type']).toContain('text/html');
+    expect(res.headers()['cache-control']).toContain('no-store');
+    expect(await res.text()).toContain('Total Paid');
+
+    // Signed out, the same receipt is not served.
+    const anon = await request.get(`/api/receipts/${id}`, { maxRedirects: 0 });
+    expect([302, 303, 307, 401]).toContain(anon.status());
+  });
+});

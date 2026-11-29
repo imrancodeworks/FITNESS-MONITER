@@ -1,0 +1,190 @@
+"use server";
+import { log } from "@/lib/logger";
+
+import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+
+import { prisma } from "@/lib/prisma";
+import { syncMemberAccessSafely } from "@/lib/devices";
+import { AuthorizationError, requireCapability } from "@/lib/auth-guard";
+import { getCurrentGym } from "@/lib/gym";
+import { modeFromLegacyMethod } from "@/lib/payments";
+import { admissionFeeFor } from "@/lib/gym-settings";
+import { IDEMPOTENCY_KEY_RE } from "@/lib/idempotency";
+import { parseIstDay } from "@/lib/ist-date";
+import { writeAudit } from "@/lib/audit";
+import { BillingError, createMembershipWithPayment, uniqueViolationOn } from "@/lib/billing";
+
+export interface MemberFormState {
+  error?: string;
+  field?: string;
+}
+
+const moneyField = z
+  .string()
+  .trim()
+  .optional()
+  .transform((v) => (v ? Number(v) : 0))
+  .refine((n) => Number.isFinite(n) && n >= 0, "Amounts cannot be negative.");
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .optional()
+    .transform((v) => (v ?? "").trim().slice(0, max) || null);
+
+const createSchema = z.object({
+  memberId: z.string().trim().min(1, "Member ID is required.").max(30),
+  fullName: z.string().trim().min(2, "Enter the member's full name.").max(100),
+  phoneNumber: z.string().trim().min(6, "Enter a valid phone number.").max(20),
+  emailAddress: z.union([z.literal(""), z.email("Enter a valid email.")]).optional(),
+  address: optionalText(300),
+  notes: optionalText(1000),
+  leadId: optionalText(64),
+  planId: z.string().min(1, "Select a membership plan.").max(64),
+  startDate: z.string(),
+  discount: moneyField,
+  amountPaid: moneyField,
+  paymentMethod: z.string().max(20).optional(),
+  idempotencyKey: z.string().regex(IDEMPOTENCY_KEY_RE).optional(),
+});
+
+function str(fd: FormData, key: string): string | undefined {
+  const v = fd.get(key);
+  return typeof v === "string" ? v : undefined;
+}
+
+class LeadAlreadyConverted extends Error {}
+
+/**
+ * Registration: member + first membership + optional first payment + lead
+ * conversion, all in one transaction. Admission fee comes from THIS gym's
+ * settings and GST from its GSTIN — never from the browser.
+ */
+export async function createMember(_prev: MemberFormState, formData: FormData): Promise<MemberFormState> {
+  let session;
+  try {
+    session = await requireCapability("desk.operate");
+  } catch (err) {
+    if (err instanceof AuthorizationError) return { error: err.message };
+    throw err;
+  }
+  const gym = await getCurrentGym();
+
+  const parsed = createSchema.safeParse({
+    memberId: str(formData, "memberId"),
+    fullName: str(formData, "fullName"),
+    phoneNumber: str(formData, "phoneNumber"),
+    emailAddress: str(formData, "emailAddress") ?? "",
+    address: str(formData, "address"),
+    notes: str(formData, "notes"),
+    leadId: str(formData, "leadId"),
+    planId: str(formData, "planId"),
+    startDate: str(formData, "startDate") ?? "",
+    discount: str(formData, "discount"),
+    amountPaid: str(formData, "amountPaid"),
+    paymentMethod: str(formData, "paymentMethod"),
+    idempotencyKey: str(formData, "idempotencyKey") || undefined,
+  });
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return { error: issue?.message ?? "Invalid member details.", field: issue?.path[0]?.toString() };
+  }
+  const d = parsed.data;
+  const startDate = parseIstDay(d.startDate);
+  if (!startDate) return { error: "Pick a valid start date.", field: "startDate" };
+
+  const existingFor = async (key: string) =>
+    prisma.membership.findUnique({ where: { gymId_idempotencyKey: { gymId: gym.id, idempotencyKey: key } }, select: { memberId: true } });
+
+  // Replay of an already-successful submit (double-click, retry): no new rows.
+  if (d.idempotencyKey) {
+    const existing = await existingFor(d.idempotencyKey);
+    if (existing) redirect(`/members/${existing.memberId}`);
+  }
+
+  const actor = { userId: session.userId, role: session.role };
+  let memberDbId: string;
+  try {
+    memberDbId = await prisma.$transaction(async (tx) => {
+      const admissionFee = await admissionFeeFor(gym.id, tx);
+      const member = await tx.member.create({
+        data: {
+          gymId: gym.id,
+          memberId: d.memberId,
+          fullName: d.fullName,
+          phoneNumber: d.phoneNumber,
+          emailAddress: d.emailAddress || null,
+          address: d.address,
+          notes: d.notes,
+        },
+        select: { id: true },
+      });
+      await writeAudit(tx, {
+        gymId: gym.id,
+        action: "MEMBER_CREATED",
+        actor,
+        memberId: member.id,
+        entity: "Member",
+        entityId: member.id,
+        after: { memberId: d.memberId, fullName: d.fullName, phoneNumber: d.phoneNumber, leadId: d.leadId },
+      });
+
+      await createMembershipWithPayment(tx, gym, actor, {
+        memberId: member.id,
+        planId: d.planId,
+        start: { kind: "on", date: startDate },
+        discount: d.discount,
+        admissionFee,
+        idempotencyKey: d.idempotencyKey ?? null,
+        action: "MEMBERSHIP_CREATED",
+        payment:
+          d.amountPaid > 0
+            ? {
+                amount: d.amountPaid,
+                mode: modeFromLegacyMethod(d.paymentMethod),
+                isSplitPayment: false,
+                splitCashAmount: null,
+                splitUpiAmount: null,
+                referenceNumber: "",
+                notes: "",
+              }
+            : null,
+      });
+
+      // A lead can only be won once; a failed insert never leaves it marked WON.
+      if (d.leadId) {
+        const converted = await tx.lead.updateMany({
+          where: { id: d.leadId, gymId: gym.id, convertedMemberId: null, status: { not: "WON" } },
+          data: { status: "WON", convertedMemberId: member.id, lostReason: null },
+        });
+        if (converted.count !== 1) throw new LeadAlreadyConverted();
+      }
+      return member.id;
+    });
+  } catch (err) {
+    if (err instanceof BillingError) return { error: err.message, field: err.field };
+    if (err instanceof LeadAlreadyConverted) return { error: "This lead was already converted to a member." };
+    if (d.idempotencyKey) {
+      // A concurrent duplicate submit may have won the race.
+      const existing = await existingFor(d.idempotencyKey);
+      if (existing) redirect(`/members/${existing.memberId}`);
+    }
+    if (uniqueViolationOn(err, "phoneNumber")) return { error: "A member with this phone number already exists.", field: "phoneNumber" };
+    if (uniqueViolationOn(err, "memberId")) return { error: "This Member ID is already taken.", field: "memberId" };
+    log.error("actions.member", "createMember failed", err);
+    return { error: "Could not register the member. Please try again." };
+  }
+
+  revalidatePath("/members");
+  for (const path of ["/unpaid", "/partially-paid", "/payments", "/receipts", "/"]) revalidatePath(path);
+  if (d.leadId) {
+    revalidatePath("/leads");
+    revalidatePath("/", "layout");
+  }
+  // New membership may grant or revoke gate access.
+  after(() => syncMemberAccessSafely(memberDbId, { force: true }));
+  redirect(`/members/${memberDbId}`);
+}

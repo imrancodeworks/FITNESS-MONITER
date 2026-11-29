@@ -1,0 +1,153 @@
+import { cache } from "react";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { verifySession } from "@/lib/session";
+import { can, homePathFor, rolesWith, type Capability, type RoleValue } from "@/lib/permissions";
+
+/** Cookie holding a chain owner's / platform admin's selected branch. */
+export const ACTIVE_GYM_COOKIE = "active_gym";
+
+export class AuthorizationError extends Error {
+  constructor(message = "You do not have permission to do that.") {
+    super(message);
+    this.name = "AuthorizationError";
+  }
+}
+
+export interface StaffContext {
+  userId: string;
+  name: string;
+  role: RoleValue;
+  /** The branch the user belongs to. */
+  homeGymId: string;
+  /** The branch currently being viewed/acted on (differs only after a branch switch). */
+  activeGymId: string;
+  organizationId: string | null;
+  /** Set for TRAINER logins. */
+  trainerId: string | null;
+  /** New account / admin reset: must choose a new password before using the app. */
+  mustChangePassword: boolean;
+}
+
+/**
+ * Resolves the signed-in staff member from the database on every request —
+ * role and branch are never trusted from the (up to 24h old) session token,
+ * so demotions and branch moves take effect immediately.
+ * Returns null when there is no valid session or the user no longer exists.
+ */
+export const getStaffContext = cache(async (): Promise<StaffContext | null> => {
+  const session = await verifySession();
+  if (!session) return null;
+  const user = await prisma.user.findUnique({
+    where: { id: session.userId },
+    select: {
+      id: true,
+      name: true,
+      role: true,
+      gymId: true,
+      organizationId: true,
+      trainerId: true,
+      isActive: true,
+      mustChangePassword: true,
+      sessionVersion: true,
+    },
+  });
+  // Deactivated staff lose access immediately, even with a still-valid cookie.
+  if (!user || !user.isActive) return null;
+  // Password change/reset or role change bumps sessionVersion: older tokens are revoked.
+  if (session.sv !== user.sessionVersion) return null;
+
+  let activeGymId = user.gymId;
+  if (user.role === "SUPER_ADMIN" || user.role === "CHAIN_OWNER") {
+    const requested = (await cookies()).get(ACTIVE_GYM_COOKIE)?.value;
+    if (requested && requested !== user.gymId) {
+      const gym = await prisma.gym.findUnique({ where: { id: requested }, select: { id: true, organizationId: true, isActive: true } });
+      const allowed =
+        gym &&
+        gym.isActive &&
+        (user.role === "SUPER_ADMIN" || (user.organizationId !== null && gym.organizationId === user.organizationId));
+      if (allowed) activeGymId = gym.id;
+    }
+  }
+
+  return {
+    userId: user.id,
+    name: user.name,
+    role: user.role,
+    homeGymId: user.gymId,
+    activeGymId,
+    organizationId: user.organizationId,
+    trainerId: user.trainerId,
+    mustChangePassword: user.mustChangePassword,
+  };
+});
+
+/**
+ * For server actions: throws when signed out, or while the user still holds a
+ * temporary password (they may only call changeOwnPassword until they pick one).
+ */
+export async function requireStaff(): Promise<StaffContext> {
+  const ctx = await getStaffContext();
+  if (!ctx) throw new AuthorizationError("Unauthorized");
+  if (ctx.mustChangePassword) throw new AuthorizationError("Choose a new password before continuing.");
+  return ctx;
+}
+
+/** Server actions: throws AuthorizationError unless the user has one of `allowedRoles`. */
+export async function requireRole(allowedRoles: readonly RoleValue[]): Promise<StaffContext> {
+  const ctx = await requireStaff();
+  if (!allowedRoles.includes(ctx.role)) throw new AuthorizationError();
+  return ctx;
+}
+
+/** Server actions: capability-based variant of requireRole. */
+export async function requireCapability(capability: Capability): Promise<StaffContext> {
+  return requireRole(rolesWith(capability));
+}
+
+/** True when the user may read/write data of `gymId`. */
+export async function hasBranchAccess(ctx: StaffContext, gymId: string): Promise<boolean> {
+  if (ctx.role === "SUPER_ADMIN") return true;
+  if (ctx.role === "CHAIN_OWNER" && ctx.organizationId) {
+    const gym = await prisma.gym.findUnique({ where: { id: gymId }, select: { organizationId: true } });
+    return gym?.organizationId === ctx.organizationId;
+  }
+  return gymId === ctx.homeGymId;
+}
+
+/** Ensures managers / front desk / trainers can never touch another branch. */
+export async function requireBranchAccess(gymId: string): Promise<StaffContext> {
+  const ctx = await requireStaff();
+  if (!(await hasBranchAccess(ctx, gymId))) throw new AuthorizationError("You do not have access to that branch.");
+  return ctx;
+}
+
+/**
+ * Pages: redirect instead of throwing. Signed-out (or deleted) users go to
+ * /logout (clears the stale cookie); users lacking the capability go to
+ * their own home screen.
+ */
+export async function requirePageCapability(capability?: Capability): Promise<StaffContext> {
+  const ctx = await getStaffContext();
+  if (!ctx) redirect("/logout");
+  if (ctx.mustChangePassword) redirect("/account/password");
+  if (capability && !can(ctx.role, capability)) redirect(homePathFor(ctx.role));
+  return ctx;
+}
+
+/**
+ * Route Handlers: resolves the staff context or returns the JSON error
+ * response to send (401 signed out, 403 temp password / missing capability).
+ */
+export async function staffForRoute(
+  capability: Capability,
+): Promise<{ ok: true; ctx: StaffContext } | { ok: false; response: NextResponse }> {
+  const ctx = await getStaffContext();
+  if (!ctx) return { ok: false, response: NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 }) };
+  if (ctx.mustChangePassword || !can(ctx.role, capability)) {
+    return { ok: false, response: NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 }) };
+  }
+  return { ok: true, ctx };
+}

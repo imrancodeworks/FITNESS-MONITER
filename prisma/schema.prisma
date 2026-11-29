@@ -1,0 +1,608 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Multi-tenancy
+// ─────────────────────────────────────────────────────────────
+// Every tenant-owned row carries a REQUIRED `gymId` with no default: a write
+// that forgets the tenant fails at the database instead of silently landing
+// in another gym.
+
+// ─────────────────────────────────────────────────────────────
+// Multi-branch chains
+// ─────────────────────────────────────────────────────────────
+
+/// A gym brand that owns several branches (Gym rows). Standalone gyms have none.
+model Organization {
+  id         String   @id @default(uuid())
+  name       String // e.g. "Aimrix Fitness Club"
+  ownerEmail String
+  logoUrl    String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  gyms  Gym[]
+  users User[]
+}
+
+model Gym {
+  id              String        @id @default(uuid())
+  organizationId  String?
+  organization    Organization? @relation(fields: [organizationId], references: [id])
+  branchCode      String? // e.g. "KNY-01"
+  isActive        Boolean       @default(true)
+  name            String
+  phone           String?
+  email           String?
+  address         String?
+  city            String?
+  state           String?
+  pincode         String?
+  gstin           String? // 15-char Indian GST Identification Number
+  upiId           String        @default("") // VPA for desk collections, e.g. fitzone@okaxis
+  upiMerchantName String        @default("") // Payee name shown in UPI apps
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  users           User[]
+  members         Member[]
+  membershipPlans MembershipPlan[]
+  memberships     Membership[]
+  payments        Payment[]
+  attendances     Attendance[]
+  notifications   NotificationLog[]
+  devices         BiometricDevice[]
+  deviceCommands  DeviceCommand[]
+  paymentClaims   PaymentClaim[]
+  leads           Lead[]
+  trainers        Trainer[]
+  ptPackages      PersonalTrainingSession[]
+  ptSessionLogs   PTSessionLog[]
+  settings        Setting[]
+  auditLogs       AuditLog[]
+
+  @@index([organizationId])
+}
+
+enum PaymentMode {
+  CASH
+  UPI_QR
+  UPI_AUTOPAY
+  CARD
+  NETBANKING
+}
+
+enum Role {
+  SUPER_ADMIN // Platform owner: every gym
+  CHAIN_OWNER // Every branch of their organization; can switch branch context
+  BRANCH_MANAGER // Full control of their own branch (settings, plans, payroll)
+  FRONT_DESK // Attendance, members, payments, leads — no settings, P&L or deletes
+  TRAINER // Own PT clients, session punch-off and own commission only
+}
+
+model User {
+  id                 String        @id @default(uuid())
+  gymId              String
+  gym                Gym           @relation(fields: [gymId], references: [id])
+  name               String
+  email              String        @unique
+  password           String
+  role               Role          @default(FRONT_DESK)
+  organizationId     String?
+  organization       Organization? @relation(fields: [organizationId], references: [id])
+  /// For TRAINER logins: the trainer profile they act as.
+  trainerId          String?       @unique
+  trainer            Trainer?      @relation(fields: [trainerId], references: [id])
+  /// Deactivated staff cannot sign in; existing sessions stop working immediately.
+  /// (Users are never deleted: payments and audit logs reference them.)
+  isActive           Boolean       @default(true)
+  /// Set for new accounts and admin password resets; forces a change at next sign-in.
+  mustChangePassword Boolean       @default(false)
+  /// Bumped on password change/reset, role change and deactivation; JWTs
+  /// carrying an older value are rejected, so those events sign out everywhere.
+  sessionVersion     Int           @default(0)
+  lastLoginAt        DateTime?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  paymentsRecorded Payment[]
+  auditLogs        AuditLog[]
+
+  @@index([gymId])
+}
+
+model Member {
+  id               String    @id @default(uuid())
+  gymId            String
+  gym              Gym       @relation(fields: [gymId], references: [id])
+  memberId         String // e.g. A1-001 — unique per gym
+  fullName         String
+  phoneNumber      String // unique per gym
+  emailAddress     String?
+  gender           String?
+  dateOfBirth      DateTime?
+  address          String?
+  emergencyContact String?
+  notes            String?
+  isArchived       Boolean   @default(false)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  memberships       Membership[]
+  payments          Payment[]
+  auditLogs         AuditLog[]
+  attendances       Attendance[]
+  notifications     NotificationLog[]
+  paymentClaims     PaymentClaim[]
+  ptPackages        PersonalTrainingSession[]
+  ptSessionLogs     PTSessionLog[]
+  convertedFromLead Lead?
+
+  // ── Access control ───────────────────────────────────────
+  biometricId      String? // User PIN programmed on the eSSL/ZKTeco device
+  accessCardNo     String? // RFID card number used at the turnstile
+  accessStatus     String  @default("ACTIVE") // ACTIVE | SUSPENDED | LOCKED_OUT
+  /// When true, check-ins are valid at every branch of the same organization.
+  isRoamingAllowed Boolean @default(false)
+
+  @@unique([gymId, memberId])
+  @@unique([gymId, biometricId])
+  @@unique([gymId, accessCardNo])
+  @@unique([gymId, phoneNumber])
+  @@index([gymId])
+}
+
+model MembershipPlan {
+  id             String   @id @default(uuid())
+  gymId          String
+  gym            Gym      @relation(fields: [gymId], references: [id])
+  name           String
+  durationMonths Int?
+  durationDays   Int?
+  fee            Float
+  isActive       Boolean  @default(true)
+  order          Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  memberships Membership[]
+
+  @@index([gymId])
+}
+
+model Membership {
+  id       String          @id @default(uuid())
+  gymId    String
+  gym      Gym             @relation(fields: [gymId], references: [id])
+  memberId String
+  member   Member          @relation(fields: [memberId], references: [id])
+  planId   String?
+  plan     MembershipPlan? @relation(fields: [planId], references: [id])
+
+  startDate DateTime
+  endDate   DateTime
+
+  fee          Float
+  admissionFee Float? @default(0)
+  discount     Float? @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  allocations PaymentAllocation[]
+
+  /// Client-generated per-form key: a double-click or network retry of the
+  /// same renewal / registration can never create a second membership.
+  idempotencyKey String?
+
+  @@unique([gymId, idempotencyKey])
+  @@index([gymId])
+}
+
+model Payment {
+  id              String      @id @default(uuid())
+  gymId           String
+  gym             Gym         @relation(fields: [gymId], references: [id])
+  memberId        String
+  member          Member      @relation(fields: [memberId], references: [id])
+  amount          Float // Total collected, GST inclusive
+  date            DateTime
+  method          String // Legacy free-text method, kept for backward compatibility
+  mode            PaymentMode @default(CASH)
+  referenceNumber String? // UTR / UPI transaction reference / card approval code
+  notes           String?
+
+  // Indian GST breakdown (intra-state: CGST + SGST)
+  taxPercent Float  @default(0)
+  cgstAmount Float  @default(0)
+  sgstAmount Float  @default(0)
+  sacCode    String @default("999723") // Physical well-being services (gyms)
+
+  // Split desk collections, e.g. ₹1,000 cash + ₹2,500 UPI
+  isSplitPayment  Boolean @default(false)
+  splitCashAmount Float?
+  splitUpiAmount  Float?
+
+  isReversed     Boolean @default(false)
+  reversalReason String?
+  recordedById   String
+  recordedBy     User    @relation(fields: [recordedById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  allocations PaymentAllocation[]
+
+  /// Set when this payment is for a personal-training package (no allocations then).
+  ptPackageId String?
+  ptPackage   PersonalTrainingSession? @relation(fields: [ptPackageId], references: [id])
+
+  /// Client-generated per-form key (see Membership.idempotencyKey).
+  idempotencyKey String?
+  /// Copy of referenceNumber for live non-cash payments, NULL otherwise
+  /// (cash, no reference, or reversed). Unique per gym, so the same UPI/bank
+  /// UTR can never be credited twice — even by two desks at once.
+  utrKey         String?
+
+  @@unique([gymId, idempotencyKey])
+  @@unique([gymId, utrKey])
+  @@index([gymId])
+  @@index([gymId, date])
+  @@index([ptPackageId])
+}
+
+model PaymentAllocation {
+  id           String     @id @default(uuid())
+  paymentId    String
+  payment      Payment    @relation(fields: [paymentId], references: [id])
+  membershipId String
+  membership   Membership @relation(fields: [membershipId], references: [id])
+  amount       Float
+  createdAt    DateTime   @default(now())
+}
+
+/// Append-only: a database trigger rejects every UPDATE and DELETE.
+model AuditLog {
+  id         String   @id @default(uuid())
+  gymId      String?
+  gym        Gym?     @relation(fields: [gymId], references: [id])
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+  actorRole  String?
+  memberId   String?
+  member     Member?  @relation(fields: [memberId], references: [id])
+  action     String
+  entity     String?
+  entityId   String?
+  beforeJson Json?
+  afterJson  Json?
+  details    String   @default("{}")
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  @@index([gymId, createdAt])
+  @@index([memberId, createdAt])
+}
+
+model Attendance {
+  id       String    @id @default(uuid())
+  gymId    String
+  gym      Gym       @relation(fields: [gymId], references: [id])
+  memberId String
+  member   Member    @relation(fields: [memberId], references: [id])
+  checkIn  DateTime  @default(now())
+  checkOut DateTime?
+  date     String // YYYY-MM-DD for easy filtering
+
+  checkInType    String  @default("MANUAL") // MANUAL | BIOMETRIC | KIOSK_QR | MOBILE_SCAN
+  punchDirection String  @default("IN") // IN | OUT
+  deviceSerial   String? // Reader / turnstile lane that logged the event
+  verifiedStatus String  @default("ALLOWED") // ALLOWED | REJECTED_UNPAID | REJECTED_EXPIRED | REJECTED_INACTIVE
+  // Idempotency key for hardware punches, e.g. "ADMS:<SN>:<PIN>:<timestamp>",
+  // so firmware retransmissions never create duplicate rows.
+  externalId     String?
+
+  @@unique([gymId, externalId])
+  @@index([gymId, date])
+  @@index([gymId, verifiedStatus, checkIn])
+  @@index([memberId, checkIn])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Biometric / turnstile hardware (eSSL, ZKTeco — ADMS push protocol)
+// ─────────────────────────────────────────────────────────────
+
+model BiometricDevice {
+  id              String    @id @default(uuid())
+  gymId           String
+  gym             Gym       @relation(fields: [gymId], references: [id])
+  serialNumber    String    @unique // "SN" reported by the device firmware
+  deviceName      String // e.g. "Main Turnstile Gate 1"
+  deviceModel     String? // e.g. "eSSL K90 Pro / ZKTeco SilkBio"
+  ipAddress       String? // Optional allow-list: when set, pushes from other IPs are refused
+  lastHeartbeatAt DateTime?
+  secretKey       String? // API key for LAN bridge agents (/api/hardware/punch)
+  isEnabled       Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  commands DeviceCommand[]
+
+  @@index([gymId])
+}
+
+/// Commands queued for a device, delivered via ADMS GET /iclock/getrequest as
+/// "C:<id>:<command>" and acknowledged via POST /iclock/devicecmd.
+model DeviceCommand {
+  id          Int             @id @default(autoincrement())
+  gymId       String
+  gym         Gym             @relation(fields: [gymId], references: [id])
+  deviceId    String
+  device      BiometricDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  memberId    String?
+  command     String
+  status      String          @default("PENDING") // PENDING | SENT | SUCCESS | FAILED | CANCELLED
+  attempts    Int             @default(0)
+  returnCode  Int?
+  createdAt   DateTime        @default(now())
+  sentAt      DateTime?
+  completedAt DateTime?
+
+  @@index([deviceId, status])
+}
+
+/// UTR submitted by a member from the public tap-to-pay page, awaiting
+/// staff verification before a Payment is recorded.
+model PaymentClaim {
+  id           String    @id @default(uuid())
+  gymId        String
+  gym          Gym       @relation(fields: [gymId], references: [id])
+  memberId     String
+  member       Member    @relation(fields: [memberId], references: [id])
+  membershipId String
+  amount       Float
+  utr          String
+  status       String    @default("PENDING") // PENDING | VERIFIED | REJECTED
+  paymentId    String?
+  createdAt    DateTime  @default(now())
+  reviewedAt   DateTime?
+
+  @@unique([gymId, utr])
+  @@index([gymId, status])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Messaging
+// ─────────────────────────────────────────────────────────────
+
+enum NotificationType {
+  EXPIRY_WARNING
+  EXPIRED
+  RECEIPT
+  NUDGE
+}
+
+enum NotificationChannel {
+  WHATSAPP
+}
+
+enum NotificationStatus {
+  PENDING // claimed by a worker, dispatch in progress
+  SENT // accepted by a real WhatsApp provider
+  FAILED
+  SKIPPED_UNCONFIGURED // no provider configured: nothing was sent (never reported as SENT)
+}
+
+model NotificationLog {
+  id                String              @id @default(uuid())
+  gymId             String
+  gym               Gym                 @relation(fields: [gymId], references: [id])
+  memberId          String
+  member            Member              @relation(fields: [memberId], references: [id])
+  type              NotificationType
+  channel           NotificationChannel @default(WHATSAPP)
+  status            NotificationStatus  @default(PENDING)
+  membershipId      String?
+  paymentId         String?
+  provider          String? // meta | wati | aisensy | console
+  providerMessageId String?
+  error             String?
+  // Claim key that makes automated sends idempotent across concurrent cron
+  // runs, e.g. "AUTO:<memberId>:2026-11-04". Cleared when a send fails so it
+  // can be retried.
+  dedupeKey         String?
+  sentAt            DateTime            @default(now())
+
+  @@unique([gymId, dedupeKey])
+  @@index([memberId, sentAt])
+  @@index([gymId, sentAt])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Lead acquisition CRM
+// ─────────────────────────────────────────────────────────────
+
+enum LeadSource {
+  WALK_IN
+  INSTAGRAM_AD
+  GOOGLE_MAPS
+  MEMBER_REFERRAL
+  OTHER
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  TRIAL_SCHEDULED
+  TRIAL_ATTENDED
+  WON
+  LOST
+}
+
+model Lead {
+  id                String     @id @default(uuid())
+  gymId             String
+  gym               Gym        @relation(fields: [gymId], references: [id])
+  name              String
+  phone             String // Stored normalised as +91XXXXXXXXXX
+  email             String?
+  source            LeadSource @default(WALK_IN)
+  status            LeadStatus @default(NEW)
+  fitnessGoal       String? // e.g. "Weight Loss", "Muscle Gain"
+  budget            Float? // Monthly budget in ₹
+  notes             String?
+  assignedTrainerId String?
+  assignedTrainer   Trainer?   @relation(fields: [assignedTrainerId], references: [id], onDelete: SetNull)
+  trialDate         DateTime?
+  trialAttended     Boolean    @default(false)
+  lostReason        String? // e.g. "Pricing High", "Joined Elsewhere", "Distance"
+  convertedMemberId String?    @unique
+  convertedMember   Member?    @relation(fields: [convertedMemberId], references: [id])
+  lastContactedAt   DateTime?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  @@index([gymId, status])
+  @@index([gymId, phone])
+  @@index([gymId, trialDate])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Personal training
+// ─────────────────────────────────────────────────────────────
+
+model Trainer {
+  id                  String   @id @default(uuid())
+  gymId               String
+  gym                 Gym      @relation(fields: [gymId], references: [id])
+  name                String
+  phone               String
+  email               String?
+  specialization      String?
+  baseMonthlySalary   Float    @default(0)
+  ptCommissionPercent Float    @default(20) // % of 1-on-1 PT package fees
+  isActive            Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  leads      Lead[]
+  ptPackages PersonalTrainingSession[]
+  ptLogs     PTSessionLog[]
+  user       User?
+
+  @@index([gymId])
+}
+
+/// A PT package sold to a member (e.g. 12 / 24 / 36 sessions).
+model PersonalTrainingSession {
+  id                      String   @id @default(uuid())
+  gymId                   String
+  gym                     Gym      @relation(fields: [gymId], references: [id])
+  trainerId               String
+  trainer                 Trainer  @relation(fields: [trainerId], references: [id])
+  memberId                String
+  member                  Member   @relation(fields: [memberId], references: [id])
+  totalSessions           Int
+  completedSessions       Int      @default(0)
+  startDate               DateTime
+  endDate                 DateTime
+  packageFee              Float
+  trainerCommissionAmount Float // Snapshot of fee × trainer % at sale; earned per session delivered
+  status                  String   @default("ACTIVE") // ACTIVE | COMPLETED | CANCELLED
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  logs     PTSessionLog[]
+  payments Payment[]
+
+  @@index([gymId, status])
+  @@index([trainerId, startDate])
+}
+
+/// One delivered PT session; commission is credited per session.
+model PTSessionLog {
+  id               String                  @id @default(uuid())
+  gymId            String
+  gym              Gym                     @relation(fields: [gymId], references: [id])
+  sessionId        String
+  session          PersonalTrainingSession @relation(fields: [sessionId], references: [id])
+  trainerId        String
+  trainer          Trainer                 @relation(fields: [trainerId], references: [id])
+  memberId         String
+  member           Member                  @relation(fields: [memberId], references: [id])
+  sessionNumber    Int // 1-based position within the package
+  commissionAmount Float                   @default(0) // Commission credited for this session
+  sessionDate      DateTime                @default(now())
+  notes            String?
+
+  @@unique([sessionId, sessionNumber])
+  @@index([gymId, sessionDate])
+  @@index([trainerId, sessionDate])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Member app (PWA) sign-in
+// ─────────────────────────────────────────────────────────────
+
+/// One-time passcode sent over WhatsApp to sign in to the member app.
+model MemberOtp {
+  id         String    @id @default(uuid())
+  phone      String // 10-digit national number
+  codeHash   String // HMAC of the code; the code itself is never stored
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, createdAt])
+}
+
+/// Per-gym key/value settings (admission fee, receipt footer, expiry window…).
+model Setting {
+  id          String   @id @default(uuid())
+  gymId       String
+  gym         Gym      @relation(fields: [gymId], references: [id])
+  key         String
+  value       String
+  description String?
+  updatedAt   DateTime @updatedAt
+
+  @@unique([gymId, key])
+}
+
+/// Fixed-window counters for login / OTP / kiosk throttling (shared by all
+/// app processes, unlike an in-memory Map).
+model RateLimit {
+  key         String   @id
+  count       Int      @default(0)
+  windowStart DateTime @default(now())
+
+  @@index([windowStart])
+}
+
+/// One row per scheduled-job run window (e.g. daily-maintenance for one IST
+/// day). The unique (job, runKey) claim makes overlapping or repeated cron
+/// triggers a no-op; stale RUNNING claims can be taken over.
+model JobRun {
+  id         String    @id @default(uuid())
+  job        String
+  runKey     String
+  status     String // RUNNING | SUCCEEDED | FAILED
+  attempt    Int       @default(1)
+  host       String?
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  summary    Json?
+  error      String?
+
+  @@unique([job, runKey])
+  @@index([job, startedAt])
+}
