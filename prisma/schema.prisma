@@ -67,6 +67,7 @@ model Gym {
   ptSessionLogs   PTSessionLog[]
   settings        Setting[]
   auditLogs       AuditLog[]
+  retentionFollowUps RetentionFollowUp[]
 
   @@index([organizationId])
 }
@@ -114,6 +115,7 @@ model User {
 
   paymentsRecorded Payment[]
   auditLogs        AuditLog[]
+  retentionFollowUps RetentionFollowUp[]
 
   @@index([gymId, isActive])
 }
@@ -144,6 +146,7 @@ model Member {
   ptPackages        PersonalTrainingSession[]
   ptSessionLogs     PTSessionLog[]
   convertedFromLead Lead?
+  retentionFollowUps RetentionFollowUp[]
 
   // ── Access control ───────────────────────────────────────
   biometricId      String? // User PIN programmed on the eSSL/ZKTeco device
@@ -621,3 +624,23 @@ model JobRun {
   @@index([job, startedAt])
   @@index([status, startedAt])
 }
+
+model RetentionFollowUp {
+  id           String   @id @default(uuid())
+  gymId        String
+  gym          Gym      @relation(fields: [gymId], references: [id])
+  memberId     String
+  member       Member   @relation(fields: [memberId], references: [id])
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  type         String   // "ABSENCE" | "WINBACK_30" | "WINBACK_60" | "WINBACK_90"
+  channel      String   @default("WHATSAPP") // WHATSAPP | PHONE_CALL | IN_PERSON
+  notes        String?
+  outcome      String?  // PROMISED_TO_RETURN | RENEWED | NOT_INTERESTED | NO_ANSWER | CALL_BACK_LATER
+  followedUpAt DateTime @default(now())
+
+  @@index([gymId, memberId, followedUpAt])
+  @@index([gymId, followedUpAt])
+  @@index([gymId, type, followedUpAt])
+}
+

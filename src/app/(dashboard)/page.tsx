@@ -18,6 +18,9 @@ import { connection } from "next/server";
 import { requirePageCapability } from "@/lib/auth-guard";
 import { can } from "@/lib/permissions";
 import { expiryWarningDaysFor } from "@/lib/gym-settings";
+import MoneyLostMeter from "@/components/dashboard/MoneyLostMeter";
+import { isFeatureEnabled } from "@/lib/feature-flags";
+import { getMoneyLostSummary, type MoneyLostSummary } from "@/lib/retention";
 
 export default async function DashboardPage() {
   await connection();
@@ -90,6 +93,14 @@ export default async function DashboardPage() {
   const partiallyPaidCount = pStats.partiallyPaidCount;
   const unpaidCount = pStats.unpaidCount;
 
+  let moneyLostData: MoneyLostSummary | null = null;
+  if (showFinance) {
+    const retentionEnabled = await isFeatureEnabled(gym.id, "retention_radar");
+    if (retentionEnabled) {
+      moneyLostData = await getMoneyLostSummary(gym.id);
+    }
+  }
+
   const mainStats = [
     { name: "Total Members", value: totalMembers, icon: Users, color: "text-blue-500", href: "/members" },
     { name: "Active Memberships", value: activeCount + expiringSoonCount, icon: UserCheck, color: "text-brand-500", href: "/members" },
@@ -145,6 +156,12 @@ export default async function DashboardPage() {
           Add Member
         </Link>
       </div>
+
+      {showFinance && moneyLostData && (
+        <section>
+          <MoneyLostMeter data={moneyLostData} />
+        </section>
+      )}
 
       <section>
         <h2 className="text-xl font-semibold mb-4">Summary</h2>

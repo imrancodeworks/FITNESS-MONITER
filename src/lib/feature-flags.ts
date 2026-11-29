@@ -7,6 +7,7 @@ export const FEATURE_FLAGS = [
   "trainer_payroll",
   "biometric_sync",
   "leads_board",
+  "retention_radar",
 ] as const;
 
 export type FeatureFlag = (typeof FEATURE_FLAGS)[number];

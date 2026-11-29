@@ -28,6 +28,7 @@ import {
   Wallet,
   Network,
   UserCog,
+  Activity,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { logout } from "@/app/actions/auth";
@@ -68,6 +69,7 @@ const navigation: NavSection[] = [
   {
     title: "Growth",
     links: [
+      { name: "Retention Hub", href: "/retention", icon: Activity, cap: "desk.operate", feature: "retention_radar" },
       { name: "Leads CRM", href: "/leads", icon: Kanban, badge: "leadsFollowUp", feature: "leads_board" },
       { name: "Trainers & PT", href: "/trainers", icon: Award },
     ],

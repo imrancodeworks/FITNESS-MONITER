@@ -276,10 +276,33 @@ export async function updateFeatureSettings(formData: FormData): Promise<void> {
       trainer_payroll: getFlag("trainer_payroll"),
       biometric_sync: getFlag("biometric_sync"),
       leads_board: getFlag("leads_board"),
+      retention_radar: getFlag("retention_radar"),
     },
     "FEATURE_FLAGS_UPDATED",
   );
   revalidatePath("/", "layout");
+  revalidatePath("/settings");
+}
+
+export async function updateRetentionTemplates(formData: FormData): Promise<void> {
+  const ctx = await requireCapability("settings.manage");
+  const gym = await getCurrentGym();
+
+  const getTemplate = (k: string) => String(formData.get(k) ?? "").trim();
+
+  await saveGymSettings(
+    ctx,
+    gym.id,
+    {
+      retention_template_absence_en: getTemplate("retention_template_absence_en"),
+      retention_template_absence_ta: getTemplate("retention_template_absence_ta"),
+      retention_template_absence_tanglish: getTemplate("retention_template_absence_tanglish"),
+      retention_template_winback: getTemplate("retention_template_winback"),
+    },
+    "RETENTION_TEMPLATES_UPDATED",
+  );
+
+  revalidatePath("/retention");
   revalidatePath("/settings");
 }
 

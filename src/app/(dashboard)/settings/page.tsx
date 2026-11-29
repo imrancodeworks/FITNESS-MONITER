@@ -5,14 +5,16 @@ import {
   updatePaymentSettings, 
   addMembershipPlan,
   updateFeatureSettings,
-  updateDiscountCap
+  updateDiscountCap,
+  updateRetentionTemplates
 } from "@/app/actions/settings";
-import { Save, Plus } from "lucide-react";
+import { Save, Plus, MessageSquare } from "lucide-react";
 import EditablePlanRow from "@/components/EditablePlanRow";
 import GymProfileForm from "@/components/settings/GymProfileForm";
 import { getCurrentGym } from "@/lib/gym";
 import { requirePageCapability } from "@/lib/auth-guard";
 import { getGymSettings } from "@/lib/gym-settings";
+import { DEFAULT_TEMPLATES } from "@/lib/retention";
 
 export default async function SettingsPage() {
   await connection();
@@ -162,6 +164,10 @@ export default async function SettingsPage() {
                   <input type="checkbox" id="leads_board" name="leads_board" value="true" defaultChecked={settings.leads_board !== 'false'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
                   <label htmlFor="leads_board" className="text-sm font-medium">Leads Kanban CRM Board</label>
                 </div>
+                <div className="flex items-center space-x-2">
+                  <input type="checkbox" id="retention_radar" name="retention_radar" value="true" defaultChecked={settings.retention_radar !== 'false'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
+                  <label htmlFor="retention_radar" className="text-sm font-medium">Retention &amp; Revenue-Leak Radar</label>
+                </div>
               </div>
               <button type="submit" className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-10 px-4">
                 <Save className="mr-2 h-4 w-4" /> Save Module Flags
@@ -216,6 +222,85 @@ export default async function SettingsPage() {
             </button>
           </form>
         </div>
+      </section>
+
+      {/* Section 8: Retention WhatsApp Templates */}
+      <section className="bg-card text-card-foreground border border-border rounded-xl shadow-sm">
+        <div className="p-6 border-b border-border/50">
+          <div className="flex items-center gap-2">
+            <MessageSquare className="h-5 w-5 text-emerald-500" />
+            <h2 className="text-xl font-semibold">Retention &amp; Win-Back WhatsApp Templates</h2>
+          </div>
+          <p className="text-xs text-muted-foreground mt-1">
+            Configure 1-click manual WhatsApp message templates used in the Retention Hub. Placeholders:{" "}
+            <code className="text-brand-400 font-mono">{"{name}"}</code>,{" "}
+            <code className="text-brand-400 font-mono">{"{gym_name}"}</code>,{" "}
+            <code className="text-brand-400 font-mono">{"{days}"}</code>.
+          </p>
+        </div>
+
+        <form action={updateRetentionTemplates} className="p-6 space-y-6">
+          <div className="grid gap-6 md:grid-cols-2">
+            <div className="space-y-2">
+              <label className="text-sm font-medium flex items-center justify-between">
+                <span>3-Day Absence Radar (English)</span>
+                <span className="text-xs text-muted-foreground">Default template</span>
+              </label>
+              <textarea
+                name="retention_template_absence_en"
+                rows={3}
+                defaultValue={settings.retention_template_absence_en || DEFAULT_TEMPLATES.absence_en}
+                className="w-full rounded-md border border-input bg-background p-3 text-sm focus:border-brand-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium flex items-center justify-between">
+                <span>3-Day Absence Radar (Tamil - தமிழ்)</span>
+                <span className="text-xs text-muted-foreground">Regional vernacular</span>
+              </label>
+              <textarea
+                name="retention_template_absence_ta"
+                rows={3}
+                defaultValue={settings.retention_template_absence_ta || DEFAULT_TEMPLATES.absence_ta}
+                className="w-full rounded-md border border-input bg-background p-3 text-sm focus:border-brand-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium flex items-center justify-between">
+                <span>3-Day Absence Radar (Tanglish)</span>
+                <span className="text-xs text-muted-foreground">Casual conversational</span>
+              </label>
+              <textarea
+                name="retention_template_absence_tanglish"
+                rows={3}
+                defaultValue={settings.retention_template_absence_tanglish || DEFAULT_TEMPLATES.absence_tanglish}
+                className="w-full rounded-md border border-input bg-background p-3 text-sm focus:border-brand-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium flex items-center justify-between">
+                <span>Win-Back Offer (Expired Memberships)</span>
+                <span className="text-xs text-muted-foreground">Re-activation offer</span>
+              </label>
+              <textarea
+                name="retention_template_winback"
+                rows={3}
+                defaultValue={settings.retention_template_winback || DEFAULT_TEMPLATES.winback}
+                className="w-full rounded-md border border-input bg-background p-3 text-sm focus:border-brand-500 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-10 px-4"
+          >
+            <Save className="mr-2 h-4 w-4" /> Save WhatsApp Templates
+          </button>
+        </form>
       </section>
     </div>
   );

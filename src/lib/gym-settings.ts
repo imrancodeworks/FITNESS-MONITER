@@ -25,6 +25,11 @@ export const SETTING_KEYS = [
   "trainer_payroll",
   "biometric_sync",
   "leads_board",
+  "retention_radar",
+  "retention_template_absence_en",
+  "retention_template_absence_ta",
+  "retention_template_absence_tanglish",
+  "retention_template_winback",
 ] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 

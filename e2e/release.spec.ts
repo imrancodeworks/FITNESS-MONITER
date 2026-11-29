@@ -54,6 +54,16 @@ test.describe('Release Verification', () => {
     await page.goto('/reports');
     await expect(page.locator('h1:has-text("Reports & Analytics")')).toBeVisible();
     await page.screenshot({ path: path.join(screenshotDir, `reports-${projectName}-${viewportStr}.png`), fullPage: true });
+
+    // Retention Hub (Absence & Win-Back)
+    await page.goto('/retention');
+    await expect(page.locator('h1:has-text("Retention & Revenue-Leak Hub")')).toBeVisible();
+    await expect(page.locator('text=3-Day Absence Radar').first()).toBeVisible();
+    await page.screenshot({ path: path.join(screenshotDir, `retention-${projectName}-${viewportStr}.png`), fullPage: true });
+
+    await page.goto('/retention?tab=winback');
+    await expect(page.locator('text=Win-Back Queue').first()).toBeVisible();
+    await page.screenshot({ path: path.join(screenshotDir, `retention-winback-${projectName}-${viewportStr}.png`), fullPage: true });
   });
   
 
