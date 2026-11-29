@@ -168,6 +168,14 @@ export default async function SettingsPage() {
                   <input type="checkbox" id="retention_radar" name="retention_radar" value="true" defaultChecked={settings.retention_radar !== 'false'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
                   <label htmlFor="retention_radar" className="text-sm font-medium">Retention &amp; Revenue-Leak Radar</label>
                 </div>
+                <div className="flex items-center space-x-2">
+                  <input type="checkbox" id="cash_drawer_close" name="cash_drawer_close" value="true" defaultChecked={settings.cash_drawer_close !== 'false'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
+                  <label htmlFor="cash_drawer_close" className="text-sm font-medium">Cash Drawer Shift Close</label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <input type="checkbox" id="mask_member_phones_for_staff" name="mask_member_phones_for_staff" value="true" defaultChecked={settings.mask_member_phones_for_staff === 'true'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
+                  <label htmlFor="mask_member_phones_for_staff" className="text-sm font-medium">Anti-Poaching: Mask Member Phones for Front Desk &amp; Trainers</label>
+                </div>
               </div>
               <button type="submit" className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-10 px-4">
                 <Save className="mr-2 h-4 w-4" /> Save Module Flags

@@ -10,6 +10,7 @@ import WhatsAppButton from "@/components/WhatsAppButton";
 import { deskReminderText, waMeLink } from "@/lib/messages";
 import { formatINR } from "@/lib/payments";
 import { getAppBaseUrl, publicPayUrl } from "@/lib/receipt-link";
+import { shouldMaskPhones, formatMemberPhone } from "@/lib/phone-mask";
 
 function reminderLink(
   gym: { name: string; upiId: string },
@@ -40,9 +41,9 @@ function reminderLink(
 
 export default async function UnpaidMembersPage({ searchParams }: PageProps<"/unpaid">) {
   await connection();
-  // Role check on the page itself: the layout is not a security boundary.
-  await requirePageCapability("desk.operate");
+  const ctx = await requirePageCapability("desk.operate");
   const gym = await getCurrentGym();
+  const isMasked = await shouldMaskPhones(gym.id, ctx.role);
   const baseUrl = await getAppBaseUrl();
   const sp = await searchParams;
   const page = Math.max(1, parseInt(typeof sp.page === "string" ? sp.page : "1", 10) || 1);
@@ -166,7 +167,7 @@ export default async function UnpaidMembersPage({ searchParams }: PageProps<"/un
                   <tr key={m.id} className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/50 transition-colors">
                     <td className="px-4 py-3 font-medium">{member?.memberId ?? "—"}</td>
                     <td className="px-4 py-3">{member?.fullName ?? "—"}</td>
-                    <td className="px-4 py-3">{member?.phoneNumber ?? "—"}</td>
+                    <td className="px-4 py-3 tabular-nums">{member?.phoneNumber ? formatMemberPhone(member.phoneNumber, isMasked) : "—"}</td>
                     <td className="px-4 py-3">{planName}</td>
                     <td className="px-4 py-3 text-xs text-zinc-500">
                       {formatIst(m.startDate, 'dd MMM yy')} - {formatIst(m.endDate, 'dd MMM yy')}
@@ -185,7 +186,7 @@ export default async function UnpaidMembersPage({ searchParams }: PageProps<"/un
                     <td className="px-4 py-3 text-right space-x-3">
                       {member && (
                         <>
-                          <WhatsAppButton href={reminderLink(gym, { id: m.id, endDate: m.endDate, member }, m.outstandingBalance, now, baseUrl)} />
+                          <WhatsAppButton href={isMasked ? null : reminderLink(gym, { id: m.id, endDate: m.endDate, member }, m.outstandingBalance, now, baseUrl)} />
                           <Link 
                             href={`/payments/new?membershipId=${m.id}`}
                             className="text-emerald-500 hover:text-emerald-600 font-medium text-sm"

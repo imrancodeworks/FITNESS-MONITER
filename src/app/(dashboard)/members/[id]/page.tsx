@@ -15,12 +15,13 @@ import { formatINR as formatRupees } from "@/lib/payments";
 import RecordPaymentForm from "@/components/RecordPaymentForm";
 import { getCurrentGym } from "@/lib/gym";
 import { PAYMENT_MODE_LABELS, formatINR, membershipBalance } from "@/lib/payments";
+import { shouldMaskPhones, formatMemberPhone } from "@/lib/phone-mask";
 
 export default async function MemberProfilePage({ params }: PageProps<"/members/[id]">) {
-  // Role check on the page itself: the layout is not a security boundary.
-  await requirePageCapability("desk.operate");
+  const ctx = await requirePageCapability("desk.operate");
   const memberId = (await params).id;
   const gym = await getCurrentGym();
+  const isMasked = await shouldMaskPhones(gym.id, ctx.role);
 
   const member = await prisma.member.findFirst({
     where: { id: memberId, gymId: gym.id },
@@ -73,14 +74,16 @@ export default async function MemberProfilePage({ params }: PageProps<"/members/
 
   // One-tap invite to the member app (signed 7-day sign-in link).
   let appInvite: string | null = null;
-  try {
-    const link = `${await getAppBaseUrl()}/m/auth/link?t=${encodeURIComponent(signMemberLink(member.id))}`;
-    appInvite = waMeLink(
-      member.phoneNumber,
-      `Hi ${member.fullName.split(" ")[0]}, here's your ${gym.name} Member Pass: digital card, check-in QR, attendance streak and receipts. Tap to open, then "Add to Home Screen": ${link}`,
-    );
-  } catch {
-    appInvite = null;
+  if (!isMasked) {
+    try {
+      const link = `${await getAppBaseUrl()}/m/auth/link?t=${encodeURIComponent(signMemberLink(member.id))}`;
+      appInvite = waMeLink(
+        member.phoneNumber,
+        `Hi ${member.fullName.split(" ")[0]}, here's your ${gym.name} Member Pass: digital card, check-in QR, attendance streak and receipts. Tap to open, then "Add to Home Screen": ${link}`,
+      );
+    } catch {
+      appInvite = null;
+    }
   }
 
   const currentMembership = member.memberships[0];
@@ -124,7 +127,7 @@ export default async function MemberProfilePage({ params }: PageProps<"/members/
             <dl className="space-y-4 text-sm">
               <div>
                 <dt className="text-zinc-500 font-medium">Phone Number</dt>
-                <dd className="font-medium mt-1">{member.phoneNumber}</dd>
+                <dd className="font-medium mt-1 tabular-nums">{formatMemberPhone(member.phoneNumber, isMasked)}</dd>
               </div>
               {member.emailAddress && (
                 <div>

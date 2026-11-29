@@ -7,12 +7,13 @@ import Link from "next/link";
 import { connection } from "next/server";
 import type { Prisma } from "@prisma/client";
 import AttendanceButton from "@/components/AttendanceButton";
+import { shouldMaskPhones, formatMemberPhone } from "@/lib/phone-mask";
 
 export default async function AllMembersPage({ searchParams }: PageProps<"/members">) {
   await connection();
-  // Role check on the page itself: the layout is not a security boundary.
-  await requirePageCapability("desk.operate");
+  const ctx = await requirePageCapability("desk.operate");
   const gym = await getCurrentGym();
+  const isMasked = await shouldMaskPhones(gym.id, ctx.role);
   const sp = await searchParams;
   const page = Math.max(1, parseInt(typeof sp.page === "string" ? sp.page : "1", 10) || 1);
   const requestedTake = parseInt(typeof sp.take === "string" ? sp.take : "50", 10) || 50;
@@ -170,7 +171,7 @@ export default async function AllMembersPage({ searchParams }: PageProps<"/membe
                   <tr key={member.id} className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/50 transition-colors">
                     <td className="px-4 py-3 font-medium">{member.memberId}</td>
                     <td className="px-4 py-3">{member.fullName}</td>
-                    <td className="px-4 py-3">{member.phoneNumber}</td>
+                    <td className="px-4 py-3 tabular-nums">{formatMemberPhone(member.phoneNumber, isMasked)}</td>
                     <td className="px-4 py-3">{currentMembership?.plan?.name || "None"}</td>
                     <td className="px-4 py-3">
                       <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${statusColor}`}>

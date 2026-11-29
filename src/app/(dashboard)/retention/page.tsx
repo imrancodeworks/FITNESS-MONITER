@@ -25,6 +25,7 @@ import {
 } from "@/lib/retention";
 import { formatIst } from "@/lib/ist-date";
 import RetentionRowActions from "@/components/retention/RetentionRowActions";
+import { shouldMaskPhones, formatMemberPhone } from "@/lib/phone-mask";
 
 interface PageProps {
   searchParams: Promise<{
@@ -39,6 +40,7 @@ export default async function RetentionPage({ searchParams }: PageProps) {
   const ctx = await requirePageCapability("desk.operate");
   const gym = await getCurrentGym();
   await requireFeatureForPage(gym.id, "retention_radar");
+  const isMasked = await shouldMaskPhones(gym.id, ctx.role);
 
   const sp = await searchParams;
   const tab = sp.tab === "winback" ? "winback" : "absent";
@@ -179,23 +181,25 @@ export default async function RetentionPage({ searchParams }: PageProps) {
                     </tr>
                   ) : (
                     absentData.rows.map((m) => {
-                      const waLinks = {
-                        en: buildWhatsAppLink(m.phoneNumber, templates.absence_en, {
-                          name: m.fullName,
-                          gymName: gym.name,
-                          days: m.daysAbsent,
-                        }),
-                        ta: buildWhatsAppLink(m.phoneNumber, templates.absence_ta, {
-                          name: m.fullName,
-                          gymName: gym.name,
-                          days: m.daysAbsent,
-                        }),
-                        tanglish: buildWhatsAppLink(m.phoneNumber, templates.absence_tanglish, {
-                          name: m.fullName,
-                          gymName: gym.name,
-                          days: m.daysAbsent,
-                        }),
-                      };
+                      const waLinks = isMasked
+                        ? { en: null, ta: null, tanglish: null }
+                        : {
+                            en: buildWhatsAppLink(m.phoneNumber, templates.absence_en, {
+                              name: m.fullName,
+                              gymName: gym.name,
+                              days: m.daysAbsent,
+                            }),
+                            ta: buildWhatsAppLink(m.phoneNumber, templates.absence_ta, {
+                              name: m.fullName,
+                              gymName: gym.name,
+                              days: m.daysAbsent,
+                            }),
+                            tanglish: buildWhatsAppLink(m.phoneNumber, templates.absence_tanglish, {
+                              name: m.fullName,
+                              gymName: gym.name,
+                              days: m.daysAbsent,
+                            }),
+                          };
 
                       return (
                         <tr key={m.memberId} className="hover:bg-muted/30 transition-colors">
@@ -207,7 +211,7 @@ export default async function RetentionPage({ searchParams }: PageProps) {
                               {m.fullName}
                             </Link>
                             <span className="text-xs text-muted-foreground tabular-nums">
-                              {m.phoneNumber}
+                              {formatMemberPhone(m.phoneNumber, isMasked)}
                             </span>
                           </td>
                           <td className="px-4 py-3">
@@ -364,13 +368,15 @@ export default async function RetentionPage({ searchParams }: PageProps) {
                     </tr>
                   ) : (
                     winbackData.rows.map((m) => {
-                      const waLinks = {
-                        winback: buildWhatsAppLink(m.phoneNumber, templates.winback, {
-                          name: m.fullName,
-                          gymName: gym.name,
-                          days: m.daysSinceExpiry,
-                        }),
-                      };
+                      const waLinks = isMasked
+                        ? { winback: null }
+                        : {
+                            winback: buildWhatsAppLink(m.phoneNumber, templates.winback, {
+                              name: m.fullName,
+                              gymName: gym.name,
+                              days: m.daysSinceExpiry,
+                            }),
+                          };
 
                       const winbackType =
                         bucket === "30"
@@ -389,7 +395,7 @@ export default async function RetentionPage({ searchParams }: PageProps) {
                               {m.fullName}
                             </Link>
                             <span className="text-xs text-muted-foreground tabular-nums">
-                              {m.phoneNumber}
+                              {formatMemberPhone(m.phoneNumber, isMasked)}
                             </span>
                           </td>
                           <td className="px-4 py-3">

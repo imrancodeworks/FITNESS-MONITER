@@ -7,16 +7,17 @@ import { needsFollowUpToday, type LeadDTO } from "@/lib/crm";
 import { istDateKey } from "@/lib/time";
 import LeadsBoard from "@/components/leads/LeadsBoard";
 import { requireFeatureForPage } from "@/lib/feature-flags";
+import { shouldMaskPhones, formatMemberPhone } from "@/lib/phone-mask";
 
 const CLOSED_LEAD_WINDOW_DAYS = 45;
 
 export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
   await connection();
-  // Role check on the page itself: the layout is not a security boundary.
-  await requirePageCapability("desk.operate");
+  const ctx = await requirePageCapability("desk.operate");
   const sp = await searchParams;
   const view = sp.view === "table" ? "table" : "kanban";
   const gym = await getCurrentGym();
+  const isMasked = await shouldMaskPhones(gym.id, ctx.role);
   await requireFeatureForPage(gym.id, "leads_board");
   const now = new Date();
   const closedSince = new Date(now.getTime() - CLOSED_LEAD_WINDOW_DAYS * 24 * 60 * 60 * 1000);
@@ -41,7 +42,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
   const leads: LeadDTO[] = rows.map((l) => ({
     id: l.id,
     name: l.name,
-    phone: l.phone,
+    phone: formatMemberPhone(l.phone, isMasked),
     email: l.email,
     source: l.source,
     status: l.status,

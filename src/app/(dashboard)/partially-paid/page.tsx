@@ -5,12 +5,13 @@ import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { connection } from "next/server";
+import { shouldMaskPhones, formatMemberPhone } from "@/lib/phone-mask";
 
 export default async function PartiallyPaidPage({ searchParams }: PageProps<"/partially-paid">) {
   await connection();
-  // Role check on the page itself: the layout is not a security boundary.
-  await requirePageCapability("desk.operate");
+  const ctx = await requirePageCapability("desk.operate");
   const gym = await getCurrentGym();
+  const isMasked = await shouldMaskPhones(gym.id, ctx.role);
   const sp = await searchParams;
   const page = Math.max(1, parseInt(typeof sp.page === "string" ? sp.page : "1", 10) || 1);
   const requestedTake = parseInt(typeof sp.take === "string" ? sp.take : "50", 10) || 50;
@@ -137,7 +138,7 @@ export default async function PartiallyPaidPage({ searchParams }: PageProps<"/pa
                             {member.fullName}
                           </Link>
                           <div className="text-xs text-muted-foreground">{member.memberId}</div>
-                          <div className="text-xs text-muted-foreground">{member.phoneNumber}</div>
+                          <div className="text-xs text-muted-foreground tabular-nums">{formatMemberPhone(member.phoneNumber, isMasked)}</div>
                         </>
                       ) : (
                         <span>—</span>

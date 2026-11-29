@@ -11,6 +11,7 @@ import WhatsAppButton from "@/components/WhatsAppButton";
 import { deskReminderText, waMeLink } from "@/lib/messages";
 import { formatINR } from "@/lib/payments";
 import { getAppBaseUrl, publicPayUrl } from "@/lib/receipt-link";
+import { shouldMaskPhones, formatMemberPhone } from "@/lib/phone-mask";
 
 function reminderLink(
   gym: { name: string; upiId: string },
@@ -41,8 +42,9 @@ function reminderLink(
 
 export default async function ExpiringSoonPage({ searchParams }: PageProps<"/expiring-soon">) {
   await connection();
-  await requirePageCapability("desk.operate");
+  const ctx = await requirePageCapability("desk.operate");
   const gym = await getCurrentGym();
+  const isMasked = await shouldMaskPhones(gym.id, ctx.role);
   const baseUrl = await getAppBaseUrl();
   const now = new Date();
   
@@ -150,7 +152,7 @@ export default async function ExpiringSoonPage({ searchParams }: PageProps<"/exp
                     <tr key={m.id} className="hover:bg-muted/50 transition-colors">
                       <td className="px-4 py-3">
                         <div className="font-medium text-foreground">{m.member.fullName}</div>
-                        <div className="text-xs text-muted-foreground">{m.member.memberId} &bull; {m.member.phoneNumber}</div>
+                        <div className="text-xs text-muted-foreground">{m.member.memberId} &bull; <span className="tabular-nums">{formatMemberPhone(m.member.phoneNumber, isMasked)}</span></div>
                       </td>
                       <td className="px-4 py-3 text-muted-foreground">
                         {m.plan?.name || "Custom"}
@@ -177,7 +179,7 @@ export default async function ExpiringSoonPage({ searchParams }: PageProps<"/exp
                       <td className="px-4 py-3 text-right">
                         <div className="flex items-center justify-end gap-2">
                           <WhatsAppButton
-                            href={reminderLink(gym, m, balance > 0 ? balance : (m.plan?.fee ?? m.fee), now, baseUrl)}
+                            href={isMasked ? null : reminderLink(gym, m, balance > 0 ? balance : (m.plan?.fee ?? m.fee), now, baseUrl)}
                           />
                           <Link 
                             href={`/members/${m.memberId}`}

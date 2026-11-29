@@ -277,6 +277,8 @@ export async function updateFeatureSettings(formData: FormData): Promise<void> {
       biometric_sync: getFlag("biometric_sync"),
       leads_board: getFlag("leads_board"),
       retention_radar: getFlag("retention_radar"),
+      cash_drawer_close: getFlag("cash_drawer_close"),
+      mask_member_phones_for_staff: getFlag("mask_member_phones_for_staff"),
     },
     "FEATURE_FLAGS_UPDATED",
   );

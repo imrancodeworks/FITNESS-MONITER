@@ -30,6 +30,8 @@ export const SETTING_KEYS = [
   "retention_template_absence_ta",
   "retention_template_absence_tanglish",
   "retention_template_winback",
+  "cash_drawer_close",
+  "mask_member_phones_for_staff",
 ] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 

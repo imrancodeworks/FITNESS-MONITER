@@ -64,6 +64,16 @@ test.describe('Release Verification', () => {
     await page.goto('/retention?tab=winback');
     await expect(page.locator('text=Win-Back Queue').first()).toBeVisible();
     await page.screenshot({ path: path.join(screenshotDir, `retention-winback-${projectName}-${viewportStr}.png`), fullPage: true });
+
+    // Cash Drawer Shift Close
+    await page.goto('/cash-close');
+    await expect(page.locator('h1:has-text("Cash Drawer Shift Settlement")')).toBeVisible();
+    await page.screenshot({ path: path.join(screenshotDir, `cash-close-${projectName}-${viewportStr}.png`), fullPage: true });
+
+    // Manager Audit Log Viewer
+    await page.goto('/audit-log');
+    await expect(page.locator('h1:has-text("Audit Trail & Activity Log")')).toBeVisible();
+    await page.screenshot({ path: path.join(screenshotDir, `audit-log-${projectName}-${viewportStr}.png`), fullPage: true });
   });
   
 

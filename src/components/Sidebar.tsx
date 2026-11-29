@@ -29,6 +29,8 @@ import {
   Network,
   UserCog,
   Activity,
+  Banknote,
+  ShieldCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { logout } from "@/app/actions/auth";
@@ -84,6 +86,7 @@ const navigation: NavSection[] = [
   {
     title: "Collections",
     links: [
+      { name: "Shift Cash Close", href: "/cash-close", icon: Banknote, cap: "desk.operate", feature: "cash_drawer_close" },
       { name: "Unpaid Members", href: "/unpaid", icon: AlertCircle },
       { name: "Partially Paid", href: "/partially-paid", icon: Clock },
       { name: "Payment History", href: "/payments", icon: CreditCard },
@@ -94,6 +97,7 @@ const navigation: NavSection[] = [
     title: "Business",
     links: [
       { name: "Reports & Analytics", href: "/reports", icon: BarChart3, cap: "finance.view" },
+      { name: "Audit Trail", href: "/audit-log", icon: ShieldCheck, cap: "finance.view" },
       { name: "Trainer Payroll", href: "/reports/trainers", icon: Wallet, cap: "payroll.view", feature: "trainer_payroll" },
     ],
   },

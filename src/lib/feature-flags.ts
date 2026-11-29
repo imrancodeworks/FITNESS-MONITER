@@ -8,6 +8,7 @@ export const FEATURE_FLAGS = [
   "biometric_sync",
   "leads_board",
   "retention_radar",
+  "cash_drawer_close",
 ] as const;
 
 export type FeatureFlag = (typeof FEATURE_FLAGS)[number];
