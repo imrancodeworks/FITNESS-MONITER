@@ -47,6 +47,14 @@ export function signingSecret(): string {
   return process.env.RECEIPT_LINK_SECRET?.trim() ? readSecret("RECEIPT_LINK_SECRET") : sessionSecret();
 }
 
+export function webauthnRpId(): string {
+  return process.env.WEBAUTHN_RP_ID?.trim() || "localhost";
+}
+
+export function webauthnOrigin(): string {
+  return process.env.WEBAUTHN_ORIGIN?.trim() || process.env.APP_BASE_URL?.trim() || "http://localhost:3060";
+}
+
 /** Fails fast at server start-up. Called from instrumentation.ts. */
 export function validateServerEnv(): void {
   sessionSecret();

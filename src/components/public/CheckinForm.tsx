@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Loader2, LogOut, ShieldAlert } from "lucide-react";
+import { CheckCircle2, Fingerprint, Loader2, LogOut, ShieldAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { startAuthentication, browserSupportsWebAuthn } from "@simplewebauthn/browser";
 
 interface ScanResponse {
   ok: boolean;
@@ -47,13 +48,77 @@ function detail(r: ScanResponse): string {
   return "Have a great workout!";
 }
 
-export default function CheckinForm({ session, gymId, signedInAs = null }: { session: string; gymId: string; signedInAs?: string | null }) {
+export default function CheckinForm({
+  session,
+  gymId,
+  signedInAs = null,
+  hasFingerprintFeature = false,
+}: {
+  session: string;
+  gymId: string;
+  signedInAs?: string | null;
+  hasFingerprintFeature?: boolean;
+}) {
   const storageKey = `checkin-id:${gymId}`;
   // Prefill from this phone's last check-in (stored only on the member's own device).
   const [identifier, setIdentifier] = useState(() => readSaved(storageKey));
   const [remember, setRemember] = useState(true);
   const [pending, setPending] = useState(false);
+  const [fingerprintPending, setFingerprintPending] = useState(false);
   const [result, setResult] = useState<ScanResponse | null>(null);
+
+  const handleFingerprintCheckIn = async () => {
+    if (!browserSupportsWebAuthn()) {
+      setResult({ ok: false, error: "Biometric sensor / WebAuthn is not supported on this browser or device." });
+      return;
+    }
+    setFingerprintPending(true);
+    setResult(null);
+    try {
+      // 1. Fetch authentication options
+      const optRes = await fetch("/api/webauthn/auth/options", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ gymId }),
+      });
+      const optData = await optRes.json();
+      if (!optRes.ok || !optData.options) {
+        throw new Error(optData.error || "Failed to initialize fingerprint check-in.");
+      }
+
+      // 2. Prompt user for platform fingerprint / Touch ID / Face ID
+      const asseResp = await startAuthentication({ optionsJSON: optData.options });
+
+      // 3. Verify assertion on server
+      const vfyRes = await fetch("/api/webauthn/auth/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          gymId,
+          challenge: optData.challenge,
+          response: asseResp,
+        }),
+      });
+      const vfyData = await vfyRes.json();
+      if (!vfyRes.ok || !vfyData.success) {
+        throw new Error(vfyData.error || "Biometric check-in failed.");
+      }
+
+      setResult({
+        ok: true,
+        allowed: vfyData.allowed,
+        outcome: vfyData.allowed ? "ALLOWED_IN" : "DENIED",
+        firstName: vfyData.memberName?.split(/\s+/)[0] ?? vfyData.memberName,
+        reason: vfyData.reason,
+        daysLeft: vfyData.daysLeft,
+      });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Fingerprint verification cancelled or failed.";
+      setResult({ ok: false, error: msg });
+    } finally {
+      setFingerprintPending(false);
+    }
+  };
 
   const send = async (body: Record<string, unknown>) => {
     if (pending) return;
@@ -152,6 +217,33 @@ export default function CheckinForm({ session, gymId, signedInAs = null }: { ses
         {pending && <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />}
         Check in
       </button>
+
+      {hasFingerprintFeature && (
+        <div className="pt-1">
+          <div className="relative my-3">
+            <div className="absolute inset-0 flex items-center">
+              <span className="w-full border-t border-slate-800" />
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
+              <span className="bg-slate-900 px-2 text-slate-500">Or use biometric</span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={pending || fingerprintPending}
+            onClick={handleFingerprintCheckIn}
+            className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl border border-cyan-500/40 bg-cyan-500/10 text-base font-semibold text-cyan-300 hover:bg-cyan-500/20 disabled:opacity-50"
+          >
+            {fingerprintPending ? (
+              <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+            ) : (
+              <Fingerprint className="h-5 w-5 text-cyan-400" aria-hidden="true" />
+            )}
+            {fingerprintPending ? "Scanning Touch ID / Fingerprint..." : "Touch ID / Fingerprint Check-in"}
+          </button>
+        </div>
+      )}
     </form>
   );
 }

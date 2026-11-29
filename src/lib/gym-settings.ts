@@ -32,6 +32,7 @@ export const SETTING_KEYS = [
   "retention_template_winback",
   "cash_drawer_close",
   "mask_member_phones_for_staff",
+  "mobile_fingerprint_checkin",
 ] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 

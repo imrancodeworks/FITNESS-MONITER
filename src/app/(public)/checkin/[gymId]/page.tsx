@@ -5,6 +5,7 @@ import { issueScanSession, verifyKioskQrToken } from "@/lib/kiosk";
 import CheckinForm from "@/components/public/CheckinForm";
 import { getMemberSessionId } from "@/lib/member-auth";
 import { canCheckInAt } from "@/lib/roaming";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 
 export default async function KioskCheckinPage({ params, searchParams }: PageProps<"/checkin/[gymId]">) {
   await connection();
@@ -44,7 +45,12 @@ export default async function KioskCheckinPage({ params, searchParams }: PagePro
         <h1 className="text-2xl font-bold text-white">{gym.name}</h1>
         <p className="text-sm text-slate-400">Contactless check-in</p>
       </div>
-      <CheckinForm session={issueScanSession(gym.id)} gymId={gym.id} signedInAs={signedInAs} />
+      <CheckinForm
+        session={issueScanSession(gym.id)}
+        gymId={gym.id}
+        signedInAs={signedInAs}
+        hasFingerprintFeature={await isFeatureEnabled(gym.id, "mobile_fingerprint_checkin")}
+      />
     </div>
   );
 }

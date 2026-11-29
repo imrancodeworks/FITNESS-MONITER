@@ -16,6 +16,8 @@ import RecordPaymentForm from "@/components/RecordPaymentForm";
 import { getCurrentGym } from "@/lib/gym";
 import { PAYMENT_MODE_LABELS, formatINR, membershipBalance } from "@/lib/payments";
 import { shouldMaskPhones, formatMemberPhone } from "@/lib/phone-mask";
+import { can } from "@/lib/permissions";
+import FreezeMembershipCard from "@/components/FreezeMembershipCard";
 
 export default async function MemberProfilePage({ params }: PageProps<"/members/[id]">) {
   const ctx = await requirePageCapability("desk.operate");
@@ -30,6 +32,9 @@ export default async function MemberProfilePage({ params }: PageProps<"/members/
         orderBy: { startDate: 'desc' },
         include: {
           plan: true,
+          freezes: {
+            orderBy: { createdAt: 'desc' },
+          },
           allocations: {
             where: { payment: { isReversed: false } },
             include: { payment: true }
@@ -219,6 +224,13 @@ export default async function MemberProfilePage({ params }: PageProps<"/members/
                       balance={balance}
                     />
                   )}
+                  <FreezeMembershipCard
+                    membershipId={currentMembership.id}
+                    memberId={member.id}
+                    membershipEndDate={currentMembership.endDate}
+                    activeFreeze={currentMembership.freezes?.find((f) => f.status === "ACTIVE") ?? null}
+                    canManage={can(ctx.role, "finance.view")}
+                  />
                 </div>
               );
             })() : (

@@ -35,6 +35,7 @@ export const accessMemberInclude = {
       discount: true,
       plan: { select: { name: true, fee: true } },
       allocations: { where: { payment: { isReversed: false } }, select: { amount: true } },
+      freezes: { where: { status: "ACTIVE" }, select: { startDate: true, endDate: true, status: true } },
     },
   },
 } satisfies Prisma.MemberInclude;

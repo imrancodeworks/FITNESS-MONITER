@@ -37,6 +37,12 @@ export function isVerifiedStatus(v: string): v is VerifiedStatus {
   return (VERIFIED_STATUSES as readonly string[]).includes(v);
 }
 
+export interface AccessFreeze {
+  startDate: Date;
+  endDate: Date;
+  status: string;
+}
+
 export interface AccessMembership {
   id: string;
   startDate: Date;
@@ -46,6 +52,7 @@ export interface AccessMembership {
   discount: number | null;
   allocations: { amount: number }[];
   plan: { name: string; fee: number } | null;
+  freezes?: AccessFreeze[];
 }
 
 export interface AccessMember {
@@ -111,6 +118,11 @@ export function evaluateAccess(member: AccessMember, at: Date, opts: AccessOptio
     const upcoming = byEndDesc.find((m) => m.startDate > at);
     if (upcoming) return deny("REJECTED_INACTIVE", "Membership has not started yet", upcoming, at);
     return deny("REJECTED_EXPIRED", latest ? "Membership expired" : "No membership on record", latest, at);
+  }
+
+  const isFrozen = current.freezes?.some((f) => f.status === "ACTIVE" && f.startDate <= at && at <= f.endDate);
+  if (isFrozen) {
+    return deny("REJECTED_INACTIVE", "Membership is frozen/paused", current, at);
   }
 
   const { balance } = membershipBalance(current);

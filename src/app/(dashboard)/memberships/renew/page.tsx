@@ -8,7 +8,7 @@ import { Calendar } from "lucide-react";
 import { connection } from "next/server";
 import RenewMembershipForm from "@/components/RenewMembershipForm";
 
-export default async function RenewMembershipPage({ searchParams }: { searchParams: { memberId?: string } }) {
+export default async function RenewMembershipPage({ searchParams }: { searchParams: Promise<{ memberId?: string }> }) {
   await connection();
   // Role check on the page itself: the layout is not a security boundary.
   await requirePageCapability("desk.operate");

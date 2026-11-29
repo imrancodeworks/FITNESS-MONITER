@@ -334,7 +334,10 @@ export async function createMembershipWithPayment(
   if (offsetDays > MAX_CUSTOM_START_OFFSET_DAYS) throw new BillingError("Start date is too far from today.", "startDate");
 
   // Calendar arithmetic on the IST calendar (not the server's timezone).
-  const endDate = plan.durationMonths ? istAddMonths(startDate, plan.durationMonths) : istAddDays(startDate, plan.durationDays!);
+  const isDayPass = plan.durationUnit === "DAYS" || (!plan.durationMonths && Boolean(plan.durationDays));
+  const endDate = isDayPass
+    ? istAddDays(startDate, plan.durationDays!)
+    : istAddMonths(startDate, plan.durationMonths ?? 1);
 
   const fee = round2(plan.fee);
   const admissionFee = round2(Math.max(0, input.admissionFee));

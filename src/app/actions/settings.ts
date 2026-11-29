@@ -165,18 +165,25 @@ export async function addMembershipPlan(formData: FormData) {
   const ctx = await requireCapability("settings.manage");
   const gym = await getCurrentGym();
 
-  const name = formData.get("name") as string;
-  const durationMonths = parseInt(formData.get("durationMonths") as string, 10);
+  const name = (formData.get("name") as string)?.trim();
+  const durationUnit = (formData.get("durationUnit") as string) === "DAYS" ? "DAYS" : "MONTHS";
+  const durationRaw = parseInt(
+    (formData.get("duration") || formData.get("durationMonths") || formData.get("durationDays")) as string,
+    10
+  );
   const fee = parseFloat(formData.get("fee") as string);
   const isActive = formData.get("isActive") === "true";
 
-  if (!name || isNaN(durationMonths) || isNaN(fee) || fee < 0) {
+  if (!name || isNaN(durationRaw) || durationRaw < 1 || isNaN(fee) || fee < 0) {
     throw new Error("Invalid plan details");
   }
 
+  const durationMonths = durationUnit === "MONTHS" ? durationRaw : null;
+  const durationDays = durationUnit === "DAYS" ? durationRaw : null;
+
   await prisma.$transaction(async (tx) => {
     const plan = await tx.membershipPlan.create({
-      data: { gymId: gym.id, name, durationMonths, fee, isActive, order: 0 },
+      data: { gymId: gym.id, name, durationUnit, durationMonths, durationDays, fee, isActive, order: 0 },
     });
     await writeAudit(tx, {
       gymId: gym.id,
@@ -184,7 +191,7 @@ export async function addMembershipPlan(formData: FormData) {
       actor: { userId: ctx.userId, role: ctx.role },
       entity: "MembershipPlan",
       entityId: plan.id,
-      after: { name, durationMonths, fee, isActive },
+      after: { name, durationUnit, durationMonths, durationDays, fee, isActive },
     });
   });
 
@@ -214,13 +221,20 @@ export async function editMembershipPlan(formData: FormData) {
   const ctx = await requireCapability("settings.manage");
   const gym = await getCurrentGym();
   const id = formData.get("id") as string;
-  const name = formData.get("name") as string;
-  const durationMonths = parseInt(formData.get("durationMonths") as string, 10);
+  const name = (formData.get("name") as string)?.trim();
+  const durationUnit = (formData.get("durationUnit") as string) === "DAYS" ? "DAYS" : "MONTHS";
+  const durationRaw = parseInt(
+    (formData.get("duration") || formData.get("durationMonths") || formData.get("durationDays")) as string,
+    10
+  );
   const fee = parseFloat(formData.get("fee") as string);
 
-  if (!id || !name || isNaN(durationMonths) || durationMonths < 1 || isNaN(fee) || fee < 0) {
+  if (!id || !name || isNaN(durationRaw) || durationRaw < 1 || isNaN(fee) || fee < 0) {
     throw new Error("Invalid plan details");
   }
+
+  const durationMonths = durationUnit === "MONTHS" ? durationRaw : null;
+  const durationDays = durationUnit === "DAYS" ? durationRaw : null;
 
   const existingPlan = await prisma.membershipPlan.findFirst({
     where: { id, gymId: gym.id },
@@ -239,7 +253,9 @@ export async function editMembershipPlan(formData: FormData) {
         data: {
           gymId: gym.id,
           name,
+          durationUnit,
           durationMonths,
+          durationDays,
           fee,
           isActive: existingPlan.isActive,
           order: existingPlan.order,
@@ -247,7 +263,10 @@ export async function editMembershipPlan(formData: FormData) {
       });
       newPlanId = created.id;
     } else {
-      await tx.membershipPlan.update({ where: { id }, data: { name, durationMonths, fee } });
+      await tx.membershipPlan.update({
+        where: { id },
+        data: { name, durationUnit, durationMonths, durationDays, fee },
+      });
     }
     await writeAudit(tx, {
       gymId: gym.id,
@@ -255,8 +274,21 @@ export async function editMembershipPlan(formData: FormData) {
       actor: { userId: ctx.userId, role: ctx.role },
       entity: "MembershipPlan",
       entityId: id,
-      before: { name: existingPlan.name, durationMonths: existingPlan.durationMonths, fee: existingPlan.fee },
-      after: { name, durationMonths, fee, versionedAs: versioned ? newPlanId : null },
+      before: {
+        name: existingPlan.name,
+        durationUnit: existingPlan.durationUnit,
+        durationMonths: existingPlan.durationMonths,
+        durationDays: existingPlan.durationDays,
+        fee: existingPlan.fee,
+      },
+      after: {
+        name,
+        durationUnit,
+        durationMonths,
+        durationDays,
+        fee,
+        versionedAs: versioned ? newPlanId : null,
+      },
     });
   });
 
@@ -279,6 +311,7 @@ export async function updateFeatureSettings(formData: FormData): Promise<void> {
       retention_radar: getFlag("retention_radar"),
       cash_drawer_close: getFlag("cash_drawer_close"),
       mask_member_phones_for_staff: getFlag("mask_member_phones_for_staff"),
+      mobile_fingerprint_checkin: getFlag("mobile_fingerprint_checkin"),
     },
     "FEATURE_FLAGS_UPDATED",
   );

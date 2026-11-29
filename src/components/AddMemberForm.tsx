@@ -5,7 +5,14 @@ import { useActionState, useState, useMemo } from "react";
 import { createMember, type MemberFormState } from "@/app/actions/member";
 import IdempotencyKeyInput from "@/components/IdempotencyKeyInput";
 
-type Plan = { id: string; name: string; fee: number; durationMonths: number | null };
+type Plan = {
+  id: string;
+  name: string;
+  fee: number;
+  durationMonths: number | null;
+  durationDays?: number | null;
+  durationUnit?: string;
+};
 
 export default function AddMemberForm({
   plans,
@@ -105,11 +112,17 @@ export default function AddMemberForm({
             className="w-full bg-background border border-border rounded-md h-10 px-3 text-sm focus:outline-none focus:ring-1 focus:ring-brand-500" 
           >
             <option value="">Select a plan</option>
-            {plans.map(plan => (
-              <option key={plan.id} value={plan.id}>
-                {plan.name} ({plan.durationMonths}m) - ₹{plan.fee}
-              </option>
-            ))}
+            {plans.map(plan => {
+              const durationLabel =
+                plan.durationUnit === "DAYS" || (!plan.durationMonths && Boolean(plan.durationDays))
+                  ? `${plan.durationDays} days`
+                  : `${plan.durationMonths}m`;
+              return (
+                <option key={plan.id} value={plan.id}>
+                  {plan.name} ({durationLabel}) - ₹{plan.fee}
+                </option>
+              );
+            })}
           </select>
         </div>
         <div className="space-y-2">

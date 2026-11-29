@@ -8,6 +8,8 @@ type Plan = {
   id: string;
   name: string;
   durationMonths: number | null;
+  durationDays?: number | null;
+  durationUnit?: string;
   fee: number;
   isActive: boolean;
 };
@@ -15,12 +17,16 @@ type Plan = {
 export default function EditablePlanRow({ plan }: { plan: Plan }) {
   const [isEditing, setIsEditing] = useState(false);
   const [isPending, setIsPending] = useState(false);
+  const isDayPlan = plan.durationUnit === "DAYS" || (!plan.durationMonths && Boolean(plan.durationDays));
+  const [unit, setUnit] = useState(isDayPlan ? "DAYS" : "MONTHS");
+
+  const durationDisplay = isDayPlan ? `${plan.durationDays} days` : `${plan.durationMonths} months`;
 
   if (!isEditing) {
     return (
       <tr className={!plan.isActive ? "bg-muted/30 opacity-75" : ""}>
         <td className="px-4 py-3 font-medium">{plan.name}</td>
-        <td className="px-4 py-3">{plan.durationMonths} months</td>
+        <td className="px-4 py-3">{durationDisplay}</td>
         <td className="px-4 py-3">₹{plan.fee}</td>
         <td className="px-4 py-3">
           <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${plan.isActive ? 'bg-emerald-500/15 text-emerald-400' : 'bg-slate-800 text-slate-400'}`}>
@@ -45,17 +51,19 @@ export default function EditablePlanRow({ plan }: { plan: Plan }) {
     );
   }
 
-  const handleEdit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleEdit = async () => {
     setIsPending(true);
   };
+
+  const initialDuration = isDayPlan ? plan.durationDays || 7 : plan.durationMonths || 1;
 
   return (
     <tr className="bg-muted/10 border-l-2 border-l-brand-500">
       <td colSpan={5} className="p-0">
-        <form action={editMembershipPlan} onSubmit={handleEdit} className="flex items-center w-full px-4 py-2 gap-4">
+        <form action={editMembershipPlan} onSubmit={handleEdit} className="flex flex-wrap items-center w-full px-4 py-2 gap-3">
           <input type="hidden" name="id" value={plan.id} />
           
-          <div className="flex-1">
+          <div className="flex-1 min-w-[140px]">
             <input 
               name="name" 
               defaultValue={plan.name} 
@@ -65,15 +73,25 @@ export default function EditablePlanRow({ plan }: { plan: Plan }) {
           </div>
           
           <div className="w-24">
-            <div className="relative">
-              <input 
-                type="number" 
-                name="durationMonths" 
-                defaultValue={plan.durationMonths || 1} 
-                required min="1" 
-                className="w-full h-8 px-2 rounded-md border border-input bg-background text-sm" 
-              />
-            </div>
+            <select
+              name="durationUnit"
+              value={unit}
+              onChange={(e) => setUnit(e.target.value)}
+              className="w-full h-8 px-1.5 rounded-md border border-input bg-background text-xs"
+            >
+              <option value="MONTHS">Months</option>
+              <option value="DAYS">Days</option>
+            </select>
+          </div>
+
+          <div className="w-20">
+            <input 
+              type="number" 
+              name="duration" 
+              defaultValue={initialDuration} 
+              required min="1" 
+              className="w-full h-8 px-2 rounded-md border border-input bg-background text-sm" 
+            />
           </div>
           
           <div className="w-24">
@@ -86,8 +104,8 @@ export default function EditablePlanRow({ plan }: { plan: Plan }) {
             />
           </div>
           
-          <div className="w-20 text-xs text-muted-foreground pt-1">
-            (Editing will preserve history)
+          <div className="text-xs text-muted-foreground pt-1">
+            (Preserves history)
           </div>
           
           <div className="flex items-center gap-1">
@@ -101,7 +119,7 @@ export default function EditablePlanRow({ plan }: { plan: Plan }) {
             <button 
               type="button" 
               onClick={() => setIsEditing(false)}
-              className="p-1.5 rounded-md text-zinc-500 hover:bg-slate-800/70 transition-colors"
+              className="p-1.5 rounded-md text-muted-foreground hover:bg-muted transition-colors"
             >
               <X className="h-4 w-4" />
             </button>

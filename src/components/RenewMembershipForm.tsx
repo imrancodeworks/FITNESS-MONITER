@@ -6,7 +6,14 @@ import { renewMembership, type MembershipFormState } from "@/app/actions/members
 import IdempotencyKeyInput from "@/components/IdempotencyKeyInput";
 import Link from "next/link";
 
-type Plan = { id: string; name: string; fee: number; durationMonths: number | null };
+type Plan = {
+  id: string;
+  name: string;
+  fee: number;
+  durationMonths: number | null;
+  durationDays?: number | null;
+  durationUnit?: string;
+};
 type Membership = { endDate: Date; planId: string | null };
 
 export default function RenewMembershipForm({
@@ -54,11 +61,17 @@ export default function RenewMembershipForm({
             className="w-full bg-background border border-border rounded-md h-10 px-3 text-sm focus:outline-none focus:ring-1 focus:ring-brand-500" 
           >
             <option value="">Select a plan</option>
-            {plans.map(plan => (
-              <option key={plan.id} value={plan.id}>
-                {plan.name} - ₹{plan.fee}
-              </option>
-            ))}
+            {plans.map(plan => {
+              const durationLabel =
+                plan.durationUnit === "DAYS" || (!plan.durationMonths && Boolean(plan.durationDays))
+                  ? `${plan.durationDays} days`
+                  : `${plan.durationMonths}m`;
+              return (
+                <option key={plan.id} value={plan.id}>
+                  {plan.name} ({durationLabel}) - ₹{plan.fee}
+                </option>
+              );
+            })}
           </select>
         </div>
 

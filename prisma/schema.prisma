@@ -69,6 +69,9 @@ model Gym {
   auditLogs       AuditLog[]
   retentionFollowUps RetentionFollowUp[]
   cashDrawerCloses CashDrawerClose[]
+  membershipFreezes MembershipFreeze[]
+  memberPasskeys    MemberPasskey[]
+  webAuthnChallenges WebAuthnChallenge[]
 
   @@index([organizationId])
 }
@@ -118,6 +121,7 @@ model User {
   auditLogs        AuditLog[]
   retentionFollowUps RetentionFollowUp[]
   cashDrawerCloses CashDrawerClose[]
+  membershipFreezesCreated MembershipFreeze[]
 
   @@index([gymId, isActive])
 }
@@ -149,6 +153,8 @@ model Member {
   ptSessionLogs     PTSessionLog[]
   convertedFromLead Lead?
   retentionFollowUps RetentionFollowUp[]
+  passkeys          MemberPasskey[]
+  webAuthnChallenges WebAuthnChallenge[]
 
   // ── Access control ───────────────────────────────────────
   biometricId      String? // User PIN programmed on the eSSL/ZKTeco device
@@ -173,6 +179,7 @@ model MembershipPlan {
   name           String
   durationMonths Int?
   durationDays   Int?
+  durationUnit   String   @default("MONTHS") // "DAYS" | "MONTHS"
   fee            Float
   isActive       Boolean  @default(true)
   order          Int      @default(0)
@@ -204,6 +211,7 @@ model Membership {
   updatedAt DateTime @updatedAt
 
   allocations PaymentAllocation[]
+  freezes     MembershipFreeze[]
 
   /// Client-generated per-form key: a double-click or network retry of the
   /// same renewal / registration can never create a second membership.
@@ -666,5 +674,62 @@ model CashDrawerClose {
   @@index([gymId, closedAt])
   @@index([gymId, shiftDateIst])
 }
+
+model MembershipFreeze {
+  id             String     @id @default(uuid())
+  gymId          String
+  gym            Gym        @relation(fields: [gymId], references: [id])
+  membershipId   String
+  membership     Membership @relation(fields: [membershipId], references: [id])
+  startDate      DateTime
+  endDate        DateTime
+  days           Int
+  reason         String?
+  status         String     @default("ACTIVE") // ACTIVE | CANCELLED | COMPLETED
+  unfrozenAt     DateTime?
+  createdById    String
+  createdBy      User       @relation(fields: [createdById], references: [id])
+  idempotencyKey String
+  createdAt      DateTime   @default(now())
+
+  @@unique([gymId, idempotencyKey])
+  @@index([gymId, membershipId])
+  @@index([gymId, startDate, endDate])
+  @@index([gymId, status])
+}
+
+model MemberPasskey {
+  id           String    @id @default(uuid())
+  gymId        String
+  gym          Gym       @relation(fields: [gymId], references: [id])
+  memberId     String
+  member       Member    @relation(fields: [memberId], references: [id])
+  credentialId String    @unique
+  publicKey    Bytes
+  counter      BigInt    @default(0)
+  transports   String?
+  deviceLabel  String?
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+
+  @@index([gymId, memberId])
+  @@index([gymId, credentialId])
+}
+
+model WebAuthnChallenge {
+  id        String    @id @default(uuid())
+  gymId     String
+  gym       Gym       @relation(fields: [gymId], references: [id])
+  challenge String    @unique
+  memberId  String?
+  member    Member?   @relation(fields: [memberId], references: [id])
+  type      String    // REGISTRATION | AUTHENTICATION
+  expiresAt DateTime
+  createdAt DateTime  @default(now())
+
+  @@index([gymId, challenge])
+  @@index([expiresAt])
+}
+
 
 

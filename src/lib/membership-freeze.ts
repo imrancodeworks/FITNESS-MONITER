@@ -1,0 +1,305 @@
+import { prisma } from "@/lib/prisma";
+import { istStartOfDay, istEndOfDay, istDayDiff, istAddDays } from "@/lib/ist-date";
+import { writeAudit } from "@/lib/audit";
+import { can, type RoleValue } from "@/lib/permissions";
+import { z } from "zod";
+
+export const freezeInputSchema = z.object({
+  membershipId: z.string().uuid("Invalid membership ID"),
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Start date must be YYYY-MM-DD"),
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "End date must be YYYY-MM-DD"),
+  reason: z.string().max(250, "Reason cannot exceed 250 characters").optional().nullable(),
+  idempotencyKey: z.string().min(8, "Invalid idempotency key"),
+});
+
+export type FreezeInput = z.infer<typeof freezeInputSchema>;
+
+export interface FreezeResult {
+  success: boolean;
+  freezeId: string;
+  originalEndDate: Date;
+  newEndDate: Date;
+  freezeDays: number;
+  duplicate: boolean;
+}
+
+/**
+ * Freezes/pauses an active membership for an IST date window.
+ * Extends membership.endDate by exact frozen days inside a transaction,
+ * and appends a MEMBERSHIP_FROZEN audit record.
+ */
+export async function freezeMembership(
+  gymId: string,
+  userId: string,
+  role: RoleValue,
+  input: FreezeInput
+): Promise<FreezeResult> {
+  if (!can(role, "finance.view")) {
+    throw new Error("Only Managers and Owners are authorized to freeze memberships.");
+  }
+
+  const validated = freezeInputSchema.parse(input);
+  const now = new Date();
+  const today = istStartOfDay(now);
+
+  const start = istStartOfDay(new Date(`${validated.startDate}T00:00:00+05:30`));
+  const end = istEndOfDay(new Date(`${validated.endDate}T00:00:00+05:30`));
+
+  if (start < today) {
+    throw new Error("Retroactive freezes are not permitted. Start date must be today or a future date.");
+  }
+
+  if (end < start) {
+    throw new Error("Freeze end date cannot precede start date.");
+  }
+
+  // Exact calendar days
+  const freezeDays = istDayDiff(start, end) + 1;
+  if (freezeDays < 1) {
+    throw new Error("Freeze period must be at least 1 day.");
+  }
+
+  return await prisma.$transaction(async (tx) => {
+    // 1. Idempotency check
+    const existing = await tx.membershipFreeze.findUnique({
+      where: {
+        gymId_idempotencyKey: {
+          gymId,
+          idempotencyKey: validated.idempotencyKey,
+        },
+      },
+      include: { membership: true },
+    });
+
+    if (existing) {
+      return {
+        success: true,
+        freezeId: existing.id,
+        originalEndDate: existing.membership.endDate,
+        newEndDate: existing.membership.endDate,
+        freezeDays: existing.days,
+        duplicate: true,
+      };
+    }
+
+    // 2. Fetch target membership and verify tenant isolation
+    const membership = await tx.membership.findFirst({
+      where: { id: validated.membershipId, gymId },
+      include: { member: { select: { fullName: true } } },
+    });
+
+    if (!membership) {
+      throw new Error("Membership not found for this gym.");
+    }
+
+    if (membership.endDate < today) {
+      throw new Error("Cannot freeze an expired membership.");
+    }
+
+    // 3. Reject overlapping active freezes
+    const overlapping = await tx.membershipFreeze.findFirst({
+      where: {
+        gymId,
+        membershipId: membership.id,
+        status: "ACTIVE",
+        OR: [
+          { startDate: { lte: end }, endDate: { gte: start } },
+        ],
+      },
+    });
+
+    if (overlapping) {
+      throw new Error("This membership already has an active freeze covering these dates.");
+    }
+
+    // 4. Calculate extended end date
+    const originalEndDate = membership.endDate;
+    const newEndDate = istAddDays(originalEndDate, freezeDays);
+
+    // 5. Create freeze record
+    const freeze = await tx.membershipFreeze.create({
+      data: {
+        gymId,
+        membershipId: membership.id,
+        startDate: start,
+        endDate: end,
+        days: freezeDays,
+        reason: validated.reason?.trim() || null,
+        createdById: userId,
+        idempotencyKey: validated.idempotencyKey,
+        status: "ACTIVE",
+      },
+    });
+
+    // 6. Update membership with extended end date
+    await tx.membership.update({
+      where: { id: membership.id },
+      data: { endDate: newEndDate },
+    });
+
+    // 7. Audit log entry
+    await writeAudit(tx, {
+      gymId,
+      action: "MEMBERSHIP_FROZEN",
+      actor: { userId, role },
+      memberId: membership.memberId,
+      entity: "MembershipFreeze",
+      entityId: freeze.id,
+      before: {
+        membershipId: membership.id,
+        endDate: originalEndDate.toISOString(),
+      },
+      after: {
+        membershipId: membership.id,
+        freezeId: freeze.id,
+        startDate: validated.startDate,
+        endDate: validated.endDate,
+        freezeDays,
+        extendedEndDate: newEndDate.toISOString(),
+        reason: validated.reason?.trim() || null,
+        memberName: membership.member.fullName,
+      },
+    });
+
+    return {
+      success: true,
+      freezeId: freeze.id,
+      originalEndDate,
+      newEndDate,
+      freezeDays,
+      duplicate: false,
+    };
+  });
+}
+
+export interface UnfreezeResult {
+  success: boolean;
+  freezeId: string;
+  revertedEndDate: Date;
+  unusedDays: number;
+}
+
+/**
+ * Early unfreeze for paused memberships. Recalculates unused freeze days,
+ * adjusts membership.endDate back transactionally, and records to AuditLog.
+ */
+export async function unfreezeMembership(
+  gymId: string,
+  freezeId: string,
+  userId: string,
+  role: RoleValue
+): Promise<UnfreezeResult> {
+  if (!can(role, "finance.view")) {
+    throw new Error("Only Managers and Owners are authorized to unfreeze memberships.");
+  }
+
+  return await prisma.$transaction(async (tx) => {
+    const freeze = await tx.membershipFreeze.findFirst({
+      where: { id: freezeId, gymId, status: "ACTIVE" },
+      include: {
+        membership: {
+          include: { member: { select: { fullName: true } } },
+        },
+      },
+    });
+
+    if (!freeze) {
+      throw new Error("Active freeze record not found.");
+    }
+
+    const now = new Date();
+    const today = istStartOfDay(now);
+
+    let unusedDays = 0;
+    if (today <= freeze.startDate) {
+      // Freeze hasn't started yet: all days are unused
+      unusedDays = freeze.days;
+    } else if (today <= freeze.endDate) {
+      // Freeze is ongoing: unfreezing today means days from today to endDate are unused
+      const usedDays = istDayDiff(freeze.startDate, today);
+      unusedDays = Math.max(0, freeze.days - usedDays);
+    } else {
+      // Freeze already passed
+      unusedDays = 0;
+    }
+
+    const originalEndDate = freeze.membership.endDate;
+    const revertedEndDate = istAddDays(originalEndDate, -unusedDays);
+
+    // Update freeze status
+    await tx.membershipFreeze.update({
+      where: { id: freeze.id },
+      data: {
+        status: "COMPLETED",
+        unfrozenAt: now,
+      },
+    });
+
+    // Update membership end date
+    await tx.membership.update({
+      where: { id: freeze.membershipId },
+      data: { endDate: revertedEndDate },
+    });
+
+    // Write audit log
+    await writeAudit(tx, {
+      gymId,
+      action: "MEMBERSHIP_UNFROZEN",
+      actor: { userId, role },
+      memberId: freeze.membership.memberId,
+      entity: "MembershipFreeze",
+      entityId: freeze.id,
+      before: {
+        membershipId: freeze.membershipId,
+        endDate: originalEndDate.toISOString(),
+      },
+      after: {
+        membershipId: freeze.membershipId,
+        freezeId: freeze.id,
+        unfrozenAt: now.toISOString(),
+        unusedDaysDeducted: unusedDays,
+        revertedEndDate: revertedEndDate.toISOString(),
+        memberName: freeze.membership.member.fullName,
+      },
+    });
+
+    return {
+      success: true,
+      freezeId: freeze.id,
+      revertedEndDate,
+      unusedDays,
+    };
+  });
+}
+
+/**
+ * Checks if a member has an active freeze covering today in IST.
+ */
+export async function isMemberFrozenToday(gymId: string, memberId: string): Promise<{ isFrozen: boolean; freezeReason?: string | null; resumeDate?: Date }> {
+  const now = new Date();
+  const today = istStartOfDay(now);
+
+  const activeFreeze = await prisma.membershipFreeze.findFirst({
+    where: {
+      gymId,
+      membership: { memberId },
+      status: "ACTIVE",
+      startDate: { lte: today },
+      endDate: { gte: today },
+    },
+    select: {
+      reason: true,
+      endDate: true,
+    },
+  });
+
+  if (!activeFreeze) {
+    return { isFrozen: false };
+  }
+
+  return {
+    isFrozen: true,
+    freezeReason: activeFreeze.reason,
+    resumeDate: istAddDays(activeFreeze.endDate, 1),
+  };
+}

@@ -176,6 +176,10 @@ export default async function SettingsPage() {
                   <input type="checkbox" id="mask_member_phones_for_staff" name="mask_member_phones_for_staff" value="true" defaultChecked={settings.mask_member_phones_for_staff === 'true'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
                   <label htmlFor="mask_member_phones_for_staff" className="text-sm font-medium">Anti-Poaching: Mask Member Phones for Front Desk &amp; Trainers</label>
                 </div>
+                <div className="flex items-center space-x-2">
+                  <input type="checkbox" id="mobile_fingerprint_checkin" name="mobile_fingerprint_checkin" value="true" defaultChecked={settings.mobile_fingerprint_checkin === 'true'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
+                  <label htmlFor="mobile_fingerprint_checkin" className="text-sm font-medium">Mobile WebAuthn Fingerprint Check-In</label>
+                </div>
               </div>
               <button type="submit" className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-10 px-4">
                 <Save className="mr-2 h-4 w-4" /> Save Module Flags
@@ -211,17 +215,24 @@ export default async function SettingsPage() {
             </table>
           </div>
 
-          <form action={addMembershipPlan} className="bg-muted/30 p-4 rounded-lg border border-border flex flex-col md:flex-row items-end gap-4">
+          <form action={addMembershipPlan} className="bg-muted/30 p-4 rounded-lg border border-border flex flex-col md:flex-row items-end gap-3">
             <div className="space-y-2 flex-1 w-full">
               <label className="text-xs font-medium">New Plan Name</label>
-              <input name="name" required placeholder="e.g. Quarterly" className="w-full h-9 px-3 rounded-md border border-input bg-background text-sm" />
+              <input name="name" required placeholder="e.g. 7-Day Tourist Pass / Quarterly" className="w-full h-9 px-3 rounded-md border border-input bg-background text-sm" />
+            </div>
+            <div className="space-y-2 w-full md:w-28">
+              <label className="text-xs font-medium">Unit</label>
+              <select name="durationUnit" className="w-full h-9 px-2 rounded-md border border-input bg-background text-sm">
+                <option value="MONTHS">Months</option>
+                <option value="DAYS">Days</option>
+              </select>
+            </div>
+            <div className="space-y-2 w-full md:w-28">
+              <label className="text-xs font-medium">Duration</label>
+              <input type="number" name="duration" required min="1" placeholder="e.g. 7 or 1" className="w-full h-9 px-3 rounded-md border border-input bg-background text-sm" />
             </div>
             <div className="space-y-2 w-full md:w-32">
-              <label className="text-xs font-medium">Duration (Months)</label>
-              <input type="number" name="durationMonths" required min="1" placeholder="3" className="w-full h-9 px-3 rounded-md border border-input bg-background text-sm" />
-            </div>
-            <div className="space-y-2 w-full md:w-32">
-              <label className="text-xs font-medium">Price</label>
+              <label className="text-xs font-medium">Price (₹)</label>
               <input type="number" name="fee" required min="0" step="0.01" placeholder="2500" className="w-full h-9 px-3 rounded-md border border-input bg-background text-sm" />
             </div>
             <input type="hidden" name="isActive" value="true" />

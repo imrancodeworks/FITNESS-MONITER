@@ -14,6 +14,7 @@ import {
   Power,
   RefreshCw,
   ShieldAlert,
+  UploadCloud,
   Users,
 } from "lucide-react";
 
@@ -101,12 +102,20 @@ export default async function AttendancePage({ searchParams }: PageProps<"/atten
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Access &amp; Attendance</h1>
           <p className="mt-1 text-sm text-slate-400">Gate traffic, denied entries and biometric devices for {gym.name}.</p>
         </div>
-        <Link
-          href="/kiosk"
-          className="inline-flex h-10 items-center gap-2 rounded-lg bg-cyan-500 px-4 text-sm font-semibold text-slate-950 hover:bg-cyan-400"
-        >
-          <MonitorSmartphone className="h-4 w-4" aria-hidden="true" /> Launch kiosk
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/attendance/import"
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-3.5 text-sm font-medium text-slate-200 hover:bg-slate-700"
+          >
+            <UploadCloud className="h-4 w-4" aria-hidden="true" /> Bulk Import
+          </Link>
+          <Link
+            href="/kiosk"
+            className="inline-flex h-10 items-center gap-2 rounded-lg bg-cyan-500 px-4 text-sm font-semibold text-slate-950 hover:bg-cyan-400"
+          >
+            <MonitorSmartphone className="h-4 w-4" aria-hidden="true" /> Launch kiosk
+          </Link>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">

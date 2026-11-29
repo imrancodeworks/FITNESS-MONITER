@@ -218,6 +218,13 @@ export async function getAbsentActiveMembers(
         AND mem."isArchived" = false
         AND m."endDate" >= ${today}
         AND m."startDate" <= ${today}
+        AND NOT EXISTS (
+          SELECT 1 FROM "MembershipFreeze" mf
+          WHERE mf."membershipId" = m.id
+            AND mf."status" = 'ACTIVE'
+            AND mf."startDate" <= ${today}
+            AND mf."endDate" >= ${today}
+        )
       ORDER BY m."memberId", m."endDate" DESC
     ),
     last_punches AS (
