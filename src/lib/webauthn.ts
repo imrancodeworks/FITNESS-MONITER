@@ -9,6 +9,7 @@ import {
 import { prisma } from "@/lib/prisma";
 import { webauthnOrigin, webauthnRpId } from "@/lib/env";
 import { evaluateAccess, type VerifiedStatus } from "@/lib/access";
+import { slotAccessOptions } from "@/lib/slot-access";
 import { accessMemberInclude } from "@/lib/devices";
 import { istDateKey } from "@/lib/time";
 import { writeAudit } from "@/lib/audit";
@@ -276,7 +277,7 @@ export async function verifyFingerprintCheckIn(
 
   // Evaluate member gate access rules (evaluates active membership, balance, freeze)
   const now = new Date();
-  const decision = evaluateAccess(passkey.member, now);
+  const decision = evaluateAccess(passkey.member, now, await slotAccessOptions(gymId));
 
   const dateKey = istDateKey(now);
   const externalId = `WEBAUTHN:${gymId}:${passkey.member.id}:${Math.floor(now.getTime() / 60000)}`;

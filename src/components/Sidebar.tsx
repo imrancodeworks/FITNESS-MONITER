@@ -32,6 +32,7 @@ import {
   Banknote,
   ShieldCheck,
   Camera,
+  ShoppingBasket,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { logout } from "@/app/actions/auth";
@@ -89,6 +90,7 @@ const navigation: NavSection[] = [
     title: "Collections",
     links: [
       { name: "Shift Cash Close", href: "/cash-close", icon: Banknote, cap: "desk.operate", feature: "cash_drawer_close" },
+      { name: "Counter POS", href: "/pos", icon: ShoppingBasket, cap: "desk.operate", feature: "micro_pos" },
       { name: "Unpaid Members", href: "/unpaid", icon: AlertCircle },
       { name: "Partially Paid", href: "/partially-paid", icon: Clock },
       { name: "Payment History", href: "/payments", icon: CreditCard },

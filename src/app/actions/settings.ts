@@ -316,6 +316,11 @@ export async function updateFeatureSettings(formData: FormData): Promise<void> {
       public_rate_card: getFlag("public_rate_card"),
       referral_program: getFlag("referral_program"),
       instagram_roi: getFlag("instagram_roi"),
+      diet_plans: getFlag("diet_plans"),
+      beginner_onboarding: getFlag("beginner_onboarding"),
+      micro_pos: getFlag("micro_pos"),
+      amenity_credits: getFlag("amenity_credits"),
+      slot_booking: getFlag("slot_booking"),
     },
     "FEATURE_FLAGS_UPDATED",
   );

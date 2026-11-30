@@ -6,6 +6,7 @@ import type { AccessMemberRecord } from "@/lib/devices";
 import { membersForDevicePunches } from "@/lib/roaming";
 import { istDateKey } from "@/lib/time";
 import { writeAudit } from "@/lib/audit";
+import { slotAccessOptions } from "@/lib/slot-access";
 
 /** A second IN within this window is treated as a duplicate tap, not a toggle. */
 const DUPLICATE_WINDOW_MS = 10 * 60 * 1000;
@@ -91,7 +92,8 @@ export async function recordGatePunch(input: GatePunchInput): Promise<GatePunchR
   }
 
   const isBackfill = now.getTime() - at.getTime() > BACKFILL_AGE_MS;
-  const decision = isBackfill ? null : evaluateAccess(member, at);
+  const slotOptions = !isBackfill ? await slotAccessOptions(gymId) : {};
+  const decision = isBackfill ? null : evaluateAccess(member, at, slotOptions);
   const verifiedStatus: VerifiedStatus = decision ? decision.status : "ALLOWED";
   const allowed = verifiedStatus === "ALLOWED";
 

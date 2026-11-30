@@ -17,6 +17,7 @@ import { getCurrentGym } from "@/lib/gym";
 import { requirePageCapability } from "@/lib/auth-guard";
 import { getGymSettings } from "@/lib/gym-settings";
 import { DEFAULT_TEMPLATES } from "@/lib/retention";
+import Link from "next/link";
 
 export default async function SettingsPage() {
   await connection();
@@ -34,6 +35,7 @@ export default async function SettingsPage() {
         <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
         <p className="text-muted-foreground mt-2">Manage gym configuration, admission fees, and memberships.</p>
       </div>
+      {settings.slot_booking === "true" && <Link href="/settings/slots" className="inline-flex rounded-md border border-border px-4 py-2 text-sm hover:bg-zinc-800">Manage training slots</Link>}
 
       <div className="grid gap-8 md:grid-cols-2">
         {/* Section 1 & 4: Gym Information & Expiry */}
@@ -194,6 +196,7 @@ export default async function SettingsPage() {
                   <input type="checkbox" id="instagram_roi" name="instagram_roi" value="true" defaultChecked={settings.instagram_roi === 'true'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
                   <label htmlFor="instagram_roi" className="text-sm font-medium">Instagram Post &amp; Reel ROI Attribution (/marketing/instagram)</label>
                 </div>
+                {([['diet_plans','Member Diet Plans'],['beginner_onboarding','First 30-Day Onboarding'],['micro_pos','Counter Micro-POS'],['amenity_credits','Amenity Credits'],['slot_booking','Slot Booking & Ladies-Only Access']] as const).map(([key,label])=><div key={key} className="flex items-center space-x-2"><input type="checkbox" id={key} name={key} value="true" defaultChecked={settings[key] === 'true'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600"/><label htmlFor={key} className="text-sm font-medium">{label}</label></div>)}
               </div>
               <button type="submit" className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-10 px-4">
                 <Save className="mr-2 h-4 w-4" /> Save Module Flags

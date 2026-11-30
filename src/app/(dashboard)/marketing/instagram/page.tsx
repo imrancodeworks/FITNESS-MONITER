@@ -27,10 +27,16 @@ export default async function InstagramRoiPage({ searchParams }: PageProps) {
   const canViewFinance = can(ctx.role, "finance.view");
   const { rows, totalCount } = await getInstagramPostsRoi(gym.id, page, pageSize);
 
-  // Compute summary stats
+  // Compute summary stats (only aggregate revenue if authorized)
   const totalLeads = rows.reduce((s, r) => s + r.leadsCount, 0);
   const totalConverted = rows.reduce((s, r) => s + r.convertedCount, 0);
-  const totalRevenue = rows.reduce((s, r) => s + r.totalRevenue, 0);
+  const totalRevenue = canViewFinance ? rows.reduce((s, r) => s + (r.totalRevenue ?? 0), 0) : 0;
+
+  // Strict server-side stripping: never ship real revenue numbers in RSC payload to Front Desk/Trainers
+  const sanitizedRows = rows.map((r) => ({
+    ...r,
+    totalRevenue: canViewFinance ? r.totalRevenue : null,
+  }));
 
   const stats = [
     { label: "Tracked Posts / Reels", value: totalCount, icon: Camera, tone: "text-pink-400" },
@@ -60,7 +66,7 @@ export default async function InstagramRoiPage({ searchParams }: PageProps) {
       </div>
 
       <InstagramRoiView
-        posts={rows}
+        posts={sanitizedRows}
         gymSlug={gym.slug || gym.id}
         canViewFinance={canViewFinance}
         totalCount={totalCount}

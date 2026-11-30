@@ -100,6 +100,12 @@ export default function AddMemberForm({
           />
         </div>
 
+        <div className="col-span-1 md:col-span-2"><h3 className="text-lg font-semibold">Body metrics &amp; goals</h3></div>
+        <div className="space-y-2"><label htmlFor="heightCm" className="text-sm font-medium">Height (cm)</label><input id="heightCm" name="heightCm" type="number" min="50" max="260" step="0.1" className="w-full bg-background border border-border rounded-md h-10 px-3 text-sm" /></div>
+        <div className="space-y-2"><label htmlFor="weightKg" className="text-sm font-medium">Weight (kg)</label><input id="weightKg" name="weightKg" type="number" min="20" max="350" step="0.1" className="w-full bg-background border border-border rounded-md h-10 px-3 text-sm" /></div>
+        <div className="space-y-2"><label htmlFor="fitnessGoal" className="text-sm font-medium">Fitness goal</label><select id="fitnessGoal" name="fitnessGoal" className="w-full bg-background border border-border rounded-md h-10 px-3 text-sm"><option value="">Not set</option>{["FAT_LOSS","MUSCLE_GAIN","MAINTENANCE","STRENGTH","GENERAL_FITNESS"].map((v)=><option key={v} value={v}>{v.replaceAll("_"," ")}</option>)}</select></div>
+        <div className="space-y-2"><label htmlFor="dietPreference" className="text-sm font-medium">Diet preference</label><select id="dietPreference" name="dietPreference" className="w-full bg-background border border-border rounded-md h-10 px-3 text-sm"><option value="">Not set</option>{["VEG","NON_VEG","EGGETARIAN","VEGAN"].map((v)=><option key={v} value={v}>{v.replaceAll("_"," ")}</option>)}</select></div>
+
         <div className="col-span-1 md:col-span-2 space-y-2">
           <label htmlFor="referredByMemberId" className="text-sm font-medium">Referred By Existing Member (Optional)</label>
           <select

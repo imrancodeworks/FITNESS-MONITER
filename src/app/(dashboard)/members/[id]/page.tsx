@@ -18,6 +18,13 @@ import { PAYMENT_MODE_LABELS, formatINR, membershipBalance } from "@/lib/payment
 import { shouldMaskPhones, formatMemberPhone } from "@/lib/phone-mask";
 import { can } from "@/lib/permissions";
 import FreezeMembershipCard from "@/components/FreezeMembershipCard";
+import { calculateBmi } from "@/lib/diet-engine";
+import { isFeatureEnabled } from "@/lib/feature-flags";
+import OnboardingChecklist from "@/components/member/OnboardingChecklist";
+import DietPlanBuilder from "@/components/member/DietPlanBuilder";
+import { updateMemberMetrics } from "@/app/actions/task5";
+import AmenityCreditsPanel from "@/components/member/AmenityCreditsPanel";
+import { slotAccessOptions } from "@/lib/slot-access";
 
 export default async function MemberProfilePage({ params }: PageProps<"/members/[id]">) {
   const ctx = await requirePageCapability("desk.operate");
@@ -52,7 +59,7 @@ export default async function MemberProfilePage({ params }: PageProps<"/members/
     notFound();
   }
 
-  const access = evaluateAccess(member, new Date());
+  const access = evaluateAccess(member, new Date(), await slotAccessOptions(gym.id));
   // Roaming applies only to gyms that belong to a chain with other branches.
   const chain = gym.organizationId
     ? await prisma.organization.findUnique({
@@ -66,6 +73,14 @@ export default async function MemberProfilePage({ params }: PageProps<"/members/
     orderBy: { checkIn: "desc" },
     select: { checkIn: true, verifiedStatus: true, checkInType: true },
   });
+  const [dietEnabled, onboardingEnabled, amenityEnabled, dietPlan, milestones, amenityBalances] = await Promise.all([
+    isFeatureEnabled(gym.id, "diet_plans"), isFeatureEnabled(gym.id, "beginner_onboarding"),
+    isFeatureEnabled(gym.id, "amenity_credits"),
+    prisma.dietPlan.findFirst({ where: { gymId: gym.id, memberId: member.id, isActive: true }, orderBy: { createdAt: "desc" } }),
+    prisma.onboardingMilestone.findMany({ where: { gymId: gym.id, memberId: member.id }, orderBy: { dayNumber: "asc" } }),
+    prisma.amenityCreditBalance.findMany({ where: { gymId: gym.id, memberId: member.id } }),
+  ]);
+  const assignedTrainerCanViewDiet = ctx.role === "TRAINER" && Boolean(ctx.trainerId && await prisma.personalTrainingSession.findFirst({where:{gymId:gym.id,memberId:member.id,trainerId:ctx.trainerId,status:"ACTIVE"},select:{id:true}}));
 
   const ptPackages = await prisma.personalTrainingSession.findMany({
     where: { memberId: member.id, gymId: gym.id },
@@ -144,7 +159,9 @@ export default async function MemberProfilePage({ params }: PageProps<"/members/
                 <dt className="text-zinc-500 font-medium">Joined</dt>
                 <dd className="font-medium mt-1">{formatIst(member.createdAt, 'dd MMM yyyy')}</dd>
               </div>
+              <div><dt className="text-zinc-500 font-medium">Body metrics · BMI {calculateBmi(member.heightCm, member.weightKg) ?? "—"}</dt><dd className="font-medium mt-1">{member.heightCm ?? "—"} cm · {member.weightKg ?? "—"} kg</dd><dd className="text-xs text-zinc-500">{member.fitnessGoal?.replaceAll("_", " ") ?? "Goal not set"} · {member.dietPreference ?? "Diet not set"}</dd></div>
             </dl>
+            <details className="mt-4"><summary className="cursor-pointer text-sm text-cyan-400">Edit body metrics</summary><form action={async (fd: FormData)=>{ "use server"; await updateMemberMetrics(member.id,{heightCm:fd.get("heightCm")?Number(fd.get("heightCm")):null,weightKg:fd.get("weightKg")?Number(fd.get("weightKg")):null,fitnessGoal:String(fd.get("fitnessGoal")||""),dietPreference:String(fd.get("dietPreference")||"")}) }} className="mt-3 space-y-2"><input aria-label="Height in centimeters" name="heightCm" type="number" min="50" max="260" step="0.1" defaultValue={member.heightCm ?? ""} placeholder="Height (cm)" className="h-9 w-full rounded border border-border bg-background px-2"/><input aria-label="Weight in kilograms" name="weightKg" type="number" min="20" max="350" step="0.1" defaultValue={member.weightKg ?? ""} placeholder="Weight (kg)" className="h-9 w-full rounded border border-border bg-background px-2"/><button className="rounded bg-brand-500 px-3 py-2 text-xs text-white">Save metrics</button></form></details>
           </div>
 
           {/* Gate access */}
@@ -178,6 +195,9 @@ export default async function MemberProfilePage({ params }: PageProps<"/members/
 
         {/* Memberships & Payments */}
         <div className="md:col-span-2 space-y-6">
+          {onboardingEnabled && milestones.length > 0 && <OnboardingChecklist rows={milestones} />}
+          {amenityEnabled && <AmenityCreditsPanel memberId={member.id} balances={amenityBalances} manager={can(ctx.role,"settings.manage")} />}
+          {dietEnabled && (can(ctx.role, "desk.operate") || assignedTrainerCanViewDiet) && <DietPlanBuilder memberId={member.id} initial={dietPlan ? {dailyCalories:dietPlan.dailyCalories,proteinGrams:dietPlan.proteinGrams,carbsGrams:dietPlan.carbsGrams,fatGrams:dietPlan.fatGrams,mealsJson:dietPlan.mealsJson,notes:dietPlan.notes} : undefined} />}
           
           {/* Current Membership */}
           <div className="rounded-xl border border-border bg-card overflow-hidden">

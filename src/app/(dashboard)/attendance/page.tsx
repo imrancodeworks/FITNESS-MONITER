@@ -35,6 +35,7 @@ import { formatINR } from "@/lib/payments";
 import { formatIstTime, hourLabel, istDateKey } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { isFeatureEnabled } from "@/lib/feature-flags";
+import { slotAccessOptions } from "@/lib/slot-access";
 import { HourlyTrafficChart, WeeklyHeatmap } from "@/components/attendance/TrafficCharts";
 import AddDeviceForm from "@/components/attendance/AddDeviceForm";
 import { pushAccessListToDevice, rotateDeviceKey, toggleDevice } from "@/app/actions/devices";
@@ -356,6 +357,7 @@ async function DeniedTab({ gymId, since, now }: { gymId: string; since: Date; no
       },
     },
   });
+  const slotOptions = await slotAccessOptions(gymId);
 
   if (rows.length === 0) {
     return (
@@ -382,7 +384,7 @@ async function DeniedTab({ gymId, since, now }: { gymId: string; since: Date; no
           </thead>
           <tbody className="divide-y divide-slate-800/70">
             {rows.map((r) => {
-              const decision = evaluateAccess(r.member, now);
+              const decision = evaluateAccess(r.member, now, slotOptions);
               const reason = isVerifiedStatus(r.verifiedStatus) ? VERIFIED_STATUS_LABELS[r.verifiedStatus] : r.verifiedStatus;
               return (
                 <tr key={r.id} className="hover:bg-slate-800/30">

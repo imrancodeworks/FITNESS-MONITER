@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { evaluateAccess, initials, isCheckInType, isVerifiedStatus, type CheckInType, type VerifiedStatus } from "@/lib/access";
 import { accessMemberInclude } from "@/lib/devices";
 import { kioskCheckinUrl, kioskQrToken } from "@/lib/kiosk";
+import { slotAccessOptions } from "@/lib/slot-access";
 
 export type KioskBadge = "ACTIVE" | "EXPIRING" | "DENIED";
 
@@ -38,10 +39,11 @@ export async function getKioskFeed(gymId: string, baseUrl: string, limit = 5): P
       member: { select: { fullName: true, isArchived: true, accessStatus: true, ...accessMemberInclude } },
     },
   });
+  const slotOptions = await slotAccessOptions(gymId);
 
   const events: KioskEvent[] = rows.map((r) => {
     const verifiedStatus: VerifiedStatus = isVerifiedStatus(r.verifiedStatus) ? r.verifiedStatus : "ALLOWED";
-    const decision = evaluateAccess(r.member, now);
+    const decision = evaluateAccess(r.member, now, slotOptions);
     const badge: KioskBadge =
       verifiedStatus !== "ALLOWED" ? "DENIED" : decision.allowed && decision.expiringSoon ? "EXPIRING" : "ACTIVE";
     return {

@@ -3,6 +3,7 @@ import { evaluateAccess, type AccessDecision } from "@/lib/access";
 import { accessMemberInclude } from "@/lib/devices";
 import { ptBalance } from "@/lib/crm";
 import { istDateKey, istDayDiff } from "@/lib/time";
+import { slotAccessOptions } from "@/lib/slot-access";
 
 export interface StreakInfo {
   /** IST "YYYY-MM-DD" keys attended this month. */
@@ -31,7 +32,7 @@ export async function getMemberDashboard(memberId: string, now = new Date()) {
   });
   if (!member || member.isArchived) return null;
 
-  const access: AccessDecision = evaluateAccess(member, now);
+  const access: AccessDecision = evaluateAccess(member, now, await slotAccessOptions(member.gymId));
   const monthKey = istDateKey(now).slice(0, 7);
   const lookback = new Date(now.getTime() - 62 * 24 * 60 * 60 * 1000);
 

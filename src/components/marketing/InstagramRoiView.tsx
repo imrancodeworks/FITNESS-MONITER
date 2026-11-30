@@ -203,7 +203,7 @@ export default function InstagramRoiView({
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
-                      {canViewFinance ? (
+                      {canViewFinance && post.totalRevenue !== null ? (
                         <span className="font-extrabold text-sm text-emerald-400 font-mono">
                           {formatINR(post.totalRevenue)}
                         </span>

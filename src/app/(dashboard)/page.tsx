@@ -21,13 +21,20 @@ import { expiryWarningDaysFor } from "@/lib/gym-settings";
 import MoneyLostMeter from "@/components/dashboard/MoneyLostMeter";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { getMoneyLostSummary, type MoneyLostSummary } from "@/lib/retention";
+import { istEndOfDay } from "@/lib/ist-date";
+import OnboardingTasksWidget from "@/components/member/OnboardingTasksWidget";
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   await connection();
   const ctx = await requirePageCapability("desk.operate");
   const showFinance = can(ctx.role, "finance.view");
   const gym = await getCurrentGym();
   const now = new Date();
+  const onboardingEnabled = await isFeatureEnabled(gym.id, "beginner_onboarding");
+  const taskPage = Math.max(1, Number((await searchParams).onboardingPage ?? 1) || 1);
+  const taskCount = onboardingEnabled ? await prisma.onboardingMilestone.count({ where: { gymId: gym.id, status: "PENDING", dueDate: { lte: istEndOfDay(now) } } }) : 0;
+  const taskPages = Math.max(1, Math.ceil(taskCount / 8));
+  const onboardingRows = onboardingEnabled ? await prisma.onboardingMilestone.findMany({ where: { gymId: gym.id, status: "PENDING", dueDate: { lte: istEndOfDay(now) } }, orderBy: { dueDate: "asc" }, skip: (Math.min(taskPage, taskPages) - 1) * 8, take: 8, include: { member: { select: { id: true, fullName: true } } } }) : [];
   
   // Read expiry warning days from settings (fallback to 7)
   const warningDays = await expiryWarningDaysFor(gym.id);
@@ -146,6 +153,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-8">
+      {onboardingEnabled && <OnboardingTasksWidget rows={onboardingRows} page={Math.min(taskPage, taskPages)} totalPages={taskPages} />}
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold tracking-tight">Dashboard Overview</h1>
         <Link 

@@ -74,6 +74,13 @@ model Gym {
   memberPasskeys    MemberPasskey[]
   webAuthnChallenges WebAuthnChallenge[]
   instagramPosts    InstagramPost[]
+  dietPlans          DietPlan[]
+  onboardingMilestones OnboardingMilestone[]
+  posItems           PosItem[]
+  posSales           PosSale[]
+  amenityBalances    AmenityCreditBalance[]
+  amenityUsageLogs   AmenityUsageLog[]
+  slots              GymSlot[]
 
   @@index([organizationId])
 }
@@ -92,6 +99,39 @@ enum Role {
   BRANCH_MANAGER // Full control of their own branch (settings, plans, payroll)
   FRONT_DESK // Attendance, members, payments, leads — no settings, P&L or deletes
   TRAINER // Own PT clients, session punch-off and own commission only
+}
+
+enum FitnessGoal {
+  FAT_LOSS
+  MUSCLE_GAIN
+  MAINTENANCE
+  STRENGTH
+  GENERAL_FITNESS
+}
+enum DietPreference {
+  VEG
+  NON_VEG
+  EGGETARIAN
+  VEGAN
+}
+enum MemberGender {
+  MALE
+  FEMALE
+  OTHER
+  UNSPECIFIED
+}
+enum DietPlanSource {
+  MANUAL
+  ML_PHASE2
+}
+enum OnboardingStatus {
+  PENDING
+  COMPLETED
+  SKIPPED
+}
+enum PosPaymentMode {
+  CASH
+  UPI
 }
 
 model User {
@@ -124,6 +164,11 @@ model User {
   retentionFollowUps RetentionFollowUp[]
   cashDrawerCloses CashDrawerClose[]
   membershipFreezesCreated MembershipFreeze[]
+  dietPlansCreated          DietPlan[]
+  onboardingMilestonesCompleted OnboardingMilestone[]
+  posSalesSold              PosSale[] @relation("PosSaleSeller")
+  posSalesReversed          PosSale[] @relation("PosSaleReverser")
+  amenityUsageLogsRecorded  AmenityUsageLog[]
 
   @@index([gymId, isActive])
 }
@@ -136,7 +181,11 @@ model Member {
   fullName         String
   phoneNumber      String // unique per gym
   emailAddress     String?
-  gender           String?
+  gender           MemberGender @default(UNSPECIFIED)
+  heightCm         Float?
+  weightKg         Float?
+  fitnessGoal      FitnessGoal?
+  dietPreference   DietPreference?
   dateOfBirth      DateTime?
   address          String?
   emergencyContact String?
@@ -163,6 +212,13 @@ model Member {
   referralRewardStatus String  @default("NONE") // NONE | PENDING | CREDITED
   referralRewardNote   String?
 
+  assignedSlotId     String?
+  assignedSlot       GymSlot?  @relation(fields: [assignedSlotId], references: [id], onDelete: SetNull)
+  dietPlans          DietPlan[]
+  onboardingMilestones OnboardingMilestone[]
+  amenityBalances    AmenityCreditBalance[]
+  amenityUsageLogs   AmenityUsageLog[]
+
   // ── Access control ───────────────────────────────────────
   biometricId      String? // User PIN programmed on the eSSL/ZKTeco device
   accessCardNo     String? // RFID card number used at the turnstile
@@ -178,6 +234,7 @@ model Member {
   @@index([gymId, accessStatus])
   @@index([gymId, createdAt])
   @@index([gymId, referredByMemberId])
+  @@index([gymId, assignedSlotId])
 }
 
 model MembershipPlan {
@@ -768,6 +825,147 @@ model WebAuthnChallenge {
 
   @@index([gymId, challenge])
   @@index([expiresAt])
+}
+
+model DietPlan {
+  id             String   @id @default(uuid())
+  gymId          String
+  gym            Gym      @relation(fields: [gymId], references: [id])
+  memberId       String
+  member         Member   @relation(fields: [memberId], references: [id])
+  createdById    String
+  createdBy      User     @relation(fields: [createdById], references: [id])
+  source         DietPlanSource @default(MANUAL)
+  mlModelVersion String?
+  dailyCalories  Int
+  proteinGrams   Int
+  carbsGrams     Int
+  fatGrams       Int
+  mealsJson      Json
+  notes          String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([gymId, memberId, createdAt])
+  @@index([gymId, memberId, isActive])
+}
+
+model OnboardingMilestone {
+  id            String    @id @default(uuid())
+  gymId         String
+  gym           Gym       @relation(fields: [gymId], references: [id])
+  memberId      String
+  member        Member    @relation(fields: [memberId], references: [id])
+  dayNumber     Int       // 1, 7, 14, 30
+  title         String
+  description   String
+  dueDate       DateTime
+  status        OnboardingStatus @default(PENDING)
+  completedAt   DateTime?
+  completedById String?
+  completedBy   User?     @relation(fields: [completedById], references: [id])
+  notes         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([memberId, dayNumber])
+  @@index([gymId, status, dueDate])
+  @@index([gymId, memberId, dayNumber])
+}
+
+model PosItem {
+  id        String    @id @default(uuid())
+  gymId     String
+  gym       Gym       @relation(fields: [gymId], references: [id])
+  name      String
+  category  String    // WATER | SPROUTS | SHAKE | SUPPLEMENT | OTHER
+  unitPrice Float
+  isActive  Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  sales     PosSale[]
+
+  @@index([gymId, isActive])
+}
+
+model PosSale {
+  id             String    @id @default(uuid())
+  gymId          String
+  gym            Gym       @relation(fields: [gymId], references: [id])
+  itemId         String?
+  item           PosItem?  @relation(fields: [itemId], references: [id])
+  itemName       String
+  category       String?
+  quantity       Int       @default(1)
+  unitPrice      Float
+  totalAmount    Float
+  paymentMode    PosPaymentMode
+  soldById       String
+  soldBy         User      @relation("PosSaleSeller", fields: [soldById], references: [id])
+  soldAt         DateTime  @default(now())
+  idempotencyKey String
+  isReversed     Boolean   @default(false)
+  reversedAt     DateTime?
+  reversedById   String?
+  reversedBy     User?     @relation("PosSaleReverser", fields: [reversedById], references: [id])
+  notes          String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([gymId, idempotencyKey])
+  @@index([gymId, soldAt])
+  @@index([gymId, paymentMode, isReversed, soldAt])
+}
+
+model AmenityCreditBalance {
+  id               String    @id @default(uuid())
+  gymId            String
+  gym              Gym       @relation(fields: [gymId], references: [id])
+  memberId         String
+  member           Member    @relation(fields: [memberId], references: [id])
+  amenityType      String    // STEAM | SAUNA | ICE_BATH | INBODY
+  remainingCredits Int       @default(0)
+  expiresAt        DateTime?
+  updatedAt        DateTime  @updatedAt
+
+  @@unique([gymId, memberId, amenityType])
+  @@index([gymId, memberId])
+}
+
+model AmenityUsageLog {
+  id           String   @id @default(uuid())
+  gymId        String
+  gym          Gym      @relation(fields: [gymId], references: [id])
+  memberId     String
+  member       Member   @relation(fields: [memberId], references: [id])
+  amenityType  String
+  delta        Int      // e.g. -1 for use, +N for grant
+  recordedById String
+  recordedBy   User     @relation(fields: [recordedById], references: [id])
+  notes        String?
+  createdAt    DateTime @default(now())
+
+  @@index([gymId, memberId, createdAt])
+}
+
+model GymSlot {
+  id             String   @id @default(uuid())
+  gymId          String
+  gym            Gym      @relation(fields: [gymId], references: [id])
+  name           String
+  startMinuteIst Int      // 0 to 1439
+  endMinuteIst   Int      // 0 to 1439
+  maxCapacity    Int
+  ladiesOnly     Boolean  @default(false)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  members        Member[]
+
+  @@index([gymId, isActive])
 }
 
 

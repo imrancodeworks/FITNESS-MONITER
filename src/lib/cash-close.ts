@@ -53,13 +53,14 @@ export async function calculateShiftExpectedCash(
   windowEnd: Date
 ): Promise<number> {
   const result = await tx.$queryRaw<{ expectedCash: number }[]>`
-    SELECT COALESCE(SUM(p.amount), 0)::float AS "expectedCash"
-    FROM "Payment" p
-    WHERE p."gymId" = ${gymId}
-      AND p."mode" = 'CASH'
-      AND p."isReversed" = false
-      AND p."createdAt" >= ${windowStart}
-      AND p."createdAt" <= ${windowEnd}
+    SELECT (
+      COALESCE((SELECT SUM(p.amount) FROM "Payment" p
+        WHERE p."gymId" = ${gymId} AND p."mode" = 'CASH' AND p."isReversed" = false
+          AND p."createdAt" >= ${windowStart} AND p."createdAt" <= ${windowEnd}), 0)
+      + COALESCE((SELECT SUM(s."totalAmount") FROM "PosSale" s
+        WHERE s."gymId" = ${gymId} AND s."paymentMode" = 'CASH' AND s."isReversed" = false
+          AND s."soldAt" >= ${windowStart} AND s."soldAt" <= ${windowEnd}), 0)
+    )::float AS "expectedCash"
   `;
 
   return result[0]?.expectedCash ?? 0;

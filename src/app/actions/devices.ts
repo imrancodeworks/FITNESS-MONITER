@@ -8,6 +8,7 @@ import { requireCapability } from "@/lib/auth-guard";
 import { getCurrentGym } from "@/lib/gym";
 import { enqueueAccessCommands, generateDeviceKey, syncMemberAccess } from "@/lib/devices";
 import { derivedAccessStatus, evaluateAccess } from "@/lib/access";
+import { slotAccessOptions } from "@/lib/slot-access";
 import { accessMemberInclude } from "@/lib/devices";
 import { audit } from "@/lib/audit";
 import { assertFeatureForAction } from "@/lib/feature-flags";
@@ -115,9 +116,10 @@ export async function pushAccessListToDevice(deviceId: string): Promise<void> {
     include: accessMemberInclude,
   });
   const now = new Date();
+  const slotOptions = await slotAccessOptions(gym.id);
   let statusChanges = 0;
   for (const m of members) {
-    const status = derivedAccessStatus(m.accessStatus, evaluateAccess(m, now));
+    const status = derivedAccessStatus(m.accessStatus, evaluateAccess(m, now, slotOptions));
     if (status !== m.accessStatus) {
       statusChanges++;
       await prisma.member.update({ where: { id: m.id }, data: { accessStatus: status } });

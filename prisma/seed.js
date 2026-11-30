@@ -70,7 +70,7 @@ async function main() {
         fullName: `Demo Member ${i}`,
         phoneNumber: `555-01${String(i).padStart(2, '0')}`,
         emailAddress: `member${i}@example.com`,
-        gender: i % 2 === 0 ? 'Female' : 'Male',
+        gender: i % 2 === 0 ? 'FEMALE' : 'MALE',
         // Access control: PIN enrolled on the biometric device = member number.
         biometricId: String(i),
         accessStatus: i >= 14 ? 'LOCKED_OUT' : 'ACTIVE', // unpaid (14-17) and expired (18-20) are locked

@@ -16,6 +16,8 @@ import { IDEMPOTENCY_KEY_RE } from "@/lib/idempotency";
 import { parseIstDay } from "@/lib/ist-date";
 import { writeAudit } from "@/lib/audit";
 import { BillingError, createMembershipWithPayment, uniqueViolationOn } from "@/lib/billing";
+import { createOnboardingMilestones } from "@/lib/task5";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 
 export interface MemberFormState {
   error?: string;
@@ -44,6 +46,10 @@ const createSchema = z.object({
   notes: optionalText(1000),
   leadId: optionalText(64),
   referredByMemberId: optionalText(64),
+  heightCm: z.string().optional().transform((v) => v?.trim() ? Number(v) : null).refine((n) => n === null || (Number.isFinite(n) && n >= 50 && n <= 260), "Height must be between 50 and 260 cm."),
+  weightKg: z.string().optional().transform((v) => v?.trim() ? Number(v) : null).refine((n) => n === null || (Number.isFinite(n) && n >= 20 && n <= 350), "Weight must be between 20 and 350 kg."),
+  fitnessGoal: z.enum(["FAT_LOSS", "MUSCLE_GAIN", "MAINTENANCE", "STRENGTH", "GENERAL_FITNESS"]).optional().or(z.literal("")),
+  dietPreference: z.enum(["VEG", "NON_VEG", "EGGETARIAN", "VEGAN"]).optional().or(z.literal("")),
   planId: z.string().min(1, "Select a membership plan.").max(64),
   startDate: z.string(),
   discount: moneyField,
@@ -83,6 +89,8 @@ export async function createMember(_prev: MemberFormState, formData: FormData): 
     notes: str(formData, "notes"),
     leadId: str(formData, "leadId"),
     referredByMemberId: str(formData, "referredByMemberId"),
+    heightCm: str(formData, "heightCm"), weightKg: str(formData, "weightKg"),
+    fitnessGoal: str(formData, "fitnessGoal"), dietPreference: str(formData, "dietPreference"),
     planId: str(formData, "planId"),
     startDate: str(formData, "startDate") ?? "",
     discount: str(formData, "discount"),
@@ -131,11 +139,14 @@ export async function createMember(_prev: MemberFormState, formData: FormData): 
           emailAddress: d.emailAddress || null,
           address: d.address,
           notes: d.notes,
+          heightCm: d.heightCm, weightKg: d.weightKg,
+          fitnessGoal: d.fitnessGoal || null, dietPreference: d.dietPreference || null,
           referredByMemberId: referringMemberId,
           referralRewardStatus: referringMemberId ? "PENDING" : "NONE",
         },
         select: { id: true },
       });
+      if (await isFeatureEnabled(gym.id, "beginner_onboarding")) await createOnboardingMilestones(tx, gym.id, member.id);
       await writeAudit(tx, {
         gymId: gym.id,
         action: "MEMBER_CREATED",

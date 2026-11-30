@@ -2,8 +2,49 @@ import { test, expect } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
 import { USERS, login } from './helpers';
+import { PrismaClient } from '@prisma/client';
 
 test.describe('Release Verification', () => {
+  test('Task 5: Diet plan and onboarding work from a member profile', async ({ page }) => {
+    const db = new PrismaClient();
+    const manager = await db.user.findUniqueOrThrow({ where: { email: USERS.branchManager } });
+    const gym = await db.gym.findUniqueOrThrow({ where: { id: manager.gymId } });
+    const member = await db.member.findFirstOrThrow({ where: { gymId: gym.id, isArchived: false } });
+    const priorDiet = await db.setting.findUnique({ where: { gymId_key: { gymId: gym.id, key: 'diet_plans' } } });
+    const priorOnboarding = await db.setting.findUnique({ where: { gymId_key: { gymId: gym.id, key: 'beginner_onboarding' } } });
+    const milestone = await db.onboardingMilestone.upsert({ where: { memberId_dayNumber: { memberId: member.id, dayNumber: 1 } }, create: { gymId: gym.id, memberId: member.id, dayNumber: 1, title: 'Orientation', description: 'Orientation and baseline check', dueDate: new Date(), status: 'PENDING' }, update: { status: 'PENDING', dueDate: new Date() } });
+    try {
+      await db.setting.upsert({ where: { gymId_key: { gymId: gym.id, key: 'diet_plans' } }, create: { gymId: gym.id, key: 'diet_plans', value: 'true' }, update: { value: 'true' } });
+      await db.setting.upsert({ where: { gymId_key: { gymId: gym.id, key: 'beginner_onboarding' } }, create: { gymId: gym.id, key: 'beginner_onboarding', value: 'true' }, update: { value: 'true' } });
+      await login(page, USERS.branchManager, '/');
+      await page.goto(`/members/${member.id}`);
+      await expect(page.getByText('Diet plan · manual builder')).toBeVisible();
+      await expect(page.getByText('First 30 days')).toBeVisible();
+      await page.getByRole('button', { name: 'Save plan' }).click();
+      await expect(page.getByRole('status').filter({ hasText: 'Diet plan saved.' })).toBeVisible();
+      await page.getByRole('button', { name: 'Complete' }).first().click();
+      await expect(page.getByText(/COMPLETED/)).toBeVisible();
+    } finally {
+      if (priorDiet) await db.setting.update({ where: { id: priorDiet.id }, data: { value: priorDiet.value } }); else await db.setting.deleteMany({ where: { gymId: gym.id, key: 'diet_plans' } });
+      if (priorOnboarding) await db.setting.update({ where: { id: priorOnboarding.id }, data: { value: priorOnboarding.value } }); else await db.setting.deleteMany({ where: { gymId: gym.id, key: 'beginner_onboarding' } });
+      await db.onboardingMilestone.update({ where: { id: milestone.id }, data: { status: 'PENDING', completedAt: null, completedById: null, notes: null } });
+      await db.dietPlan.deleteMany({ where: { gymId: gym.id, memberId: member.id } });
+      await db.$disconnect();
+    }
+  });
+
+  test('Task 5: POS is hidden when its feature flag is off', async ({ page }) => {
+    const db = new PrismaClient(); const manager = await db.user.findUniqueOrThrow({ where: { email: USERS.branchManager } }); const gym = await db.gym.findUniqueOrThrow({ where: { id: manager.gymId } });
+    const prior = await db.setting.findUnique({ where: { gymId_key: { gymId: gym.id, key: 'micro_pos' } } });
+    try {
+      await db.setting.upsert({ where: { gymId_key: { gymId: gym.id, key: 'micro_pos' } }, create: { gymId: gym.id, key: 'micro_pos', value: 'false' }, update: { value: 'false' } });
+      await login(page, USERS.branchManager, '/'); await page.goto('/pos');
+      await expect(page.getByText('This page could not be found.')).toBeVisible();
+    } finally {
+      if (prior) await db.setting.update({ where: { id: prior.id }, data: { value: prior.value } }); else await db.setting.deleteMany({ where: { gymId: gym.id, key: 'micro_pos' } });
+      await db.$disconnect();
+    }
+  });
   test('Capture screenshots of all key routes', async ({ page }, testInfo) => {
     const screenshotDir = path.join(process.cwd(), 'test-results', 'responsive-audit');
     if (!fs.existsSync(screenshotDir)) {

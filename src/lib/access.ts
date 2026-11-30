@@ -58,6 +58,7 @@ export interface AccessMembership {
 export interface AccessMember {
   isArchived: boolean;
   accessStatus: string;
+  gender?: string | null;
   memberships: AccessMembership[];
 }
 
@@ -78,6 +79,8 @@ export interface AccessOptions {
   blockOnUnpaid?: boolean;
   /** Days before expiry at which a member is flagged "expiring soon". Default 7. */
   expiringSoonDays?: number;
+  slotBookingEnabled?: boolean;
+  ladiesOnlyWindows?: { startMinuteIst: number; endMinuteIst: number }[];
 }
 
 function deny(
@@ -112,6 +115,10 @@ export function evaluateAccess(member: AccessMember, at: Date, opts: AccessOptio
 
   if (member.isArchived) return deny("REJECTED_INACTIVE", "Member is archived", latest, at);
   if (member.accessStatus === "SUSPENDED") return deny("REJECTED_INACTIVE", "Access suspended by staff", latest, at);
+  if (opts.slotBookingEnabled && member.gender !== "FEMALE" && (opts.ladiesOnlyWindows ?? []).some((s) => {
+    const minute = (at.getUTCHours() * 60 + at.getUTCMinutes() + 330) % 1440;
+    return s.startMinuteIst <= s.endMinuteIst ? minute >= s.startMinuteIst && minute < s.endMinuteIst : minute >= s.startMinuteIst || minute < s.endMinuteIst;
+  })) return deny("REJECTED_INACTIVE", "Ladies-only training slot is active", latest, at);
 
   const current = byEndDesc.find((m) => m.startDate <= at && at < m.endDate) ?? null;
   if (!current) {

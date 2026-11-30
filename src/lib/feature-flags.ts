@@ -13,6 +13,11 @@ export const FEATURE_FLAGS = [
   "public_rate_card",
   "referral_program",
   "instagram_roi",
+  "diet_plans",
+  "beginner_onboarding",
+  "micro_pos",
+  "amenity_credits",
+  "slot_booking",
 ] as const;
 
 export type FeatureFlag = (typeof FEATURE_FLAGS)[number];
@@ -24,11 +29,11 @@ export function isFeatureFlag(key: string): key is FeatureFlag {
 /**
  * Checks if a feature flag is enabled for a given gym.
  * Default is true unless explicitly set to "false", "0", or "disabled",
- * except mobile_fingerprint_checkin and instagram_roi which default to false (opt-in).
+ * except the opt-in modules which default to false.
  */
 export async function isFeatureEnabled(gymId: string, flag: FeatureFlag): Promise<boolean> {
   const value = await getGymSetting(gymId, flag as any);
-  if (flag === "mobile_fingerprint_checkin" || flag === "instagram_roi") {
+  if (["mobile_fingerprint_checkin", "instagram_roi", "diet_plans", "beginner_onboarding", "micro_pos", "amenity_credits", "slot_booking"].includes(flag)) {
     return value === "true" || value === "1";
   }
   if (value === "false" || value === "0" || value === "disabled") {

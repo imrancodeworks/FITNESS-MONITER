@@ -6,6 +6,7 @@ import { derivedAccessStatus, evaluateAccess, type AccessDecision, type AccessSt
 import { userInfoCommand } from "@/lib/adms";
 import { hmac, safeEqual } from "@/lib/signing";
 import { clientIp } from "@/lib/client-ip";
+import { slotAccessOptions } from "@/lib/slot-access";
 
 /** A device is "online" when it has polled within this window. */
 export const DEVICE_ONLINE_WINDOW_MS = 3 * 60 * 1000;
@@ -233,7 +234,7 @@ export async function syncMemberAccess(
   const member = await prisma.member.findUnique({ where: { id: memberId }, include: accessMemberInclude });
   if (!member) return null;
 
-  const decision = evaluateAccess(member, opts.now ?? new Date());
+  const decision = evaluateAccess(member, opts.now ?? new Date(), await slotAccessOptions(member.gymId));
   const next = derivedAccessStatus(member.accessStatus, decision);
   const changed = next !== member.accessStatus;
   if (changed) {

@@ -15,7 +15,7 @@ export interface InstagramPostRoiRow {
   lastSyncedAt: Date | null;
   leadsCount: number;
   convertedCount: number;
-  totalRevenue: number;
+  totalRevenue: number | null;
 }
 
 export async function getInstagramPostsRoi(

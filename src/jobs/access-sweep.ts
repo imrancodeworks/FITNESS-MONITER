@@ -3,6 +3,7 @@ import { derivedAccessStatus, evaluateAccess } from "@/lib/access";
 import { accessMemberInclude, enqueueAccessCommands } from "@/lib/devices";
 import { log } from "@/lib/logger";
 import type { JobContext } from "@/jobs/job-run";
+import { slotAccessOptions } from "@/lib/slot-access";
 
 const BATCH = 500;
 const COMMAND_MAX_ATTEMPTS = 5;
@@ -27,6 +28,7 @@ export async function sweepAccessStatus(ctx: JobContext): Promise<SweepGymReport
   const reports: SweepGymReport[] = [];
   const gyms = await prisma.gym.findMany({ where: { isActive: true }, select: { id: true }, orderBy: { id: "asc" } });
   for (const gym of gyms) {
+    const slotOptions = await slotAccessOptions(gym.id);
     const r: SweepGymReport = { gymId: gym.id, scanned: 0, locked: 0, unlocked: 0, commandsQueued: 0, errors: 0 };
     let cursor: string | undefined;
     for (;;) {
@@ -42,7 +44,7 @@ export async function sweepAccessStatus(ctx: JobContext): Promise<SweepGymReport
       for (const m of members) {
         r.scanned++;
         try {
-          const next = derivedAccessStatus(m.accessStatus, evaluateAccess(m, ctx.now));
+          const next = derivedAccessStatus(m.accessStatus, evaluateAccess(m, ctx.now, slotOptions));
           if (next === m.accessStatus) continue;
           if (next === "LOCKED_OUT") r.locked++;
           else if (next === "ACTIVE") r.unlocked++;

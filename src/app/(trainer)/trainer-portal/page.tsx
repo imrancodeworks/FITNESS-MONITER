@@ -9,6 +9,9 @@ import { formatINR, round2 } from "@/lib/payments";
 import { formatIstTime, istDateKey } from "@/lib/time";
 import { istMonthRange } from "@/lib/trainer-stats";
 import { SessionPunchButton } from "@/components/trainers/TrainerActions";
+import { isFeatureEnabled } from "@/lib/feature-flags";
+import { istEndOfDay } from "@/lib/ist-date";
+import OnboardingTasksWidget from "@/components/member/OnboardingTasksWidget";
 
 export const metadata = { title: "Trainer Portal" };
 
@@ -16,7 +19,7 @@ export const metadata = { title: "Trainer Portal" };
  * Streamlined trainer view: own active clients, one-tap session punch-off,
  * today's log and own commission only — no gym-wide data.
  */
-export default async function TrainerPortalPage() {
+export default async function TrainerPortalPage({ searchParams }: PageProps<"/trainer-portal">) {
   await connection();
   const ctx = await requirePageCapability("pt.punch");
   if (ctx.role !== "TRAINER") redirect("/trainers");
@@ -83,10 +86,15 @@ export default async function TrainerPortalPage() {
     }),
   ]);
   const doneToday = new Set(todayLogs.map((l) => l.sessionId));
+  const onboardingEnabled = await isFeatureEnabled(ctx.homeGymId, "beginner_onboarding");
+  const onboardingPage = Math.max(1, Number((await searchParams).onboardingPage ?? 1) || 1);
+  const onboardingCount = onboardingEnabled ? await prisma.onboardingMilestone.count({ where: { gymId: ctx.homeGymId, status: "PENDING", dueDate: { lte: istEndOfDay(now) }, member: { ptPackages: { some: { trainerId: trainer.id, status: "ACTIVE" } } } } }) : 0;
+  const onboardingRows = onboardingEnabled ? await prisma.onboardingMilestone.findMany({ where: { gymId: ctx.homeGymId, status: "PENDING", dueDate: { lte: istEndOfDay(now) }, member: { ptPackages: { some: { trainerId: trainer.id, status: "ACTIVE" } } } }, orderBy: { dueDate: "asc" }, skip: (Math.min(onboardingPage, Math.max(1, Math.ceil(onboardingCount/8)))-1)*8, take: 8, include: { member: { select: { id: true, fullName: true } } } }) : [];
 
   return (
     <div className="space-y-6">
       {header}
+      {onboardingEnabled && <OnboardingTasksWidget trainer rows={onboardingRows} page={Math.min(onboardingPage, Math.max(1, Math.ceil(onboardingCount / 8)))} totalPages={Math.max(1, Math.ceil(onboardingCount / 8))} />}
 
       <div className="grid grid-cols-3 gap-3">
         {[
