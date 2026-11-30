@@ -27,24 +27,21 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
   }
   // Trial-day boundary: end of today in IST.
   const endOfTodayIst = new Date(`${istDateKey(new Date())}T23:59:59.999+05:30`);
-  const [enabledFeatures, deniedToday, leadsFollowUp] = await Promise.all([
+  const [enabledFeatures, sidebarCounts] = await Promise.all([
     getGymFeatureFlags(gym.id),
-    prisma.attendance
-      .count({ where: { gymId: gym.id, date: istDateKey(new Date()), verifiedStatus: { not: "ALLOWED" } } })
-      .catch(() => 0),
-    // Same rule as needsFollowUpToday(): new, trial due/overdue, or trial attended.
-    prisma.lead
-      .count({
-        where: {
-          gymId: gym.id,
-          OR: [
-            { status: { in: ["NEW", "TRIAL_ATTENDED"] } },
-            { status: "TRIAL_SCHEDULED", trialDate: { lte: endOfTodayIst } },
-          ],
-        },
-      })
-      .catch(() => 0),
+    prisma.$queryRaw<Array<{ deniedToday: number; leadsFollowUp: number }>>`
+      SELECT
+        (SELECT COUNT(*)::int FROM "Attendance" a
+          WHERE a."gymId" = ${gym.id} AND a.date = ${istDateKey(new Date())} AND a."verifiedStatus" <> 'ALLOWED') AS "deniedToday",
+        (SELECT COUNT(*)::int FROM "Lead" l
+          WHERE l."gymId" = ${gym.id} AND (
+            l.status IN ('NEW', 'TRIAL_ATTENDED') OR
+            (l.status = 'TRIAL_SCHEDULED' AND l."trialDate" <= ${endOfTodayIst})
+          )) AS "leadsFollowUp"
+    `.catch(() => [{ deniedToday: 0, leadsFollowUp: 0 }]),
   ]);
+  const deniedToday = sidebarCounts[0]?.deniedToday ?? 0;
+  const leadsFollowUp = sidebarCounts[0]?.leadsFollowUp ?? 0;
   const sidebarGym: SidebarGym = {
     name: gym.name,
     location: [gym.city, gym.state].filter(Boolean).join(", ") || null,

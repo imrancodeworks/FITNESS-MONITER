@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
+import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -48,7 +49,7 @@ export const SETTING_KEYS = [
 ] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 
-export async function getGymSettings(gymId: string, db: Db = prisma): Promise<Partial<Record<SettingKey, string>>> {
+async function readGymSettings(gymId: string, db: Db): Promise<Partial<Record<SettingKey, string>>> {
   const rows = await db.setting.findMany({ where: { gymId }, select: { key: true, value: true } });
   const out: Partial<Record<SettingKey, string>> = {};
   for (const r of rows) {
@@ -57,7 +58,16 @@ export async function getGymSettings(gymId: string, db: Db = prisma): Promise<Pa
   return out;
 }
 
+// React cache is request scoped. The verified gymId remains part of the cache key,
+// and transaction clients bypass the request cache so writes are always observed.
+const readRequestGymSettings = cache((gymId: string) => readGymSettings(gymId, prisma));
+
+export function getGymSettings(gymId: string, db: Db = prisma): Promise<Partial<Record<SettingKey, string>>> {
+  return db === prisma ? readRequestGymSettings(gymId) : readGymSettings(gymId, db);
+}
+
 export async function getGymSetting(gymId: string, key: SettingKey, db: Db = prisma): Promise<string | null> {
+  if (db === prisma) return (await getGymSettings(gymId))[key] ?? null;
   const row = await db.setting.findUnique({ where: { gymId_key: { gymId, key } }, select: { value: true } });
   return row?.value ?? null;
 }

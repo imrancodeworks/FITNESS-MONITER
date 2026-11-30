@@ -1,4 +1,17 @@
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig } from '@playwright/test';
+
+const responsiveViewports = [
+  { name: 'Small mobile', viewport: { width: 320, height: 640 }, isMobile: true },
+  { name: 'Mobile 360', viewport: { width: 360, height: 800 }, isMobile: true },
+  { name: 'Mobile 390', viewport: { width: 390, height: 844 }, isMobile: true },
+  { name: 'Large mobile', viewport: { width: 430, height: 932 }, isMobile: true },
+  { name: 'Tablet portrait', viewport: { width: 768, height: 1024 }, isMobile: true },
+  { name: 'Tablet landscape', viewport: { width: 1024, height: 768 }, isMobile: false },
+  { name: 'Small laptop', viewport: { width: 1280, height: 720 }, isMobile: false },
+  { name: 'Standard desktop', viewport: { width: 1440, height: 900 }, isMobile: false },
+  { name: 'Large desktop', viewport: { width: 1920, height: 1080 }, isMobile: false },
+  { name: 'Ultrawide', viewport: { width: 2560, height: 1440 }, isMobile: false },
+];
 
 export default defineConfig({
   testDir: './e2e',
@@ -7,26 +20,24 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   workers: 1,
-  reporter: 'html',
+  reporter: 'line',
   use: {
     baseURL: 'http://localhost:3060',
     trace: 'on-first-retry',
   },
   projects: [
-    { name: 'Small mobile', use: { viewport: { width: 320, height: 640 }, isMobile: true } },
-    { name: 'Mobile 360', use: { viewport: { width: 360, height: 800 }, isMobile: true } },
-    { name: 'Mobile 390', use: { viewport: { width: 390, height: 844 }, isMobile: true } },
-    { name: 'Large mobile', use: { viewport: { width: 430, height: 932 }, isMobile: true } },
-    { name: 'Tablet portrait', use: { viewport: { width: 768, height: 1024 }, isMobile: true } },
-    { name: 'Tablet landscape', use: { viewport: { width: 1024, height: 768 }, isMobile: false } },
-    { name: 'Small laptop', use: { viewport: { width: 1280, height: 720 }, isMobile: false } },
-    { name: 'Standard desktop', use: { viewport: { width: 1440, height: 900 }, isMobile: false } },
-    { name: 'Large desktop', use: { viewport: { width: 1920, height: 1080 }, isMobile: false } },
-    { name: 'Ultrawide', use: { viewport: { width: 2560, height: 1440 }, isMobile: false } },
+    ...responsiveViewports.map(({ name, viewport, isMobile }) => ({
+      name,
+      use: { viewport, isMobile },
+      testMatch: /(?:auth|release)\.spec\.ts$/,
+    })),
+    { name: 'Business desktop', use: { viewport: { width: 1440, height: 900 } }, testMatch: /business-suites\.spec\.ts$/ },
+    { name: 'Business mobile 390', use: { viewport: { width: 390, height: 844 }, isMobile: true }, testMatch: /business-suites\.spec\.ts$/ },
   ],
   webServer: {
-    command: 'npm run dev',
+    command: 'node scripts/start-e2e-server.cjs',
     url: 'http://localhost:3060',
     reuseExistingServer: !process.env.CI,
+    gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
   },
 });

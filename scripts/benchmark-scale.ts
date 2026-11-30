@@ -23,7 +23,7 @@ const configuredDatabaseName = decodeURIComponent(originalUrl.pathname.slice(1))
 must(configuredDatabaseName !== DATABASE_NAME, "Refusing to run when DATABASE_URL already targets the scale database.");
 must(configuredDatabaseName === "fitness_db", "Expected the configured application database to remain fitness_db.");
 const adminUrl = new URL(baseUrl); adminUrl.pathname = "/postgres";
-const scaleUrlObject = new URL(baseUrl); scaleUrlObject.pathname = `/${DATABASE_NAME}`; scaleUrlObject.searchParams.set("connection_limit", "10");
+const scaleUrlObject = new URL(baseUrl); scaleUrlObject.pathname = `/${DATABASE_NAME}`; scaleUrlObject.searchParams.set("connection_limit", "20");
 const scaleUrl = scaleUrlObject.toString();
 let created = false;
 let server: ReturnType<typeof spawn> | undefined;
@@ -162,7 +162,7 @@ async function loadTest(db: PrismaClient, fixture: Awaited<ReturnType<typeof see
   const hookPath = resolve("scripts/benchmark-memory-hook.cjs").replace(/\\/g, "/");
   const requireArg = `--require="${hookPath}"`;
   const env = { ...process.env, DATABASE_URL: scaleUrl, DIRECT_URL: scaleUrl, PORT: String(serverPort), HOSTNAME: "127.0.0.1", BENCH_METRICS_PATH: metricsPath, NODE_ENV: "production", NODE_OPTIONS: [process.env.NODE_OPTIONS, requireArg].filter(Boolean).join(" ") };
-  console.log(`=== Standalone HTTP load test: port ${serverPort}, connection_limit=10 ===`);
+  console.log(`=== Standalone HTTP load test: port ${serverPort}, connection_limit=20 ===`);
   const spawned = spawn(process.execPath, [standalone], { env: env as NodeJS.ProcessEnv, stdio: ["ignore", "pipe", "pipe"] }); server = spawned;
   let serverLog = ""; spawned.stdout?.on("data", (b) => { serverLog += String(b); if (serverLog.length > 6000) serverLog = serverLog.slice(-6000); }); spawned.stderr?.on("data", (b) => { serverLog += String(b); if (serverLog.length > 6000) serverLog = serverLog.slice(-6000); });
   const origin = `http://127.0.0.1:${serverPort}`;
@@ -190,12 +190,14 @@ async function loadTest(db: PrismaClient, fixture: Awaited<ReturnType<typeof see
   await metricsPoll;
   const failures=statuses.filter((status)=>status>=500).length;
   const p50=percentile(latencies,.50); const p95=percentile(latencies,.95); const p99=percentile(latencies,.99);
-  console.log(`HTTP requests=${statuses.length}; 5xx=${failures}; p50=${p50.toFixed(1)}ms; p95=${p95.toFixed(1)}ms; p99=${p99.toFixed(1)}ms; peak RSS=${(peakRss/1024/1024).toFixed(1)} MiB; peak heap=${(peakHeap/1024/1024).toFixed(1)} MiB; peak active PostgreSQL connections=${peakActive}`);
-  const perRoute = [...routeLatencies].map(([route, values]) => `${route} p95=${percentile(values,.95).toFixed(1)} ms`).join("; "); console.log(`Per-route latency: ${perRoute}`);
-  appendReport(`## Standalone server concurrency\n\n- Requests: ${statuses.length}, 30 concurrent users; 5xx: ${failures}.\n- Latency: p50 ${p50.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms, p99 ${p99.toFixed(1)} ms.\n- Per-route p95: ${perRoute}.\n- Peak server RSS: ${(peakRss/1024/1024).toFixed(1)} MiB; heap: ${(peakHeap/1024/1024).toFixed(1)} MiB.\n- Peak active PostgreSQL connections: ${peakActive} (pool limit 10).\n`);
+  const errorRate = statuses.length ? failures / statuses.length * 100 : 100;
+  console.log(`HTTP requests=${statuses.length}; 5xx=${failures}; error_rate=${errorRate.toFixed(2)}%; p50=${p50.toFixed(1)}ms; p95=${p95.toFixed(1)}ms; p99=${p99.toFixed(1)}ms; peak RSS=${(peakRss/1024/1024).toFixed(1)} MiB; peak heap=${(peakHeap/1024/1024).toFixed(1)} MiB; peak active PostgreSQL connections=${peakActive}`);
+  const perRoute = [...routeLatencies].map(([route, values]) => `${route} p50=${percentile(values,.50).toFixed(1)}ms/p95=${percentile(values,.95).toFixed(1)}ms/p99=${percentile(values,.99).toFixed(1)}ms`).join("; "); console.log(`Per-route latency (p50/p95/p99): ${perRoute}`);
+  appendReport(`## Standalone server concurrency\n\n- Requests: ${statuses.length}, 30 concurrent users; 5xx: ${failures} (${errorRate.toFixed(2)}%).\n- Overall latency: p50 ${p50.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms, p99 ${p99.toFixed(1)} ms.\n- Per-route p50/p95/p99: ${perRoute}.\n- Peak server RSS: ${(peakRss/1024/1024).toFixed(1)} MiB; heap: ${(peakHeap/1024/1024).toFixed(1)} MiB.\n- Peak active PostgreSQL connections: ${peakActive} (pool limit 20).\n`);
   must(statuses.length >= 200 && failures === 0, `Load gate failed: ${failures} 5xx out of ${statuses.length} responses.`);
   must(peakRss > 0 && peakHeap > 0, "Standalone process memory sampling returned no data.");
-  must(peakActive <= 12, `Connection pool bound failed: observed ${peakActive} active connections.`);
+  must(peakActive <= 22, `Connection pool bound failed: observed ${peakActive} active connections.`);
+  must(p95 < 500, `Mixed-route latency gate failed: p95=${p95.toFixed(1)}ms; target is under 500ms.`);
   console.log("Scale HTTP load test: PASS");
 }
 

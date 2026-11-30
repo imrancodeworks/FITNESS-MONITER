@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { isFeatureEnabled } from "@/lib/feature-flags";
 import RateCardJoinView from "@/components/public/RateCardJoinView";
 
 interface PageProps {
@@ -23,12 +22,14 @@ export default async function JoinGymRateCardPage({ params, searchParams }: Page
       phone: true,
       city: true,
       address: true,
+      settings: { where: { key: "public_rate_card" }, select: { value: true }, take: 1 },
     },
   });
 
   if (!gym || !gym.slug) notFound();
 
-  const enabled = await isFeatureEnabled(gym.id, "public_rate_card");
+  const publicRateCard = gym.settings[0]?.value;
+  const enabled = publicRateCard !== "false" && publicRateCard !== "0" && publicRateCard !== "disabled";
   if (!enabled) notFound();
 
   return (

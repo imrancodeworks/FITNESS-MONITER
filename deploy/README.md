@@ -1,6 +1,6 @@
 # Gym CRM — Production VPS Deployment
 
-This procedure targets Ubuntu 22.04/24.04, Node.js 20 or 22, PostgreSQL 15/16, Nginx TLS, and the Next.js standalone server. Sixteen ordered Prisma migrations are in `prisma/migrations/`.
+This procedure targets Ubuntu 22.04/24.04, Node.js 20 or 22, PostgreSQL 15/16, Nginx TLS, and the Next.js standalone server. Seventeen ordered Prisma migrations are in `prisma/migrations/`.
 
 ## Install and configure
 
@@ -9,7 +9,7 @@ Use a dedicated `gymcrm` account and deploy the repository at `/srv/gym-crm`. In
 Required variables:
 
 ```env
-DATABASE_URL=postgresql://gymcrm:REDACTED@127.0.0.1:5432/fitness_db?schema=public&connection_limit=10&pool_timeout=10
+DATABASE_URL=postgresql://gymcrm:REDACTED@127.0.0.1:5432/fitness_db?schema=public&connection_limit=20&pool_timeout=10
 DIRECT_URL=postgresql://gymcrm:REDACTED@127.0.0.1:5432/fitness_db?schema=public
 SESSION_SECRET=<random secret of at least 32 characters>
 RECEIPT_LINK_SECRET=<random secret of at least 32 characters>
@@ -24,6 +24,10 @@ TRUSTED_PROXY_HOPS=1
 Optional/configuration-dependent values: `TOKEN_ENCRYPTION_KEY` for encrypted Instagram Graph credentials; `WEBAUTHN_RP_ID` (hostname only) and `WEBAUTHN_ORIGIN` (exact HTTPS origin) for WebAuthn; WhatsApp provider secrets only if an already-configured provider is used; `DATABASE_URL`/`DIRECT_URL` must remain private. Never use demo secrets in production.
 
 ## Release
+
+### PostgreSQL pool sizing
+
+For a single 4 GB VPS running one standalone web process and local PostgreSQL, begin with `connection_limit=20` and `pool_timeout=10`. This provides concurrency headroom for 30 active users while keeping the app pool finite. If you run multiple app processes, divide the connection budget between them (`connection_limit` is per process); leave connections available for migrations, scheduled jobs, and administration. Verify actual `pg_stat_activity` usage under representative load before increasing the setting.
 
 ```bash
 cd /srv/gym-crm

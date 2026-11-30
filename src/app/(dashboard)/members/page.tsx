@@ -14,10 +14,9 @@ export default async function AllMembersPage({ searchParams }: PageProps<"/membe
   await connection();
   const ctx = await requirePageCapability("desk.operate");
   const gym = await getCurrentGym();
-  const isMasked = await shouldMaskPhones(gym.id, ctx.role);
   const sp = await searchParams;
   const page = Math.max(1, parseInt(typeof sp.page === "string" ? sp.page : "1", 10) || 1);
-  const requestedTake = parseInt(typeof sp.take === "string" ? sp.take : "50", 10) || 50;
+  const requestedTake = parseInt(typeof sp.take === "string" ? sp.take : "25", 10) || 25;
   const pageSize = Math.min(Math.max(1, requestedTake), 100); // Hard limit 100
   const skip = (page - 1) * pageSize;
   const q = (typeof sp.q === "string" ? sp.q : "").trim();
@@ -36,7 +35,8 @@ export default async function AllMembersPage({ searchParams }: PageProps<"/membe
       : {}),
   };
 
-  const [totalCount, members] = await Promise.all([
+  const [isMasked, totalCount, members] = await Promise.all([
+    shouldMaskPhones(gym.id, ctx.role),
     prisma.member.count({ where }),
     prisma.member.findMany({
       where,
@@ -84,7 +84,7 @@ export default async function AllMembersPage({ searchParams }: PageProps<"/membe
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
         <h1 className="text-3xl font-bold tracking-tight">All Members</h1>
         <div className="flex flex-wrap gap-2">
           {can(ctx.role, "finance.view") && <><Link href="/members/import" className="inline-flex h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-medium">Import members</Link><Link href="/api/export/members" className="inline-flex h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-medium">Export CSV</Link></>}
@@ -108,8 +108,8 @@ export default async function AllMembersPage({ searchParams }: PageProps<"/membe
             Total {totalCount} members
           </div>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm text-left">
+        <div className="w-full min-w-0 max-w-full overflow-x-auto">
+          <table className="w-full min-w-[760px] text-sm text-left">
             <thead className="text-xs uppercase bg-zinc-50/50 dark:bg-zinc-900/50 text-zinc-500 border-b border-border">
               <tr>
                 <th className="px-4 py-3 font-medium">Member ID</th>

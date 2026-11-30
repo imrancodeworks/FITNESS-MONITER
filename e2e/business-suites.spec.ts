@@ -31,7 +31,7 @@ test.describe("Business suites: real multi-step gym workflows", () => {
       await page.locator('input[name="memberId"]').fill(memberCode);
       await page.locator('select[name="planId"]').selectOption(plan.id);
       await page.locator('input[name="amountPaid"]').fill("100");
-      await page.getByRole("button", { name: "Register Member" }).click();
+      await page.locator('input[name="amountPaid"]').press("Enter");
       await expect(page).toHaveURL(/\/members\/[0-9a-f-]+$/i);
       const member = await db.member.findFirstOrThrow({ where: { gymId: manager.gymId, phoneNumber: phone }, select: { id: true } });
       memberId = member.id;
@@ -115,6 +115,7 @@ test.describe("Business suites: real multi-step gym workflows", () => {
     page.on("console", (message) => { if (message.type() === "error" && /hydration|server rendered|react/i.test(message.text())) errors.push(message.text()); });
     const db = new PrismaClient();
     const manager = await db.user.findUniqueOrThrow({ where: { email: USERS.branchManager }, select: { gymId: true } });
+    try {
     await login(page, USERS.branchManager, "/");
     await page.goto("/reports/profit-loss");
     await expect(page.getByRole("heading", { name: "Monthly Profit & Loss" })).toBeVisible();
@@ -153,7 +154,9 @@ test.describe("Business suites: real multi-step gym workflows", () => {
     expect(errors).toEqual([]);
     await page.goto("/reports/profit-loss");
     await page.getByRole("row").filter({ hasText: power }).getByRole("button", { name: "Void" }).click();
-    await db.$disconnect();
+    } finally {
+      await db.$disconnect();
+    }
   });
 
   test("Suite D: themed dashboard and finance screens have no overflow or hydration errors", async ({ page }) => {
@@ -162,7 +165,7 @@ test.describe("Business suites: real multi-step gym workflows", () => {
     page.on("console", (message) => { if (message.type() === "error" && /hydration|server rendered|react/i.test(message.text())) browserErrors.push(message.text()); });
     await login(page, USERS.branchManager, "/");
     for (const route of ["/", "/members", "/payments", "/retention", "/leads", "/reports/profit-loss"]) {
-      await page.goto(route, { waitUntil: "domcontentloaded" });
+      await page.goto(route, { waitUntil: "domcontentloaded", timeout: 12_000 });
       const dimensions = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth, content: document.documentElement.scrollWidth }));
       expect(dimensions.content, `${route} overflowed at ${dimensions.viewport}px`).toBeLessThanOrEqual(dimensions.viewport + 1);
     }

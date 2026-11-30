@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { Prisma } from "@prisma/client";
 import { readFileSync } from "node:fs";
 import { calculateBmi, validateMealSlots } from "../src/lib/diet-engine";
 import { evaluateAccess } from "../src/lib/access";
@@ -78,7 +79,7 @@ describe("Task 5 pure security and domain checks", () => {
         await assert.rejects(()=>recordPosSaleTx(tx,{...input,gymId:otherGym.id,idempotencyKey:`${key}-cross`}),/Item unavailable/);
         assert.ok(await tx.auditLog.findFirst({where:{gymId:gym.id,entity:"PosSale",entityId:first.id,action:"POS_SALE_RECORDED"}}));observed=true;
         throw new Error("ROLLBACK_POS_FIXTURE");
-      });
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
     } catch(error) { assert.match(String(error),/ROLLBACK_POS_FIXTURE/); }
     assert.equal(observed,true);assert.equal(await prisma.posSale.count({where:{gymId:gym.id,idempotencyKey:key}}),0);
   });

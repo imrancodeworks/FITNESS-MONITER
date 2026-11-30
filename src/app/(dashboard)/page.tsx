@@ -20,7 +20,7 @@ import { can } from "@/lib/permissions";
 import { expiryWarningDaysFor } from "@/lib/gym-settings";
 import MoneyLostMeter from "@/components/dashboard/MoneyLostMeter";
 import { isFeatureEnabled } from "@/lib/feature-flags";
-import { getMoneyLostSummary, type MoneyLostSummary } from "@/lib/retention";
+import { getMoneyLostSummary } from "@/lib/retention";
 import { istEndOfDay } from "@/lib/ist-date";
 import OnboardingTasksWidget from "@/components/member/OnboardingTasksWidget";
 
@@ -30,83 +30,62 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const showFinance = can(ctx.role, "finance.view");
   const gym = await getCurrentGym();
   const now = new Date();
-  const onboardingEnabled = await isFeatureEnabled(gym.id, "beginner_onboarding");
-  const taskPage = Math.max(1, Number((await searchParams).onboardingPage ?? 1) || 1);
-  const taskCount = onboardingEnabled ? await prisma.onboardingMilestone.count({ where: { gymId: gym.id, status: "PENDING", dueDate: { lte: istEndOfDay(now) } } }) : 0;
-  const taskPages = Math.max(1, Math.ceil(taskCount / 8));
-  const onboardingRows = onboardingEnabled ? await prisma.onboardingMilestone.findMany({ where: { gymId: gym.id, status: "PENDING", dueDate: { lte: istEndOfDay(now) } }, orderBy: { dueDate: "asc" }, skip: (Math.min(taskPage, taskPages) - 1) * 8, take: 8, include: { member: { select: { id: true, fullName: true } } } }) : [];
-  
-  // Read expiry warning days from settings (fallback to 7)
-  const warningDays = await expiryWarningDaysFor(gym.id);
-  const warningDate = addDays(now, warningDays);
-
-  const [
-    totalMembers,
-    activeCount,
-    expiringSoonCount,
-    expiredCount,
-    notStartedCount,
-    totalPayments,
-    paymentStatsRows,
-  ] = await Promise.all([
-    prisma.member.count({ where: { gymId: gym.id, isArchived: false } }),
-    prisma.membership.count({
-      where: { gymId: gym.id, startDate: { lte: now }, endDate: { gt: warningDate } },
-    }),
-    prisma.membership.count({
-      where: { gymId: gym.id, startDate: { lte: now }, endDate: { gte: now, lte: warningDate } },
-    }),
-    prisma.membership.count({
-      where: { gymId: gym.id, endDate: { lt: now } },
-    }),
-    prisma.membership.count({
-      where: { gymId: gym.id, startDate: { gt: now } },
-    }),
-    prisma.payment.aggregate({
-      where: { gymId: gym.id, isReversed: false },
-      _sum: { amount: true },
-    }),
-    prisma.$queryRaw<{
-      outstandingTotal: number;
-      fullyPaidCount: number;
-      partiallyPaidCount: number;
-      unpaidCount: number;
-    }[]>`
-      SELECT
-        COALESCE(SUM(GREATEST(0, (m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0)) - COALESCE(alloc.paid, 0))), 0)::float AS "outstandingTotal",
-        COUNT(CASE WHEN (m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0)) - COALESCE(alloc.paid, 0) <= 0 THEN 1 END)::int AS "fullyPaidCount",
-        COUNT(CASE WHEN COALESCE(alloc.paid, 0) > 0 AND (m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0)) - COALESCE(alloc.paid, 0) > 0 THEN 1 END)::int AS "partiallyPaidCount",
-        COUNT(CASE WHEN COALESCE(alloc.paid, 0) = 0 AND (m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0)) > 0 THEN 1 END)::int AS "unpaidCount"
-      FROM "Membership" m
-      LEFT JOIN (
+  const [onboardingEnabled, warningDays, retentionEnabled, params] = await Promise.all([
+    isFeatureEnabled(gym.id, "beginner_onboarding"),
+    expiryWarningDaysFor(gym.id),
+    showFinance ? isFeatureEnabled(gym.id, "retention_radar") : Promise.resolve(false),
+    searchParams,
+  ]);
+  const taskPage = Math.max(1, Number(params.onboardingPage ?? 1) || 1);
+  const [dashboardRows, taskCount, onboardingRows, moneyLostData] = await Promise.all([
+    prisma.$queryRaw<Array<{
+      totalMembers: number; activeCount: number; expiringSoonCount: number; expiredCount: number; notStartedCount: number;
+      totalPayments: number; outstandingTotal: number; fullyPaidCount: number; partiallyPaidCount: number; unpaidCount: number;
+    }>>`
+      WITH allocated AS (
         SELECT pa."membershipId", SUM(pa.amount) AS paid
         FROM "PaymentAllocation" pa
-        JOIN "Payment" p ON p.id = pa."paymentId"
-        WHERE p."isReversed" = false AND p."gymId" = ${gym.id}
+        JOIN "Payment" p ON p.id = pa."paymentId" AND p."gymId" = ${gym.id} AND p."isReversed" = false
+        WHERE EXISTS (SELECT 1 FROM "Membership" scoped WHERE scoped.id = pa."membershipId" AND scoped."gymId" = ${gym.id})
         GROUP BY pa."membershipId"
-      ) alloc ON alloc."membershipId" = m.id
-      WHERE m."gymId" = ${gym.id}`,
+      ), member_stats AS (
+        SELECT COUNT(*)::int AS "totalMembers" FROM "Member"
+        WHERE "gymId" = ${gym.id} AND "isArchived" = false
+      ), membership_stats AS (
+        SELECT
+          COUNT(*) FILTER (WHERE m."startDate" <= ${now} AND m."endDate" > ${addDays(now, warningDays)})::int AS "activeCount",
+          COUNT(*) FILTER (WHERE m."startDate" <= ${now} AND m."endDate" >= ${now} AND m."endDate" <= ${addDays(now, warningDays)})::int AS "expiringSoonCount",
+          COUNT(*) FILTER (WHERE m."endDate" < ${now})::int AS "expiredCount",
+          COUNT(*) FILTER (WHERE m."startDate" > ${now})::int AS "notStartedCount",
+          COALESCE(SUM(GREATEST(0, m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0) - COALESCE(a.paid, 0))), 0)::float8 AS "outstandingTotal",
+          COUNT(*) FILTER (WHERE m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0) - COALESCE(a.paid, 0) <= 0)::int AS "fullyPaidCount",
+          COUNT(*) FILTER (WHERE COALESCE(a.paid, 0) > 0 AND m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0) - COALESCE(a.paid, 0) > 0)::int AS "partiallyPaidCount",
+          COUNT(*) FILTER (WHERE COALESCE(a.paid, 0) = 0 AND m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0) > 0)::int AS "unpaidCount"
+        FROM "Membership" m LEFT JOIN allocated a ON a."membershipId" = m.id
+        WHERE m."gymId" = ${gym.id}
+      )
+      SELECT member_stats."totalMembers", membership_stats.*,
+        CASE WHEN ${showFinance}::boolean THEN
+          COALESCE((SELECT SUM(p.amount) FROM "Payment" p WHERE p."gymId" = ${gym.id} AND p."isReversed" = false), 0)::float8
+        ELSE 0::float8 END AS "totalPayments"
+      FROM member_stats CROSS JOIN membership_stats
+    `,
+    onboardingEnabled ? prisma.onboardingMilestone.count({ where: { gymId: gym.id, status: "PENDING", dueDate: { lte: istEndOfDay(now) } } }) : Promise.resolve(0),
+    onboardingEnabled ? prisma.onboardingMilestone.findMany({ where: { gymId: gym.id, status: "PENDING", dueDate: { lte: istEndOfDay(now) } }, orderBy: { dueDate: "asc" }, skip: (taskPage - 1) * 8, take: 8, select: { id: true, title: true, dayNumber: true, dueDate: true, member: { select: { id: true, fullName: true } } } }) : Promise.resolve([]),
+    showFinance && retentionEnabled ? getMoneyLostSummary(gym.id) : Promise.resolve(null),
   ]);
-
-  const pStats = paymentStatsRows[0] ?? {
-    outstandingTotal: 0,
-    fullyPaidCount: 0,
-    partiallyPaidCount: 0,
-    unpaidCount: 0,
-  };
-
-  const outstandingPaymentsTotal = pStats.outstandingTotal;
-  const fullyPaidCount = pStats.fullyPaidCount;
-  const partiallyPaidCount = pStats.partiallyPaidCount;
-  const unpaidCount = pStats.unpaidCount;
-
-  let moneyLostData: MoneyLostSummary | null = null;
-  if (showFinance) {
-    const retentionEnabled = await isFeatureEnabled(gym.id, "retention_radar");
-    if (retentionEnabled) {
-      moneyLostData = await getMoneyLostSummary(gym.id);
-    }
-  }
+  const stats = dashboardRows[0];
+  const totalMembers = stats?.totalMembers ?? 0;
+  const activeCount = stats?.activeCount ?? 0;
+  const expiringSoonCount = stats?.expiringSoonCount ?? 0;
+  const expiredCount = stats?.expiredCount ?? 0;
+  const notStartedCount = stats?.notStartedCount ?? 0;
+  const totalPayments = stats?.totalPayments ?? 0;
+  const outstandingPaymentsTotal = stats?.outstandingTotal ?? 0;
+  const fullyPaidCount = stats?.fullyPaidCount ?? 0;
+  const partiallyPaidCount = stats?.partiallyPaidCount ?? 0;
+  const unpaidCount = stats?.unpaidCount ?? 0;
+  const taskPages = Math.max(1, Math.ceil(taskCount / 8));
 
   const mainStats = [
     { name: "Total Members", value: totalMembers, icon: Users, color: "text-blue-500", href: "/members" },
@@ -116,7 +95,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
     { name: "Outstanding Payments", value: `₹${outstandingPaymentsTotal.toLocaleString('en-IN')}`, icon: AlertCircle, color: "text-rose-500", href: "/unpaid" },
     // Overall revenue is hidden from front desk (manager / owner only).
     ...(showFinance
-      ? [{ name: "Total Collections", value: `₹${(totalPayments._sum.amount || 0).toLocaleString('en-IN')}`, icon: Banknote, color: "text-emerald-500", href: "/reports" }]
+      ? [{ name: "Total Collections", value: `₹${totalPayments.toLocaleString('en-IN')}`, icon: Banknote, color: "text-emerald-500", href: "/reports" }]
       : []),
   ];
 

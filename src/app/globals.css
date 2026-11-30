@@ -180,6 +180,11 @@
   }
 }
 
+@layer utilities {
+  /* Keep wide data tables inside their intended local scroll viewport on mobile. */
+  .overflow-x-auto { overflow-x: auto; }
+}
+
 /* ── Reusable surfaces ────────────────────────────────────── */
 @utility glass {
   background-color: rgb(44 62 80 / 0.76);

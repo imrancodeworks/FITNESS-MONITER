@@ -44,8 +44,6 @@ export default async function RetentionPage({ searchParams }: PageProps) {
   const ctx = await requirePageCapability("desk.operate");
   const gym = await getCurrentGym();
   await requireFeatureForPage(gym.id, "retention_radar");
-  const isMasked = await shouldMaskPhones(gym.id, ctx.role);
-
   const sp = await searchParams;
   const tab = sp.tab === "winback" ? "winback" : sp.tab === "reviews" ? "reviews" : "absent";
   const bucket: DormantBucket = (
@@ -54,20 +52,20 @@ export default async function RetentionPage({ searchParams }: PageProps) {
   const page = Math.max(1, parseInt(sp.page || "1", 10) || 1);
   const pageSize = 25;
 
-  const templates = await getRetentionTemplates(gym.id);
-  const googleReviewUrl = await getGymSetting(gym.id, "googleReviewUrl");
-
-  let absentData = null;
-  let winbackData = null;
-  let reviewsData = null;
-
-  if (tab === "absent") {
-    absentData = await getAbsentActiveMembers(gym.id, { page, pageSize });
-  } else if (tab === "winback") {
-    winbackData = await getDormantMembers(gym.id, { bucket, page, pageSize });
-  } else {
-    reviewsData = await getReadyForGoogleReviewMembers(gym.id, page, pageSize);
-  }
+  const routeDataPromise = tab === "absent"
+    ? getAbsentActiveMembers(gym.id, { page, pageSize })
+    : tab === "winback"
+      ? getDormantMembers(gym.id, { bucket, page, pageSize })
+      : getReadyForGoogleReviewMembers(gym.id, page, pageSize);
+  const [isMasked, templates, googleReviewUrl, routeData] = await Promise.all([
+    shouldMaskPhones(gym.id, ctx.role),
+    getRetentionTemplates(gym.id),
+    getGymSetting(gym.id, "googleReviewUrl"),
+    routeDataPromise,
+  ]);
+  const absentData = tab === "absent" ? routeData as Awaited<ReturnType<typeof getAbsentActiveMembers>> : null;
+  const winbackData = tab === "winback" ? routeData as Awaited<ReturnType<typeof getDormantMembers>> : null;
+  const reviewsData = tab === "reviews" ? routeData as Awaited<ReturnType<typeof getReadyForGoogleReviewMembers>> : null;
 
   return (
     <div className="space-y-6">
