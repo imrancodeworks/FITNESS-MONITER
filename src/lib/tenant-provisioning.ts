@@ -12,7 +12,7 @@ const STARTER: Record<(typeof FEATURE_FLAGS)[number], boolean> = {
   multi_branch_hq: false, member_app_otp: false, trainer_payroll: false, biometric_sync: false,
   leads_board: true, retention_radar: true, cash_drawer_close: true, mobile_fingerprint_checkin: false,
   public_rate_card: true, referral_program: true, instagram_roi: false, diet_plans: false,
-  beginner_onboarding: false, micro_pos: false, amenity_credits: false, slot_booking: false,
+  beginner_onboarding: false, micro_pos: false, amenity_credits: false, slot_booking: false, profit_loss_erp: true,
 };
 export function featureDefaultsForTier(tier: TenantTier): Record<(typeof FEATURE_FLAGS)[number], boolean> {
   if (tier === "starter") return { ...STARTER };

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getGymSetting } from "@/lib/gym-settings";
+import type { Prisma, PrismaClient } from "@prisma/client";
 
 export const FEATURE_FLAGS = [
   "multi_branch_hq",
@@ -18,6 +19,7 @@ export const FEATURE_FLAGS = [
   "micro_pos",
   "amenity_credits",
   "slot_booking",
+  "profit_loss_erp",
 ] as const;
 
 export type FeatureFlag = (typeof FEATURE_FLAGS)[number];
@@ -31,8 +33,8 @@ export function isFeatureFlag(key: string): key is FeatureFlag {
  * Default is true unless explicitly set to "false", "0", or "disabled",
  * except the opt-in modules which default to false.
  */
-export async function isFeatureEnabled(gymId: string, flag: FeatureFlag): Promise<boolean> {
-  const value = await getGymSetting(gymId, flag as any);
+export async function isFeatureEnabled(gymId: string, flag: FeatureFlag, db?: PrismaClient | Prisma.TransactionClient): Promise<boolean> {
+  const value = await getGymSetting(gymId, flag as any, db);
   if (["mobile_fingerprint_checkin", "instagram_roi", "diet_plans", "beginner_onboarding", "micro_pos", "amenity_credits", "slot_booking"].includes(flag)) {
     return value === "true" || value === "1";
   }

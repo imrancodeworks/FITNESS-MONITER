@@ -321,6 +321,7 @@ export async function updateFeatureSettings(formData: FormData): Promise<void> {
       micro_pos: getFlag("micro_pos"),
       amenity_credits: getFlag("amenity_credits"),
       slot_booking: getFlag("slot_booking"),
+      profit_loss_erp: getFlag("profit_loss_erp"),
     },
     "FEATURE_FLAGS_UPDATED",
   );

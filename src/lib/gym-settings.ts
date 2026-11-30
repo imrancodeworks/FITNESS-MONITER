@@ -41,6 +41,7 @@ export const SETTING_KEYS = [
   "micro_pos",
   "amenity_credits",
   "slot_booking",
+  "profit_loss_erp",
   "googleReviewUrl",
   "instagramBusinessAccountId",
   "instagramAccessToken",

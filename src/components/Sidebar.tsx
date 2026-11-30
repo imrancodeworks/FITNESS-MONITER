@@ -101,6 +101,7 @@ const navigation: NavSection[] = [
     title: "Business",
     links: [
       { name: "Reports & Analytics", href: "/reports", icon: BarChart3, cap: "finance.view" },
+      { name: "Monthly Profit & Loss", href: "/reports/profit-loss", icon: BarChart3, cap: "finance.view", feature: "profit_loss_erp" },
       { name: "Audit Trail", href: "/audit-log", icon: ShieldCheck, cap: "finance.view" },
       { name: "Trainer Payroll", href: "/reports/trainers", icon: Wallet, cap: "payroll.view", feature: "trainer_payroll" },
     ],

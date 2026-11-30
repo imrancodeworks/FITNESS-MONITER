@@ -3,36 +3,69 @@
 /* The app is dark-first: `dark:` utilities apply whenever <html class="dark">. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* ── Gym-Tech palette ─────────────────────────────────────── */
+/* ── Vibrant sports palette ─────────────────────────────────── */
 @theme {
-  /* Electric cyan brand accent */
-  --color-brand-50: #ecfeff;
-  --color-brand-100: #cffafe;
-  --color-brand-300: #67e8f9;
-  --color-brand-400: #22d3ee;
-  --color-brand-500: #06b6d4;
-  --color-brand-600: #0891b2;
-  --color-brand-700: #0e7490;
-  --color-brand-900: #164e63;
-
-  /* Status semantics */
-  --color-paid: #10b981;
-  --color-pending: #f59e0b;
-  --color-expired: #ef4444;
-
-  /* Surfaces */
-  --color-ink: #0a0f1d;
-  --color-surface: #0f172a;
-  --color-surface-raised: #1e293b;
-
-  --color-sidebar: #0a0f1d;
-  --color-sidebar-foreground: #e2e8f0;
-  --color-sidebar-accent: #111a2e;
+  --brand-slate: #2C3E50;
+  --brand-energy: #FF5733;
+  --brand-lime: #DAF7A6;
+  --brand-amber: #FFC300;
+  --brand-crimson: #C70039;
+  --color-brand-50: #fff0eb;
+  --color-brand-100: #ffd9cc;
+  --color-brand-300: #ff9a7f;
+  --color-brand-400: #ff7958;
+  --color-brand-500: var(--brand-energy);
+  --color-brand-600: #e44929;
+  --color-brand-700: #bf351d;
+  --color-brand-900: #662014;
+  /* Re-map the utility shades already used throughout the product to the same system. */
+  --color-slate-950: #18232E;
+  --color-slate-900: #223140;
+  --color-slate-800: #2C3E50;
+  --color-slate-700: #364D63;
+  --color-slate-600: #526779;
+  --color-slate-500: #8297A5;
+  --color-slate-400: #B0BEC5;
+  --color-slate-300: #D0D9DE;
+  --color-slate-200: #E4EAEE;
+  --color-slate-100: #F4F7FA;
+  --color-cyan-300: #FF9A7F;
+  --color-cyan-400: #FF7958;
+  --color-cyan-500: #FF5733;
+  --color-cyan-600: #E44929;
+  --color-cyan-700: #BF351D;
+  --color-emerald-300: #E4FAC0;
+  --color-emerald-400: #DAF7A6;
+  --color-emerald-500: #DAF7A6;
+  --color-emerald-600: #C4E28E;
+  --color-green-400: #DAF7A6;
+  --color-green-500: #DAF7A6;
+  --color-amber-300: #FFDA5E;
+  --color-amber-400: #FFC300;
+  --color-amber-500: #FFC300;
+  --color-yellow-300: #FFDA5E;
+  --color-yellow-400: #FFC300;
+  --color-yellow-500: #FFC300;
+  --color-red-400: #FF7597;
+  --color-red-500: #C70039;
+  --color-red-600: #A90031;
+  --color-rose-400: #FF7597;
+  --color-rose-500: #C70039;
+  --color-rose-600: #A90031;
+  --color-paid: var(--brand-lime);
+  --color-pending: var(--brand-amber);
+  --color-expired: var(--brand-crimson);
+  --color-ink: #18232E;
+  --color-surface: var(--brand-slate);
+  --color-surface-raised: #223140;
+  --color-sidebar: #18232E;
+  --color-sidebar-foreground: #F4F7FA;
+  --color-sidebar-accent: #223140;
 
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --shadow-glow: 0 0 0 1px rgb(6 182 212 / 0.25), 0 8px 30px -8px rgb(6 182 212 / 0.35);
+  --shadow-glow: 0 0 0 1px rgb(255 87 51 / 0.3), 0 8px 30px -8px rgb(255 87 51 / 0.22);
   --shadow-card: 0 1px 0 0 rgb(255 255 255 / 0.03) inset, 0 10px 30px -12px rgb(0 0 0 / 0.6);
 
   --animate-fade-in: fade-in 0.2s ease-out;
@@ -58,15 +91,20 @@
 :root {
   --font-geist-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
   --font-geist-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
-  --background: #0a0f1d;
-  --foreground: #e2e8f0;
-  --card: #111a2e;
-  --card-foreground: #e2e8f0;
-  --muted: #1e293b;
-  --muted-foreground: #94a3b8;
-  --border: #1e293b;
-  --input: #334155;
-  --ring: #06b6d4;
+  --brand-slate: #2C3E50;
+  --brand-energy: #FF5733;
+  --brand-lime: #DAF7A6;
+  --brand-amber: #FFC300;
+  --brand-crimson: #C70039;
+  --background: #18232E;
+  --foreground: #F4F7FA;
+  --card: #2C3E50;
+  --card-foreground: #F4F7FA;
+  --muted: #223140;
+  --muted-foreground: #B0BEC5;
+  --border: rgb(176 190 197 / 0.36);
+  --input: #223140;
+  --ring: #FF5733;
   color-scheme: dark;
 }
 
@@ -82,8 +120,8 @@
   body {
     background-color: var(--background);
     background-image:
-      radial-gradient(1200px 600px at 100% -10%, rgb(6 182 212 / 0.08), transparent 60%),
-      radial-gradient(900px 500px at -10% 110%, rgb(16 185 129 / 0.05), transparent 60%);
+      radial-gradient(1200px 600px at 100% -10%, rgb(255 87 51 / 0.08), transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, rgb(218 247 166 / 0.04), transparent 60%);
     background-attachment: fixed;
     color: var(--foreground);
     font-family: var(--font-sans);
@@ -94,11 +132,11 @@
 
   h1, h2, h3, h4 {
     letter-spacing: -0.02em;
-    color: #f8fafc;
+    color: #F4F7FA;
   }
 
   ::selection {
-    background: rgb(6 182 212 / 0.35);
+    background: rgb(255 87 51 / 0.35);
     color: #fff;
   }
 
@@ -112,7 +150,7 @@
   }
 
   input::placeholder, textarea::placeholder {
-    color: #64748b;
+    color: #B0BEC5;
   }
 
   /* Tabular numbers keep money columns aligned */
@@ -123,7 +161,7 @@
   /* Slim custom scrollbars */
   * {
     scrollbar-width: thin;
-    scrollbar-color: #334155 transparent;
+    scrollbar-color: #526779 transparent;
   }
   ::-webkit-scrollbar {
     width: 10px;
@@ -133,32 +171,32 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: #1e293b;
+    background: #2C3E50;
     border-radius: 9999px;
     border: 2px solid var(--background);
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #334155;
+    background: #526779;
   }
 }
 
 /* ── Reusable surfaces ────────────────────────────────────── */
 @utility glass {
-  background-color: rgb(15 23 42 / 0.6);
+  background-color: rgb(44 62 80 / 0.76);
   backdrop-filter: blur(14px) saturate(140%);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
-  border: 1px solid rgb(148 163 184 / 0.08);
+  border: 1px solid rgb(176 190 197 / 0.32);
 }
 
 @utility card-surface {
-  background: linear-gradient(180deg, rgb(30 41 59 / 0.55), rgb(17 26 46 / 0.85));
+  background: linear-gradient(180deg, rgb(44 62 80 / 0.96), rgb(34 49 64 / 0.96));
   border: 1px solid var(--border);
   border-radius: 1rem;
   box-shadow: var(--shadow-card);
 }
 
 @utility text-gradient-brand {
-  background-image: linear-gradient(90deg, #22d3ee, #10b981);
+  background-image: linear-gradient(90deg, #FF5733, #DAF7A6);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -169,11 +207,39 @@
   box-shadow: var(--shadow-card);
 }
 
+.bg-brand-500.text-white,
+.bg-cyan-500.text-white,
+.bg-cyan-600.text-white,
+.bg-emerald-500.text-white,
+.bg-green-500.text-white,
+.bg-amber-500.text-white {
+  color: #18232E;
+}
+
+.text-red-500,
+.text-red-600,
+.text-rose-500,
+.text-rose-600 {
+  color: #FF7597;
+}
+
 @media print {
   body {
     background: #fff !important;
     color: #000 !important;
   }
+  body * {
+    background-color: transparent !important;
+    color: #18232E !important;
+    box-shadow: none !important;
+  }
+  body, main, article, section, header, table, tr, td, th {
+    background-color: #fff !important;
+    color: #18232E !important;
+  }
+  h1, h2, h3 { color: #2C3E50 !important; }
+  a, .print-accent { color: #FF5733 !important; }
+  nav, aside, button, form, .no-print { display: none !important; }
   /* Printable reports (e.g. trainer salary sheet): ink on paper. */
   .print-sheet,
   .print-sheet * {
