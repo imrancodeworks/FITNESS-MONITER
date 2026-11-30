@@ -14,6 +14,7 @@
     "db:migrate:status": "prisma migrate status",
     "job:daily-maintenance": "tsx scripts/jobs/run-job.ts daily-maintenance",
     "job:biometric-sync": "tsx scripts/jobs/run-job.ts biometric-sync",
+    "tenant:create": "tsx scripts/onboard-gym.ts",
     "test:e2e": "playwright test",
     "test:security": "tsx --test tests/**/*.test.ts"
   },

@@ -31,6 +31,29 @@ Feature flags are controlled in Settings and are enforced at page and server-act
 
 Sixteen ordered Prisma migrations currently live under prisma/migrations. Run npx prisma migrate deploy in production; do not edit migration history after deployment. For WebAuthn set WEBAUTHN_RP_ID to the site hostname and WEBAUTHN_ORIGIN to the exact HTTPS origin. Set TOKEN_ENCRYPTION_KEY only when storing encrypted Instagram tokens.
 
+## Day-One Gym Onboarding and Data Portability
+
+### Provision a paying gym on the VPS
+
+After deploying migrations, provision a gym without using development seed data. Enter the initial password without echoing it into terminal history, then run:
+
+```bash
+read -rsp "Initial manager password: " TENANT_OWNER_PASSWORD; echo
+export TENANT_OWNER_PASSWORD
+npm run tenant:create -- --name "Northside Fitness" --slug northside-fitness --owner-email owner@example.in --owner-name "Gym Owner" --tier starter
+unset TENANT_OWNER_PASSWORD
+```
+
+Use `--tier starter`, `--tier pro`, or `--tier enterprise`. `--dry-run` checks inputs and uniqueness and prints the planned defaults without writing to Postgres; a dry run does not require a password. Repeating the exact gym slug and owner email is idempotent. The command never prints the initial password. It creates a manager login that must change its password on first sign-in, the five starter plans, tier feature flags, and a `GYM_PROVISIONED` audit entry. Starter plan prices are set to ₹0 placeholders; set each plan price in Settings before selling memberships.
+
+### Import and export members
+
+Managers and owners can open **Members → Import members** (`/members/import`), download the sample CSV, fill the required columns, upload CSV/XLSX (maximum 2 MB and 2,000 rows), review validation and duplicate rows, then explicitly commit. Phone duplicates are skipped. Membership dates are interpreted as IST. Imported opening payments use the non-cash `NETBANKING` mode because the file has no collection-date/method fields; GST is not recalculated and imported amounts do not enter cash drawer totals. Set the correct collection details separately if required by your accounting process.
+
+Managers and owners can download **Export CSV** from the Members page or GET `/api/export/members`. The export is scoped to the signed-in gym and contains member details, active membership expiry, and balance due. Spreadsheet formula prefixes are neutralized, the streamed export is capped at 20,000 rows, and export access is audit logged.
+
+Unhandled app and dashboard errors display a recovery view. Server logs record a structured scope and Next error digest, without sending stack traces or database messages to the browser.
+
 ---
 ## 1. Local Development Setup
 

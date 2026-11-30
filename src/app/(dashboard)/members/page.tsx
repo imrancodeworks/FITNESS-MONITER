@@ -8,6 +8,7 @@ import { connection } from "next/server";
 import type { Prisma } from "@prisma/client";
 import AttendanceButton from "@/components/AttendanceButton";
 import { shouldMaskPhones, formatMemberPhone } from "@/lib/phone-mask";
+import { can } from "@/lib/permissions";
 
 export default async function AllMembersPage({ searchParams }: PageProps<"/members">) {
   await connection();
@@ -85,13 +86,10 @@ export default async function AllMembersPage({ searchParams }: PageProps<"/membe
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold tracking-tight">All Members</h1>
-        <Link 
-          href="/members/new"
-          className="inline-flex items-center justify-center rounded-md text-sm font-medium bg-brand-500 text-white hover:bg-brand-600 h-10 py-2 px-4 transition-colors"
-        >
-          <Plus className="mr-2 h-4 w-4" />
-          Add New Member
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          {can(ctx.role, "finance.view") && <><Link href="/members/import" className="inline-flex h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-medium">Import members</Link><Link href="/api/export/members" className="inline-flex h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-medium">Export CSV</Link></>}
+          <Link href="/members/new" className="inline-flex h-10 items-center justify-center rounded-md bg-brand-500 px-4 text-sm font-medium text-white transition-colors hover:bg-brand-600"><Plus className="mr-2 h-4 w-4" />Add New Member</Link>
+        </div>
       </div>
 
       <div className="rounded-xl border border-border bg-card">

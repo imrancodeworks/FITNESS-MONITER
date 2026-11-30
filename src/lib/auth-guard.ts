@@ -107,6 +107,11 @@ export async function requireCapability(capability: Capability): Promise<StaffCo
   return requireRole(rolesWith(capability));
 }
 
+/** Shared route-boundary response used by finance-only CSV/import handlers. */
+export function capabilityDeniedResponse(role: RoleValue, capability: Capability): NextResponse | null {
+  return can(role, capability) ? null : NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
+}
+
 /** True when the user may read/write data of `gymId`. */
 export async function hasBranchAccess(ctx: StaffContext, gymId: string): Promise<boolean> {
   if (ctx.role === "SUPER_ADMIN") return true;
@@ -146,8 +151,10 @@ export async function staffForRoute(
 ): Promise<{ ok: true; ctx: StaffContext } | { ok: false; response: NextResponse }> {
   const ctx = await getStaffContext();
   if (!ctx) return { ok: false, response: NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 }) };
-  if (ctx.mustChangePassword || !can(ctx.role, capability)) {
+  if (ctx.mustChangePassword) {
     return { ok: false, response: NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 }) };
   }
+  const denied = capabilityDeniedResponse(ctx.role, capability);
+  if (denied) return { ok: false, response: denied };
   return { ok: true, ctx };
 }

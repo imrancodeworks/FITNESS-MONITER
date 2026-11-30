@@ -14,6 +14,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  productionBrowserSourceMaps: false,
   // eSSL / ZKTeco firmware hard-codes the "/iclock/…" path (some builds append
   // ".aspx"); map those onto the ADMS route handlers under /api/iclock.
   // PWA: the service worker must never be served stale and may control "/".
