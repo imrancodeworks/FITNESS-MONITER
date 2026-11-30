@@ -95,6 +95,26 @@ describe("Blind Cash Drawer Shift Close (Task 2)", () => {
     }
   });
 
+  it("serializes concurrent closes with different keys into consecutive shift windows", async () => {
+    const gym = await prisma.gym.findFirst();
+    assert.ok(gym);
+    const user = await prisma.user.findFirst({ where: { gymId: gym.id } });
+    assert.ok(user);
+    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const [a, b] = await Promise.all([
+      recordCashDrawerClose(gym.id, user.id, user.role, { countedCash: 1, idempotencyKey: `parallel-a-${suffix}` }),
+      recordCashDrawerClose(gym.id, user.id, user.role, { countedCash: 2, idempotencyKey: `parallel-b-${suffix}` }),
+    ]);
+    const rows = await prisma.cashDrawerClose.findMany({
+      where: { gymId: gym.id, id: { in: [a.closeId, b.closeId] } },
+      orderBy: { windowStart: "asc" },
+      select: { id: true, windowStart: true, windowEnd: true },
+    });
+    assert.equal(rows.length, 2);
+    assert.notEqual(rows[0]!.windowStart.getTime(), rows[1]!.windowStart.getTime());
+    assert.equal(rows[1]!.windowStart.getTime(), rows[0]!.windowEnd.getTime());
+  });
+
   it("Feature flag cash_drawer_close guards Server Actions when disabled", async () => {
     const gym = await prisma.gym.findFirst();
     assert.ok(gym);

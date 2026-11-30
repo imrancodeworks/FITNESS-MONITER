@@ -14,6 +14,7 @@ import { ptPackageLabel } from "@/lib/crm";
 import { getAppBaseUrl, publicReceiptUrl } from "@/lib/receipt-link";
 import { requirePageCapability } from "@/lib/auth-guard";
 import { can } from "@/lib/permissions";
+import { shouldMaskPhones } from "@/lib/phone-mask";
 import VoidPaymentForm from "@/components/receipts/VoidPaymentForm";
 
 function shareLink(
@@ -46,6 +47,7 @@ export default async function ReceiptPreviewPage({ params, searchParams }: PageP
   const { id } = await params;
   const justRecorded = (await searchParams).recorded === "1";
   const gym = await getCurrentGym();
+  const isMasked = await shouldMaskPhones(gym.id, ctx.role);
 
   const payment = await prisma.payment.findFirst({
     where: { id, gymId: gym.id },
@@ -63,7 +65,7 @@ export default async function ReceiptPreviewPage({ params, searchParams }: PageP
   if (!payment) notFound();
 
   const frameId = `receipt-${payment.id}`;
-  const whatsappHref = payment.isReversed ? null : shareLink(await getAppBaseUrl(), gym.name, payment);
+  const whatsappHref = payment.isReversed || isMasked ? null : shareLink(await getAppBaseUrl(), gym.name, payment);
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">

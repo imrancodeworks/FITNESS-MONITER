@@ -5,6 +5,7 @@ import { staffForRoute } from "@/lib/auth-guard";
 import { getGymSetting } from "@/lib/gym-settings";
 import { getCurrentGym } from "@/lib/gym";
 import { renderReceiptHtml } from "@/lib/receipt";
+import { shouldMaskPhones } from "@/lib/phone-mask";
 
 /**
  * GST-compliant HTML receipt / tax invoice.
@@ -44,11 +45,13 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/receipts/[id
     }
 
     const footer = await getGymSetting(gym.id, "receiptFooter");
+    const maskMemberPhone = await shouldMaskPhones(gym.id, auth.ctx.role);
     const html = renderReceiptHtml({
       gym,
       payment,
       footer: footer || `Thank you for training with ${gym.name}!`,
       embed,
+      maskMemberPhone,
     });
 
     return new NextResponse(html, {

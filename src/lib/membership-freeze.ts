@@ -60,6 +60,16 @@ export async function freezeMembership(
   }
 
   return await prisma.$transaction(async (tx) => {
+    // Lock the same membership row that is being extended so two overlapping
+    // freezes cannot both calculate from the same stale endDate.
+    const lockedMembership = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "Membership"
+      WHERE "id" = ${validated.membershipId} AND "gymId" = ${gymId}
+      FOR UPDATE`;
+    if (lockedMembership.length === 0) {
+      throw new Error("Membership not found for this gym.");
+    }
+
     // 1. Idempotency check
     const existing = await tx.membershipFreeze.findUnique({
       where: {

@@ -176,6 +176,34 @@ describe("Task 3: Growth Modules Test Suite", () => {
         /precede start date/i
       );
     });
+
+    it("serializes overlapping freezes so the end date extends only once", async () => {
+      const gym = await prisma.gym.findFirst();
+      assert.ok(gym);
+      const user = await prisma.user.findFirst({ where: { gymId: gym.id } });
+      assert.ok(user);
+      const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const member = await prisma.member.create({ data: {
+        gymId: gym.id, memberId: `FRZ-RACE-${suffix}`, fullName: "Freeze Race Test",
+        phoneNumber: `9899${Math.floor(100000 + Math.random() * 900000)}`,
+      } });
+      const today = istStartOfDay(new Date());
+      const endDate = istAddDays(today, 30);
+      const membership = await prisma.membership.create({ data: {
+        gymId: gym.id, memberId: member.id, startDate: today, endDate, fee: 1500,
+      } });
+      const startDateStr = istTodayKey();
+      const freezeEnd = formatIst(istAddDays(today, 2), "yyyy-MM-dd");
+      const attempts = await Promise.allSettled([
+        freezeMembership(gym.id, user.id, "BRANCH_MANAGER", { membershipId: membership.id, startDate: startDateStr, endDate: freezeEnd, idempotencyKey: `race-a-${suffix}` }),
+        freezeMembership(gym.id, user.id, "BRANCH_MANAGER", { membershipId: membership.id, startDate: startDateStr, endDate: freezeEnd, idempotencyKey: `race-b-${suffix}` }),
+      ]);
+      assert.equal(attempts.filter((x) => x.status === "fulfilled").length, 1);
+      assert.equal(attempts.filter((x) => x.status === "rejected").length, 1);
+      const updated = await prisma.membership.findUniqueOrThrow({ where: { id: membership.id } });
+      assert.equal(formatIst(updated.endDate, "yyyy-MM-dd"), formatIst(istAddDays(endDate, 3), "yyyy-MM-dd"));
+      await prisma.member.update({ where: { id: member.id }, data: { isArchived: true } });
+    });
   });
 
   // ─── PART 2: Short-Term Day Passes ──────────────────────────────────────────

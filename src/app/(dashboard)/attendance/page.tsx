@@ -21,7 +21,8 @@ import {
 import { prisma } from "@/lib/prisma";
 import { getCurrentGym } from "@/lib/gym";
 import { requirePageCapability } from "@/lib/auth-guard";
-import { can } from "@/lib/permissions";
+import { can, type RoleValue } from "@/lib/permissions";
+import { shouldMaskPhones, formatMemberPhone } from "@/lib/phone-mask";
 import { getAppBaseUrl } from "@/lib/receipt-link";
 import { accessMemberInclude, devicePushToken, isDeviceOnline } from "@/lib/devices";
 import {
@@ -168,7 +169,7 @@ export default async function AttendancePage({ searchParams }: PageProps<"/atten
       </div>
 
       {tab === "overview" && <OverviewTab gymId={gym.id} since={since} days={days} />}
-      {tab === "denied" && <DeniedTab gymId={gym.id} since={since} now={now} />}
+      {tab === "denied" && <DeniedTab gymId={gym.id} role={ctx.role} since={since} now={now} />}
       {tab === "devices" && <DevicesTab gymId={gym.id} now={now} />}
     </div>
   );
@@ -341,7 +342,8 @@ async function OverviewTab({ gymId, since, days }: { gymId: string; since: Date;
 
 // ─── Denied entries ─────────────────────────────────────────
 
-async function DeniedTab({ gymId, since, now }: { gymId: string; since: Date; now: Date }) {
+async function DeniedTab({ gymId, role, since, now }: { gymId: string; role: RoleValue; since: Date; now: Date }) {
+  const maskPhones = await shouldMaskPhones(gymId, role);
   const rows = await prisma.attendance.findMany({
     where: { gymId, checkIn: { gte: since }, verifiedStatus: { not: "ALLOWED" } },
     orderBy: { checkIn: "desc" },
@@ -394,7 +396,7 @@ async function DeniedTab({ gymId, since, now }: { gymId: string; since: Date; no
                       {r.member.fullName}
                     </Link>
                     <div className="font-mono text-[11px] text-slate-500">
-                      {r.member.memberId} · {r.member.phoneNumber}
+                      {r.member.memberId} · {formatMemberPhone(r.member.phoneNumber, maskPhones)}
                     </div>
                   </td>
                   <td className="px-5 py-3">

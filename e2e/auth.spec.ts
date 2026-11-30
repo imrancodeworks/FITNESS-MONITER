@@ -25,8 +25,12 @@ test.describe('Authentication and Navigation', () => {
     await login(page, USERS.branchManager, '/');
 
     await openNav(page);
-    // The Logout button exists in both the drawer and the desktop rail; click the visible one.
-    await page.getByRole('button', { name: 'Logout' }).filter({ visible: true }).click();
+    // Scope to the active navigation surface so a hidden/inert rail cannot make
+    // the logout action ambiguous in mobile accessibility queries.
+    const logout = usesMobileNav(page)
+      ? page.getByRole('dialog', { name: 'Navigation' }).getByRole('button', { name: 'Logout' })
+      : page.getByRole('complementary').getByRole('button', { name: 'Logout' });
+    await logout.click();
     await expect(page).toHaveURL(/.*\/login/);
 
     // The session is really gone: protected pages redirect to sign-in again.

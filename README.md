@@ -13,11 +13,25 @@ Designed for robust self-hosted deployment on standard 2–4 GB RAM Linux VPS en
 - **Financial Integrity & Double-Submit Protection:** Strict idempotency keys on memberships and payments, duplicate UTR detection per gym, overpayment prevention, and role-based discount caps.
 - **Append-Only Immutable Audit Log:** Database trigger-enforced immutability (`BEFORE UPDATE OR DELETE ON "AuditLog"`) guaranteeing forensic traceability.
 - **Biometric Device Integration (ADMS):** Native Push SDK / ADMS protocol support for eSSL and ZKTeco devices (`/adms/:token/iclock/cdata`) with IP validation and push tokens.
-- **Per-Gym Feature Flags:** Toggleable module gates (`multi_branch_hq`, `member_app_otp`, `trainer_payroll`, `biometric_sync`, `leads_board`) enforced at both UI navigation and server boundaries.
+- **Per-Gym Feature Flags:** Toggleable module gates (all 16 feature flags and the staff phone-masking setting listed below) enforced at both UI navigation and server boundaries.
 - **IST Timezone Correctness:** Single source of truth for Indian Standard Time (`Asia/Kolkata`, UTC+05:30) date arithmetic, preventing boundary errors between 00:00 and 05:30 IST.
 
 ---
 
+## Per-Gym Feature Flags and Day-One Defaults
+
+Feature flags are controlled in Settings and are enforced at page and server-action/API boundaries. New gyms receive core desk features, plans/day passes, renewals, payments, receipts, attendance/kiosk, leads, retention, and cash close enabled.
+
+| Flag | New-gym default |
+|---|---:|
+| multi_branch_hq, member_app_otp, trainer_payroll, biometric_sync | ON (disable unused single-gym modules) |
+| leads_board, retention_radar, cash_drawer_close, public_rate_card, referral_program | ON |
+| mobile_fingerprint_checkin, instagram_roi, diet_plans, beginner_onboarding, micro_pos, amenity_credits, slot_booking | OFF |
+| mask_member_phones_for_staff | OFF (enable to mask phone values and WhatsApp links for staff) |
+
+Sixteen ordered Prisma migrations currently live under prisma/migrations. Run npx prisma migrate deploy in production; do not edit migration history after deployment. For WebAuthn set WEBAUTHN_RP_ID to the site hostname and WEBAUTHN_ORIGIN to the exact HTTPS origin. Set TOKEN_ENCRYPTION_KEY only when storing encrypted Instagram tokens.
+
+---
 ## 1. Local Development Setup
 
 ### Prerequisites
@@ -48,6 +62,9 @@ Configure the connection string and secrets in `.env`:
 DATABASE_URL="postgresql://postgres:postgres@localhost:5433/fitness_db?schema=public&connection_limit=10&pool_timeout=10"
 SESSION_SECRET="<generated-random-base64url-secret-at-least-32-chars>"
 RECEIPT_LINK_SECRET="<generated-random-base64url-secret-at-least-32-chars>"
+TOKEN_ENCRYPTION_KEY="<optional independent 32-byte base64 key for Instagram tokens>"
+WEBAUTHN_RP_ID="localhost"
+WEBAUTHN_ORIGIN="http://localhost:3060"
 NODE_ENV="development"
 APP_BASE_URL="http://localhost:3060"
 TRUSTED_PROXY_HOPS="1"
@@ -73,13 +90,13 @@ The dashboard will be available at [http://localhost:3060](http://localhost:3060
 ## 2. Running Test Suites
 
 ### Automated Security, Tenancy & Financial Test Suite
-Runs 21 comprehensive automated tests covering multi-tenant isolation, RBAC capability checks, session revocation, database trigger immutability, and billing integrity:
+Runs 71 comprehensive automated tests covering multi-tenant isolation, RBAC capability checks, session revocation, database trigger immutability, and billing integrity:
 ```bash
 npm run test:security
 ```
 
 ### Full Playwright Responsive E2E Suite
-Runs 70 end-to-end tests across 10 responsive device viewports:
+Runs 110 end-to-end tests across 10 responsive device viewports:
 ```bash
 npx playwright test
 ```
@@ -187,12 +204,12 @@ To restore from a backup:
 # 1. Stop web service
 sudo systemctl stop gym-crm-web
 
-# 2. Restore database
-sudo -u postgres dropdb fitness_db
-sudo -u postgres createdb -O gymcrm fitness_db
-gunzip -c /var/backups/postgres/gymcrm_fitness_db_YYYYMMDD_HHMMSS.sql.gz | sudo -u postgres psql fitness_db
+# 2. Restore into a separate database and validate it before changing the live service
+sudo -u postgres createdb -O gymcrm fitness_db_restore
+gunzip -c /var/backups/postgres/gymcrm_fitness_db_YYYYMMDD_HHMMSS.sql.gz | sudo -u postgres psql fitness_db_restore
+# Point DATABASE_URL at the restored database after validation.
 
-# 3. Restart web service
+# 3. Restart web service after DATABASE_URL is updated
 sudo systemctl start gym-crm-web
 ```
 
@@ -241,21 +258,32 @@ VALUES (
 ```
 
 ### 3. Configure Initial Gym Settings & Feature Flags
-Insert default settings for the gym in the `Setting` table:
+Set gym profile, discount cap, admission fee, receipt footer, and flags from the Settings screen. For SQL onboarding, explicitly insert the same state as the Settings UI; defaults for a new gym are shown in the table above. Opt-in modules should remain false until configured.
+
 ```sql
 INSERT INTO "Setting" ("id", "gymId", "key", "value", "updatedAt") VALUES
   (gen_random_uuid()::text, 'aimrix-omr', 'maxFrontDeskDiscountPercent', '10', NOW()),
   (gen_random_uuid()::text, 'aimrix-omr', 'admissionFeeEnabled', 'true', NOW()),
   (gen_random_uuid()::text, 'aimrix-omr', 'admissionFeeAmount', '500', NOW()),
   (gen_random_uuid()::text, 'aimrix-omr', 'receiptFooter', 'Thank you for choosing Aimrix Fitness!', NOW()),
-  -- Feature flags (set to 'true' or 'false')
   (gen_random_uuid()::text, 'aimrix-omr', 'multi_branch_hq', 'true', NOW()),
   (gen_random_uuid()::text, 'aimrix-omr', 'member_app_otp', 'true', NOW()),
   (gen_random_uuid()::text, 'aimrix-omr', 'trainer_payroll', 'true', NOW()),
   (gen_random_uuid()::text, 'aimrix-omr', 'biometric_sync', 'true', NOW()),
-  (gen_random_uuid()::text, 'aimrix-omr', 'leads_board', 'true', NOW());
+  (gen_random_uuid()::text, 'aimrix-omr', 'leads_board', 'true', NOW()),
+  (gen_random_uuid()::text, 'aimrix-omr', 'retention_radar', 'true', NOW()),
+  (gen_random_uuid()::text, 'aimrix-omr', 'cash_drawer_close', 'true', NOW()),
+  (gen_random_uuid()::text, 'aimrix-omr', 'public_rate_card', 'true', NOW()),
+  (gen_random_uuid()::text, 'aimrix-omr', 'referral_program', 'true', NOW()),
+  (gen_random_uuid()::text, 'aimrix-omr', 'mobile_fingerprint_checkin', 'false', NOW()),
+  (gen_random_uuid()::text, 'aimrix-omr', 'instagram_roi', 'false', NOW()),
+  (gen_random_uuid()::text, 'aimrix-omr', 'diet_plans', 'false', NOW()),
+  (gen_random_uuid()::text, 'aimrix-omr', 'beginner_onboarding', 'false', NOW()),
+  (gen_random_uuid()::text, 'aimrix-omr', 'micro_pos', 'false', NOW()),
+  (gen_random_uuid()::text, 'aimrix-omr', 'amenity_credits', 'false', NOW()),
+  (gen_random_uuid()::text, 'aimrix-omr', 'slot_booking', 'false', NOW()),
+  (gen_random_uuid()::text, 'aimrix-omr', 'mask_member_phones_for_staff', 'false', NOW());
 ```
-
 ### 4. Configure ZKTeco / eSSL Biometric Devices
 1. In the Gym CRM dashboard under **Access & Attendance -> Devices**, click **Add Device** to register the device serial number.
 2. Note the generated **Push Token** for the gym/device.

@@ -88,6 +88,10 @@ export async function recordCashDrawerClose(
   const validated = cashCloseInputSchema.parse(input);
 
   return await prisma.$transaction(async (tx) => {
+    // Serialize close creation per drawer. Different idempotency keys must not
+    // let simultaneous requests snapshot and close the same shift window.
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${gymId}, 0))::text AS "lock"`;
+
     // 1. Double-submit idempotency protection
     const existing = await tx.cashDrawerClose.findUnique({
       where: {

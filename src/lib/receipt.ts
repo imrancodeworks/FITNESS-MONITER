@@ -16,6 +16,8 @@ export interface ReceiptData {
   embed: boolean;
   /** "public" = opened by the member via a signed link: no staff navigation, masked phone. */
   variant?: "staff" | "public";
+  /** Staff receipts honor the per-gym phone masking setting when enabled. */
+  maskMemberPhone?: boolean;
 }
 
 export function receiptNumber(paymentId: string): string {
@@ -77,9 +79,9 @@ function modeDescription(p: Payment): string {
   return PAYMENT_MODE_LABELS[p.mode];
 }
 
-export function renderReceiptHtml({ gym, payment, footer, embed, variant = "staff" }: ReceiptData): string {
+export function renderReceiptHtml({ gym, payment, footer, embed, variant = "staff", maskMemberPhone = false }: ReceiptData): string {
   const isPublic = variant === "public";
-  const memberPhone = isPublic
+  const memberPhone = isPublic || maskMemberPhone
     ? payment.member.phoneNumber.replace(/\d(?=\d{4})/g, "•")
     : payment.member.phoneNumber;
   const isTaxInvoice = Boolean(gym.gstin) && payment.taxPercent > 0;

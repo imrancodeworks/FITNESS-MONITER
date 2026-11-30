@@ -1,86 +1,90 @@
-# Gym CRM — Production VPS Deployment Guide
+# Gym CRM — Production VPS Deployment
 
-This guide describes the standard Linux VPS layout for running Gym CRM with Next.js standalone mode, PostgreSQL, Systemd/PM2, and Nginx.
+This procedure targets Ubuntu 22.04/24.04, Node.js 20 or 22, PostgreSQL 15/16, Nginx TLS, and the Next.js standalone server. Sixteen ordered Prisma migrations are in `prisma/migrations/`.
 
-## Production Directory & Release Layout
+## Install and configure
 
-Standard root path: `/srv/gym-crm`
+Use a dedicated `gymcrm` account and deploy the repository at `/srv/gym-crm`. Install Node.js, PostgreSQL, Nginx, and TLS tooling. Keep the production environment file outside the repository at `/etc/gym-crm/env`, mode `0600`, owned by the service account.
 
-```text
-/srv/gym-crm/
-├── .next/
-│   ├── standalone/          # Created by Next.js standalone build
-│   │   ├── server.js        # Entry point for Node.js server
-│   │   ├── node_modules/    # Bundled minimal production dependencies
-│   │   └── package.json
-│   └── static/              # Must be copied to .next/standalone/.next/static
-├── public/                  # Must be copied to .next/standalone/public
-├── prisma/
-│   ├── schema.prisma        # Database schema
-│   └── migrations/          # SQL migrations
-├── scripts/
-│   └── jobs/
-│       └── run-job.ts       # VPS background job runner
-├── deploy/                  # Production configurations (nginx, systemd, pm2, backup)
-├── package.json
-└── node_modules/            # Installed workspace dependencies (needed for prisma migrate & tsx jobs)
+Required variables:
+
+```env
+DATABASE_URL=postgresql://gymcrm:REDACTED@127.0.0.1:5432/fitness_db?schema=public&connection_limit=10&pool_timeout=10
+DIRECT_URL=postgresql://gymcrm:REDACTED@127.0.0.1:5432/fitness_db?schema=public
+SESSION_SECRET=<random secret of at least 32 characters>
+RECEIPT_LINK_SECRET=<random secret of at least 32 characters>
+APP_BASE_URL=https://gym.example.com
+NODE_ENV=production
+PORT=3060
+HOSTNAME=127.0.0.1
+CRON_SECRET=<random secret for cron endpoints>
+TRUSTED_PROXY_HOPS=1
 ```
 
-## Environment File
+Optional/configuration-dependent values: `TOKEN_ENCRYPTION_KEY` for encrypted Instagram Graph credentials; `WEBAUTHN_RP_ID` (hostname only) and `WEBAUTHN_ORIGIN` (exact HTTPS origin) for WebAuthn; WhatsApp provider secrets only if an already-configured provider is used; `DATABASE_URL`/`DIRECT_URL` must remain private. Never use demo secrets in production.
 
-Stored securely at `/etc/gym-crm/env` (permissions `0600`, owned by `gymcrm:gymcrm`):
-
-```bash
-DATABASE_URL="postgresql://gymcrm:SECURE_PASS@127.0.0.1:5432/fitness_db?schema=public&connection_limit=10&pool_timeout=10"
-DIRECT_URL="postgresql://gymcrm:SECURE_PASS@127.0.0.1:5432/fitness_db?schema=public"
-SESSION_SECRET="GENERATE_48_BYTES_BASE64_URL_SECRET"
-APP_BASE_URL="https://gym.example.com"
-TRUSTED_PROXY_HOPS="1"
-CRON_SECRET="GENERATE_CRON_SECRET"
-NODE_ENV="production"
-PORT="3060"
-HOSTNAME="127.0.0.1"
-```
-
-## Deployment / Release Commands
-
-When releasing a new build:
+## Release
 
 ```bash
-# 1. Pull latest code
 cd /srv/gym-crm
-git pull origin master
-
-# 2. Install dependencies & generate prisma client
 npm ci
 npx prisma generate
-
-# 3. Apply database migrations
-npx prisma migrate deploy
-
-# 4. Build Next.js standalone
+npm run db:migrate:deploy
 npm run build
-
-# 5. Copy static assets to standalone directory (required by Next.js standalone)
-cp -r public .next/standalone/
-cp -r .next/static .next/standalone/.next/
-
-# 6. Restart web service
-sudo systemctl restart gym-crm-web.service
-# OR if using PM2:
-# pm2 reload deploy/ecosystem.config.cjs --env production
 ```
 
-## Running VPS Background Jobs
+`npm run build` invokes `postbuild`, which copies `.next/static` and `public` into `.next/standalone`. Run `.next/standalone/server.js` with the environment above. Keep `prisma/`, migrations, and workspace dependencies available for migrations and `tsx` jobs. Put Nginx in front, proxy to `127.0.0.1:3060`, enable TLS, and allow only required ports.
 
-Jobs run directly from the workspace root using `tsx scripts/jobs/run-job.ts` without relying on HTTP endpoints:
+## Process supervision
+
+Provided configs are `deploy/systemd/gym-crm-web.service` and `deploy/ecosystem.config.cjs`:
 
 ```bash
-# Daily maintenance (00:05 IST)
-npm run job:daily-maintenance
-
-# Hourly biometric sync
-npm run job:biometric-sync
+sudo cp deploy/systemd/gym-crm-web.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now gym-crm-web
 ```
 
-These are managed via `deploy/systemd/gym-crm-daily-maintenance.timer` and `deploy/systemd/gym-crm-biometric-sync.timer`.
+Alternatively: `pm2 start deploy/ecosystem.config.cjs --env production && pm2 save`. Configure Nginx TLS and confirm `/api/health` through the reverse proxy after restart.
+
+## Scheduled jobs
+
+Use the supplied systemd timer/service units. Dry-run before enabling:
+
+```bash
+npm run job:daily-maintenance -- --dry-run
+npm run job:biometric-sync -- --dry-run
+```
+
+Daily maintenance is scheduled for 00:05 IST and biometric sync on its configured timer. For installations using cron, run the same job commands as the `gymcrm` account with the production env loaded; monitor logs and job-run records. Protect `/api/cron/*` with `CRON_SECRET`.
+
+## Backups and restore
+
+`deploy/backup-db.sh` creates compressed PostgreSQL dumps, checks gzip integrity, and prunes according to its retention configuration. Schedule it (and copy backups off-host):
+
+```cron
+30 2 * * * /srv/gym-crm/deploy/backup-db.sh >> /var/log/gymcrm-backup.log 2>&1
+```
+
+To restore, first stop the app, create an empty database with the expected owner, restore the dump, then restart and check health:
+
+```bash
+sudo systemctl stop gym-crm-web
+sudo -u postgres createdb -O gymcrm fitness_db_restore
+zcat /secure-backups/gymcrm_fitness_db_YYYYMMDD_HHMMSS.sql.gz | sudo -u postgres psql fitness_db_restore
+# Point the service DATABASE_URL at the restored DB, validate, then restart.
+sudo systemctl start gym-crm-web
+```
+
+Do not drop the current production database as the first restore step. Test restores against a separate database and retain encrypted off-site copies.
+
+## First gym tenant onboarding
+
+1. Deploy and apply all 16 migrations before opening the service.
+2. Create the gym tenant and its first owner/branch-manager using the supported staff onboarding/admin flow; assign only the capabilities that role requires. Do not share the bootstrap password; require password change.
+3. Configure gym profile, timezone/business details, plans, GST/receipt settings, UPI and front-desk policy in Settings.
+4. Verify the starter defaults: core desk, plans/day passes, renewals, payments, receipts, attendance/kiosk, leads, retention, and cash close ON. Optional `mobile_fingerprint_checkin`, `instagram_roi`, `diet_plans`, `beginner_onboarding`, `micro_pos`, `amenity_credits`, and `slot_booking` default OFF. `multi_branch_hq`, `member_app_otp`, `trainer_payroll`, and `biometric_sync` default ON; disable these for a starter single-gym tenant if not required. Other flags `leads_board`, `public_rate_card`, and `referral_program` default ON.
+5. Check direct URL and server action/API denial after disabling each optional feature, then test re-enabling. Register biometric devices only after HTTPS, serial/device token, and IP policy are configured.
+6. Make a test member/payment/receipt, check staff phone masking and role visibility, perform a test cash close, and complete a backup/restore rehearsal before launch.
+
+For the complete route and flag review, see the repository root `FINAL_RELEASE_AUDIT.md`.

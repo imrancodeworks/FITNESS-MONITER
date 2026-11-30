@@ -155,6 +155,17 @@ describe("Feature Flags, Biometric & Receipt Security", () => {
       receiptHtml.includes("&lt;script&gt;alert(&#39;xss&#39;)&lt;/script&gt;"),
       "Payload must be safely entity-escaped"
     );
+
+    const maskedReceiptHtml = renderReceiptHtml({
+      gym: maliciousGym,
+      payment: maliciousPayment,
+      footer: "Receipt footer",
+      embed: true,
+      variant: "staff",
+      maskMemberPhone: true,
+    });
+    assert.equal(maskedReceiptHtml.includes("9876543210"), false);
+    assert.ok(maskedReceiptHtml.includes("••••••3210"));
   });
 
   it("Client IP helper strictly resolves client IP behind trusted proxy and resists spoofed headers", () => {

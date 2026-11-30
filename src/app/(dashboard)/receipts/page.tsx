@@ -1,5 +1,6 @@
 import { formatIst } from "@/lib/ist-date";
 import { can } from "@/lib/permissions";
+import { shouldMaskPhones } from "@/lib/phone-mask";
 import { requirePageCapability } from "@/lib/auth-guard";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -53,6 +54,7 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/receipt
   const page = Math.max(1, parseInt(typeof sp.page === "string" ? sp.page : "1", 10) || 1);
   const skip = (page - 1) * PAGE_SIZE;
   const gym = await getCurrentGym();
+  const isMasked = await shouldMaskPhones(gym.id, ctx.role);
 
   const where: Prisma.PaymentWhereInput = { gymId: gym.id };
   if (q) {
@@ -189,7 +191,7 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/receipt
                     <td className="px-5 py-3 text-right font-semibold text-slate-100">{formatINR(p.amount)}</td>
                     <td className="px-5 py-3 text-right">
                       <div className="flex items-center justify-end gap-2">
-                      {!p.isReversed && <WhatsAppButton href={shareLink(baseUrl, gym.name, p)} label="Share" />}
+                      {!p.isReversed && <WhatsAppButton href={isMasked ? null : shareLink(baseUrl, gym.name, p)} label="Share" />}
                       <Link
                         href={`/receipts/${p.id}`}
                         className="inline-flex h-8 items-center rounded-md border border-slate-700 px-3 text-xs font-medium text-slate-300 hover:border-cyan-500/50 hover:text-cyan-300"
