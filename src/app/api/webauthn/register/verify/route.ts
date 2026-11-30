@@ -3,11 +3,13 @@ import { guardFeatureForApi } from "@/lib/feature-flags";
 import { hitRateLimit } from "@/lib/rate-limit";
 import { clientIp } from "@/lib/client-ip";
 import { verifyAndSaveRegistration } from "@/lib/webauthn";
-import { getStaffContext } from "@/lib/auth-guard";
+import { getStaffContext, hasBranchAccess } from "@/lib/auth-guard";
+import { getMemberSessionId } from "@/lib/member-auth";
 
 export async function POST(req: NextRequest) {
   try {
     const staff = await getStaffContext();
+    const memberSessionId = await getMemberSessionId();
     const body = await req.json();
     const memberId = String(body.memberId || "").trim();
     const gymId = staff?.activeGymId || String(body.gymId || "").trim();
@@ -19,6 +21,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: "gymId, memberId, challenge, and response are required." },
         { status: 400 }
+      );
+    }
+
+    // Verify authorization: must be either authenticated staff for this gym OR the member themselves
+    const isAuthorizedStaff = staff && (staff.activeGymId === gymId || (await hasBranchAccess(staff, gymId)));
+    const isAuthorizedMember = memberSessionId && memberSessionId === memberId;
+
+    if (!isAuthorizedStaff && !isAuthorizedMember) {
+      return NextResponse.json(
+        { error: "Unauthorized. Staff login or member pass authentication required." },
+        { status: 401 }
       );
     }
 

@@ -8,6 +8,8 @@ import { decrypt, SESSION_COOKIE } from '@/lib/session';
 
 // Routes that authenticate themselves and must never be redirected to /login:
 //  - signed member links: receipts (/r/), tap-to-pay (/p/), kiosk check-in (/checkin/)
+//  - public lead / rate-card landing: (/join/)
+//  - public biometric check-in: (/api/webauthn/)
 //  - cron workers (Bearer CRON_SECRET)
 //  - biometric devices (ADMS /iclock, registered serial + optional IP lock)
 //  - LAN bridge agents (/api/hardware, per-device API key)
@@ -16,6 +18,8 @@ const SELF_AUTHENTICATED_PREFIXES = [
   '/r/',
   '/p/',
   '/checkin/',
+  '/join/',
+  '/api/webauthn/',
   '/api/cron/',
   '/iclock',
   '/adms/',

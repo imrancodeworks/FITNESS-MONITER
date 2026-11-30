@@ -6,6 +6,7 @@ import { getCurrentGym } from "@/lib/gym";
 import { needsFollowUpToday, type LeadDTO } from "@/lib/crm";
 import { istDateKey } from "@/lib/time";
 import LeadsBoard from "@/components/leads/LeadsBoard";
+import RateCardQrPoster from "@/components/RateCardQrPoster";
 import { requireFeatureForPage } from "@/lib/feature-flags";
 import { shouldMaskPhones, formatMemberPhone } from "@/lib/phone-mask";
 
@@ -55,6 +56,8 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
     trialAttended: l.trialAttended,
     lostReason: l.lostReason,
     convertedMemberId: l.convertedMemberId,
+    followUpDueDate: l.followUpDueDate?.toISOString() ?? null,
+    instagramPostId: l.instagramPostId ?? null,
     lastContactedAt: l.lastContactedAt?.toISOString() ?? null,
     createdAt: l.createdAt.toISOString(),
   }));
@@ -88,6 +91,8 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
           </div>
         ))}
       </div>
+
+      {gym.slug && <RateCardQrPoster gymName={gym.name} gymSlug={gym.slug} />}
 
       <LeadsBoard leads={leads} trainers={trainers} gymName={gym.name} initialView={view} nowIso={now.toISOString()} />
     </div>

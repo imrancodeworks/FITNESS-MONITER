@@ -7,6 +7,7 @@ import { getCurrentGym } from "@/lib/gym";
 import { isValidGstin, isValidUpiId } from "@/lib/payments";
 import { getGymSettings, setGymSetting, type SettingKey } from "@/lib/gym-settings";
 import { writeAudit } from "@/lib/audit";
+import { encryptSecret } from "@/lib/crypto";
 
 /** Writes settings for ONE gym (taken from the verified session) and audits before/after. */
 async function saveGymSettings(
@@ -312,10 +313,40 @@ export async function updateFeatureSettings(formData: FormData): Promise<void> {
       cash_drawer_close: getFlag("cash_drawer_close"),
       mask_member_phones_for_staff: getFlag("mask_member_phones_for_staff"),
       mobile_fingerprint_checkin: getFlag("mobile_fingerprint_checkin"),
+      public_rate_card: getFlag("public_rate_card"),
+      referral_program: getFlag("referral_program"),
+      instagram_roi: getFlag("instagram_roi"),
     },
     "FEATURE_FLAGS_UPDATED",
   );
   revalidatePath("/", "layout");
+  revalidatePath("/settings");
+}
+
+export async function updateGrowthSettings(formData: FormData): Promise<void> {
+  const ctx = await requireCapability("settings.manage");
+  const gym = await getCurrentGym();
+
+  const rawUrl = String(formData.get("googleReviewUrl") ?? "").trim();
+  if (rawUrl && !rawUrl.startsWith("https://")) {
+    throw new Error("Google Review URL must be a valid secure URL starting with https://");
+  }
+
+  const businessId = String(formData.get("instagramBusinessAccountId") ?? "").trim();
+  const tokenRaw = String(formData.get("instagramAccessToken") ?? "").trim();
+
+  const entries: Partial<Record<SettingKey, string>> = {
+    googleReviewUrl: rawUrl,
+    instagramBusinessAccountId: businessId,
+  };
+
+  if (tokenRaw) {
+    entries.instagramAccessToken = encryptSecret(tokenRaw);
+  }
+
+  await saveGymSettings(ctx, gym.id, entries, "GROWTH_SETTINGS_UPDATED");
+  revalidatePath("/retention");
+  revalidatePath("/marketing/instagram");
   revalidatePath("/settings");
 }
 

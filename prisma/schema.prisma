@@ -39,6 +39,7 @@ model Gym {
   branchCode      String? // e.g. "KNY-01"
   isActive        Boolean       @default(true)
   name            String
+  slug            String?       @unique
   phone           String?
   email           String?
   address         String?
@@ -72,6 +73,7 @@ model Gym {
   membershipFreezes MembershipFreeze[]
   memberPasskeys    MemberPasskey[]
   webAuthnChallenges WebAuthnChallenge[]
+  instagramPosts    InstagramPost[]
 
   @@index([organizationId])
 }
@@ -155,6 +157,11 @@ model Member {
   retentionFollowUps RetentionFollowUp[]
   passkeys          MemberPasskey[]
   webAuthnChallenges WebAuthnChallenge[]
+  referredByMemberId String?
+  referredByMember   Member?   @relation("MemberReferrals", fields: [referredByMemberId], references: [id], onDelete: SetNull)
+  referrals          Member[]  @relation("MemberReferrals")
+  referralRewardStatus String  @default("NONE") // NONE | PENDING | CREDITED
+  referralRewardNote   String?
 
   // ── Access control ───────────────────────────────────────
   biometricId      String? // User PIN programmed on the eSSL/ZKTeco device
@@ -170,6 +177,7 @@ model Member {
   @@index([gymId, isArchived, createdAt])
   @@index([gymId, accessStatus])
   @@index([gymId, createdAt])
+  @@index([gymId, referredByMemberId])
 }
 
 model MembershipPlan {
@@ -460,6 +468,9 @@ enum LeadSource {
   GOOGLE_MAPS
   MEMBER_REFERRAL
   OTHER
+  RATE_CARD_QR
+  INSTAGRAM
+  REFERRAL
 }
 
 enum LeadStatus {
@@ -491,6 +502,9 @@ model Lead {
   convertedMemberId String?    @unique
   convertedMember   Member?    @relation(fields: [convertedMemberId], references: [id])
   lastContactedAt   DateTime?
+  followUpDueDate   DateTime?
+  instagramPostId   String?
+  instagramPost     InstagramPost? @relation(fields: [instagramPostId], references: [id], onDelete: SetNull)
   createdAt         DateTime   @default(now())
   updatedAt         DateTime   @updatedAt
 
@@ -498,6 +512,31 @@ model Lead {
   @@index([gymId, phone])
   @@index([gymId, trialDate])
   @@index([gymId, createdAt])
+  @@index([gymId, status, followUpDueDate])
+  @@index([gymId, source])
+  @@index([gymId, instagramPostId])
+}
+
+model InstagramPost {
+  id             String    @id @default(uuid())
+  gymId          String
+  gym            Gym       @relation(fields: [gymId], references: [id])
+  title          String?
+  postUrl        String
+  externalPostId String?
+  postedAt       DateTime  @default(now())
+  views          Int       @default(0)
+  likes          Int       @default(0)
+  comments       Int       @default(0)
+  sourceType     String    @default("MANUAL") // MANUAL | GRAPH_API
+  lastSyncedAt   DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  leads          Lead[]
+
+  @@unique([gymId, externalPostId])
+  @@index([gymId, postedAt])
 }
 
 // ─────────────────────────────────────────────────────────────

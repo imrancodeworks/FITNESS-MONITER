@@ -20,6 +20,7 @@ export default function AddMemberForm({
   admissionFeeEnabled,
   admissionFeeAmount,
   prefill,
+  activeMembers,
 }: {
   plans: Plan[];
   nextMemberId: string;
@@ -27,6 +28,7 @@ export default function AddMemberForm({
   admissionFeeAmount: number;
   /** Pre-fill from a CRM lead being converted ("Convert to member"). */
   prefill?: { leadId: string; fullName: string; phone: string; email: string; notes: string };
+  activeMembers?: { id: string; fullName: string; memberId: string }[];
 }) {
   const [state, formAction, isPending] = useActionState<MemberFormState, FormData>(createMember, {});
   const [selectedPlanId, setSelectedPlanId] = useState("");
@@ -96,6 +98,23 @@ export default function AddMemberForm({
             placeholder="Goals, injuries, timing preference…"
             className="w-full bg-background border border-border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-brand-500"
           />
+        </div>
+
+        <div className="col-span-1 md:col-span-2 space-y-2">
+          <label htmlFor="referredByMemberId" className="text-sm font-medium">Referred By Existing Member (Optional)</label>
+          <select
+            id="referredByMemberId"
+            name="referredByMemberId"
+            defaultValue=""
+            className="w-full bg-background border border-border rounded-md h-10 px-3 text-sm focus:outline-none focus:ring-1 focus:ring-brand-500"
+          >
+            <option value="">None / Walk-in / Self</option>
+            {activeMembers?.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.fullName} ({m.memberId})
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="col-span-1 md:col-span-2">

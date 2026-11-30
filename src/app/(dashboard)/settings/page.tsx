@@ -6,11 +6,13 @@ import {
   addMembershipPlan,
   updateFeatureSettings,
   updateDiscountCap,
-  updateRetentionTemplates
+  updateRetentionTemplates,
+  updateGrowthSettings
 } from "@/app/actions/settings";
-import { Save, Plus, MessageSquare } from "lucide-react";
+import { Save, Plus, MessageSquare, Share2, Camera, Star } from "lucide-react";
 import EditablePlanRow from "@/components/EditablePlanRow";
 import GymProfileForm from "@/components/settings/GymProfileForm";
+import RateCardQrPoster from "@/components/RateCardQrPoster";
 import { getCurrentGym } from "@/lib/gym";
 import { requirePageCapability } from "@/lib/auth-guard";
 import { getGymSettings } from "@/lib/gym-settings";
@@ -180,6 +182,18 @@ export default async function SettingsPage() {
                   <input type="checkbox" id="mobile_fingerprint_checkin" name="mobile_fingerprint_checkin" value="true" defaultChecked={settings.mobile_fingerprint_checkin === 'true'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
                   <label htmlFor="mobile_fingerprint_checkin" className="text-sm font-medium">Mobile WebAuthn Fingerprint Check-In</label>
                 </div>
+                <div className="flex items-center space-x-2">
+                  <input type="checkbox" id="public_rate_card" name="public_rate_card" value="true" defaultChecked={settings.public_rate_card !== 'false'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
+                  <label htmlFor="public_rate_card" className="text-sm font-medium">Public Digital Rate-Card &amp; QR Walk-In Lead Capture (/join/...)</label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <input type="checkbox" id="referral_program" name="referral_program" value="true" defaultChecked={settings.referral_program !== 'false'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
+                  <label htmlFor="referral_program" className="text-sm font-medium">Member Referral Program Tracker</label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <input type="checkbox" id="instagram_roi" name="instagram_roi" value="true" defaultChecked={settings.instagram_roi === 'true'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
+                  <label htmlFor="instagram_roi" className="text-sm font-medium">Instagram Post &amp; Reel ROI Attribution (/marketing/instagram)</label>
+                </div>
               </div>
               <button type="submit" className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-10 px-4">
                 <Save className="mr-2 h-4 w-4" /> Save Module Flags
@@ -321,6 +335,78 @@ export default async function SettingsPage() {
           </button>
         </form>
       </section>
+
+      {/* Section 9: Growth & Social Settings */}
+      <section className="bg-card text-card-foreground border border-border rounded-xl shadow-sm">
+        <div className="p-6 border-b border-border/50">
+          <div className="flex items-center gap-2">
+            <Share2 className="h-5 w-5 text-cyan-400" />
+            <h2 className="text-xl font-semibold">Growth, Reviews &amp; Social Integration</h2>
+          </div>
+          <p className="text-xs text-muted-foreground mt-1">
+            Configure Google Review links and Instagram Graph API credentials for marketing attribution.
+          </p>
+        </div>
+        <form action={updateGrowthSettings} className="p-6 space-y-5">
+          <div className="space-y-2">
+            <label htmlFor="googleReviewUrl" className="text-sm font-medium flex items-center gap-1.5">
+              <Star className="h-4 w-4 text-amber-400" /> Google Review Place URL
+            </label>
+            <input
+              id="googleReviewUrl"
+              name="googleReviewUrl"
+              type="url"
+              defaultValue={settings.googleReviewUrl ?? ""}
+              placeholder="https://g.page/r/.../review"
+              className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+            />
+            <p className="text-xs text-muted-foreground">
+              Direct link to your Google business review dialogue. Must start with <code className="text-brand-400 font-mono">https://</code>.
+            </p>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <label htmlFor="instagramBusinessAccountId" className="text-sm font-medium flex items-center gap-1.5">
+                <Camera className="h-4 w-4 text-pink-400" /> Instagram Business Account ID
+              </label>
+              <input
+                id="instagramBusinessAccountId"
+                name="instagramBusinessAccountId"
+                type="text"
+                defaultValue={settings.instagramBusinessAccountId ?? ""}
+                placeholder="e.g. 17841400000000000"
+                className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm font-mono text-xs"
+              />
+            </div>
+            <div className="space-y-2">
+              <label htmlFor="instagramAccessToken" className="text-sm font-medium">
+                Instagram Graph API Access Token
+              </label>
+              <input
+                id="instagramAccessToken"
+                name="instagramAccessToken"
+                type="password"
+                placeholder={settings.instagramAccessToken ? "•••••••• (Token configured)" : "Paste user or system access token"}
+                className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm font-mono text-xs"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Encrypted in database with AES-256-GCM. Never logged or exposed to client.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-10 px-4"
+          >
+            <Save className="mr-2 h-4 w-4" /> Save Growth Settings
+          </button>
+        </form>
+      </section>
+
+      {/* Section 10: QR Poster Preview */}
+      {gym.slug && <RateCardQrPoster gymName={gym.name} gymSlug={gym.slug} />}
     </div>
   );
 }

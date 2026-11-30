@@ -11,20 +11,24 @@ import {
   RotateCcw,
   Sparkles,
   Settings as SettingsIcon,
-  CheckCircle2
+  CheckCircle2,
+  Star
 } from "lucide-react";
 import { requirePageCapability } from "@/lib/auth-guard";
 import { getCurrentGym } from "@/lib/gym";
 import { requireFeatureForPage } from "@/lib/feature-flags";
+import { getGymSetting } from "@/lib/gym-settings";
 import { 
   getAbsentActiveMembers, 
   getDormantMembers, 
   getRetentionTemplates,
+  getReadyForGoogleReviewMembers,
   buildWhatsAppLink,
   type DormantBucket
 } from "@/lib/retention";
 import { formatIst } from "@/lib/ist-date";
 import RetentionRowActions from "@/components/retention/RetentionRowActions";
+import GoogleReviewTable from "@/components/retention/GoogleReviewTable";
 import { shouldMaskPhones, formatMemberPhone } from "@/lib/phone-mask";
 
 interface PageProps {
@@ -43,7 +47,7 @@ export default async function RetentionPage({ searchParams }: PageProps) {
   const isMasked = await shouldMaskPhones(gym.id, ctx.role);
 
   const sp = await searchParams;
-  const tab = sp.tab === "winback" ? "winback" : "absent";
+  const tab = sp.tab === "winback" ? "winback" : sp.tab === "reviews" ? "reviews" : "absent";
   const bucket: DormantBucket = (
     sp.bucket === "60" || sp.bucket === "90" || sp.bucket === "all" ? sp.bucket : "30"
   );
@@ -51,14 +55,18 @@ export default async function RetentionPage({ searchParams }: PageProps) {
   const pageSize = 25;
 
   const templates = await getRetentionTemplates(gym.id);
+  const googleReviewUrl = await getGymSetting(gym.id, "googleReviewUrl");
 
   let absentData = null;
   let winbackData = null;
+  let reviewsData = null;
 
   if (tab === "absent") {
     absentData = await getAbsentActiveMembers(gym.id, { page, pageSize });
-  } else {
+  } else if (tab === "winback") {
     winbackData = await getDormantMembers(gym.id, { bucket, page, pageSize });
+  } else {
+    reviewsData = await getReadyForGoogleReviewMembers(gym.id, page, pageSize);
   }
 
   return (
@@ -116,6 +124,23 @@ export default async function RetentionPage({ searchParams }: PageProps) {
           {winbackData && (
             <span className="rounded-full bg-rose-500/10 px-2 py-0.5 text-xs text-rose-400 font-bold border border-rose-500/20">
               {winbackData.totalCount}
+            </span>
+          )}
+        </Link>
+
+        <Link
+          href="/retention?tab=reviews"
+          className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold border-b-2 transition-colors ${
+            tab === "reviews"
+              ? "border-amber-500 text-amber-400"
+              : "border-transparent text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <Star className="h-4 w-4 text-amber-400" />
+          <span>Google Review Booster</span>
+          {reviewsData && (
+            <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs text-amber-400 font-bold border border-amber-500/20">
+              {reviewsData.totalCount}
             </span>
           )}
         </Link>
@@ -496,6 +521,17 @@ export default async function RetentionPage({ searchParams }: PageProps) {
             )}
           </div>
         </div>
+      )}
+
+      {/* Google Review Booster Tab */}
+      {tab === "reviews" && reviewsData && (
+        <GoogleReviewTable
+          rows={reviewsData.rows}
+          totalCount={reviewsData.totalCount}
+          gymName={gym.name}
+          googleReviewUrl={googleReviewUrl}
+          isMasked={isMasked}
+        />
       )}
     </div>
   );

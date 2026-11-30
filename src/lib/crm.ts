@@ -6,7 +6,16 @@ import { istDateKey } from "@/lib/time";
 export const LEAD_STATUSES = ["NEW", "CONTACTED", "TRIAL_SCHEDULED", "TRIAL_ATTENDED", "WON", "LOST"] as const;
 export type LeadStatusValue = (typeof LEAD_STATUSES)[number];
 
-export const LEAD_SOURCES = ["WALK_IN", "INSTAGRAM_AD", "GOOGLE_MAPS", "MEMBER_REFERRAL", "OTHER"] as const;
+export const LEAD_SOURCES = [
+  "WALK_IN",
+  "INSTAGRAM_AD",
+  "GOOGLE_MAPS",
+  "MEMBER_REFERRAL",
+  "OTHER",
+  "RATE_CARD_QR",
+  "INSTAGRAM",
+  "REFERRAL",
+] as const;
 export type LeadSourceValue = (typeof LEAD_SOURCES)[number];
 
 export const LEAD_STATUS_LABELS: Record<LeadStatusValue, string> = {
@@ -24,6 +33,9 @@ export const LEAD_SOURCE_LABELS: Record<LeadSourceValue, string> = {
   GOOGLE_MAPS: "Google Maps",
   MEMBER_REFERRAL: "Member referral",
   OTHER: "Other",
+  RATE_CARD_QR: "Rate Card QR",
+  INSTAGRAM: "Instagram",
+  REFERRAL: "Referral",
 };
 
 /** Column accent per stage (status semantics: green won, red lost, amber trial). */
@@ -54,12 +66,16 @@ export function isLeadSource(v: unknown): v is LeadSourceValue {
  *  - TRIAL_ATTENDED (hot — close them before they cool off)
  */
 export function needsFollowUpToday(
-  lead: { status: string; trialDate: Date | string | null },
+  lead: { status: string; trialDate?: Date | string | null; followUpDueDate?: Date | string | null },
   now: Date,
 ): boolean {
+  if (lead.status === "WON" || lead.status === "LOST") return false;
   if (lead.status === "NEW" || lead.status === "TRIAL_ATTENDED") return true;
   if (lead.status === "TRIAL_SCHEDULED" && lead.trialDate) {
     return istDateKey(new Date(lead.trialDate)) <= istDateKey(now);
+  }
+  if (lead.followUpDueDate) {
+    return istDateKey(new Date(lead.followUpDueDate)) <= istDateKey(now);
   }
   return false;
 }
@@ -105,7 +121,7 @@ export interface LeadDTO {
   name: string;
   phone: string;
   email: string | null;
-  source: LeadSourceValue;
+  source: string;
   status: LeadStatusValue;
   fitnessGoal: string | null;
   budget: number | null;
@@ -116,6 +132,8 @@ export interface LeadDTO {
   trialAttended: boolean;
   lostReason: string | null;
   convertedMemberId: string | null;
+  followUpDueDate: string | null;
+  instagramPostId: string | null;
   lastContactedAt: string | null;
   createdAt: string;
 }

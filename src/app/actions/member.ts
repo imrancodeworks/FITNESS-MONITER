@@ -43,6 +43,7 @@ const createSchema = z.object({
   address: optionalText(300),
   notes: optionalText(1000),
   leadId: optionalText(64),
+  referredByMemberId: optionalText(64),
   planId: z.string().min(1, "Select a membership plan.").max(64),
   startDate: z.string(),
   discount: moneyField,
@@ -81,6 +82,7 @@ export async function createMember(_prev: MemberFormState, formData: FormData): 
     address: str(formData, "address"),
     notes: str(formData, "notes"),
     leadId: str(formData, "leadId"),
+    referredByMemberId: str(formData, "referredByMemberId"),
     planId: str(formData, "planId"),
     startDate: str(formData, "startDate") ?? "",
     discount: str(formData, "discount"),
@@ -110,6 +112,16 @@ export async function createMember(_prev: MemberFormState, formData: FormData): 
   try {
     memberDbId = await prisma.$transaction(async (tx) => {
       const admissionFee = await admissionFeeFor(gym.id, tx);
+      let referringMemberId: string | null = null;
+      if (d.referredByMemberId) {
+        const referrer = await tx.member.findFirst({
+          where: { id: d.referredByMemberId, gymId: gym.id, isArchived: false },
+          select: { id: true },
+        });
+        if (!referrer) throw new Error("Referring member not found in this gym.");
+        referringMemberId = referrer.id;
+      }
+
       const member = await tx.member.create({
         data: {
           gymId: gym.id,
@@ -119,6 +131,8 @@ export async function createMember(_prev: MemberFormState, formData: FormData): 
           emailAddress: d.emailAddress || null,
           address: d.address,
           notes: d.notes,
+          referredByMemberId: referringMemberId,
+          referralRewardStatus: referringMemberId ? "PENDING" : "NONE",
         },
         select: { id: true },
       });
@@ -129,7 +143,13 @@ export async function createMember(_prev: MemberFormState, formData: FormData): 
         memberId: member.id,
         entity: "Member",
         entityId: member.id,
-        after: { memberId: d.memberId, fullName: d.fullName, phoneNumber: d.phoneNumber, leadId: d.leadId },
+        after: {
+          memberId: d.memberId,
+          fullName: d.fullName,
+          phoneNumber: d.phoneNumber,
+          leadId: d.leadId,
+          referredByMemberId: referringMemberId,
+        },
       });
 
       await createMembershipWithPayment(tx, gym, actor, {
@@ -161,6 +181,15 @@ export async function createMember(_prev: MemberFormState, formData: FormData): 
           data: { status: "WON", convertedMemberId: member.id, lostReason: null },
         });
         if (converted.count !== 1) throw new LeadAlreadyConverted();
+        await writeAudit(tx, {
+          gymId: gym.id,
+          action: "LEAD_CONVERTED",
+          actor,
+          memberId: member.id,
+          entity: "Lead",
+          entityId: d.leadId,
+          after: { convertedMemberId: member.id, status: "WON" },
+        });
       }
       return member.id;
     });

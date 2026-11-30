@@ -18,13 +18,20 @@ export default async function NewMemberPage({ searchParams }: PageProps<"/member
         select: { id: true, name: true, phone: true, email: true, notes: true, fitnessGoal: true, source: true },
       })
     : null;
-  const plans = await prisma.membershipPlan.findMany({
-    where: { gymId: gym.id, isActive: true },
-    orderBy: { order: 'asc' }
-  });
-
-  const count = await prisma.member.count({ where: { gymId: gym.id } });
-  const nextMemberId = `A1-${String(count + 1).padStart(3, '0')}`;
+  const [plans, count, activeMembers] = await Promise.all([
+    prisma.membershipPlan.findMany({
+      where: { gymId: gym.id, isActive: true },
+      orderBy: { order: "asc" },
+    }),
+    prisma.member.count({ where: { gymId: gym.id } }),
+    prisma.member.findMany({
+      where: { gymId: gym.id, isArchived: false },
+      select: { id: true, fullName: true, memberId: true },
+      orderBy: { fullName: "asc" },
+      take: 100,
+    }),
+  ]);
+  const nextMemberId = `A1-${String(count + 1).padStart(3, "0")}`;
   
   // Display only — the server recomputes the admission fee when saving.
   const admissionFeeAmount = await admissionFeeFor(gym.id);
@@ -48,6 +55,7 @@ export default async function NewMemberPage({ searchParams }: PageProps<"/member
           nextMemberId={nextMemberId}
           admissionFeeEnabled={admissionFeeEnabled}
           admissionFeeAmount={admissionFeeAmount}
+          activeMembers={activeMembers}
           prefill={lead ? {
             leadId: lead.id,
             fullName: lead.name,

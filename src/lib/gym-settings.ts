@@ -33,6 +33,12 @@ export const SETTING_KEYS = [
   "cash_drawer_close",
   "mask_member_phones_for_staff",
   "mobile_fingerprint_checkin",
+  "public_rate_card",
+  "referral_program",
+  "instagram_roi",
+  "googleReviewUrl",
+  "instagramBusinessAccountId",
+  "instagramAccessToken",
 ] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 

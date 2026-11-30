@@ -75,6 +75,9 @@ export async function createLead(_prev: LeadFormState, fd: FormData): Promise<Le
   const trialDate = trialRaw ? parseIstTimestamp(trialRaw) : null;
   if (trialRaw && !trialDate) return { error: "Pick a valid trial date and time.", fieldErrors: { trialDate: "Invalid date" } };
 
+  const followUpRaw = text(fd, "followUpDueDate");
+  const followUpDueDate = followUpRaw ? parseIstTimestamp(followUpRaw) : null;
+
   const { assignedTrainerId, ...data } = parsed.data;
   if (assignedTrainerId) {
     const trainer = await prisma.trainer.findFirst({ where: { id: assignedTrainerId, gymId }, select: { id: true } });
@@ -102,11 +105,12 @@ export async function createLead(_prev: LeadFormState, fd: FormData): Promise<Le
       name: data.name,
       phone: phone.e164,
       email: data.email || null,
-      source: data.source,
+      source: data.source as any,
       fitnessGoal: data.fitnessGoal || null,
       notes: data.notes || null,
       budget,
       trialDate,
+      followUpDueDate,
       status: trialDate ? "TRIAL_SCHEDULED" : "NEW",
       assignedTrainerId: assignedTrainerId || null,
     },

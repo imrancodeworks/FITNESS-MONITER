@@ -31,6 +31,7 @@ import {
   Activity,
   Banknote,
   ShieldCheck,
+  Camera,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { logout } from "@/app/actions/auth";
@@ -73,6 +74,7 @@ const navigation: NavSection[] = [
     links: [
       { name: "Retention Hub", href: "/retention", icon: Activity, cap: "desk.operate", feature: "retention_radar" },
       { name: "Leads CRM", href: "/leads", icon: Kanban, badge: "leadsFollowUp", feature: "leads_board" },
+      { name: "Instagram ROI", href: "/marketing/instagram", icon: Camera, cap: "desk.operate", feature: "instagram_roi" },
       { name: "Trainers & PT", href: "/trainers", icon: Award },
     ],
   },

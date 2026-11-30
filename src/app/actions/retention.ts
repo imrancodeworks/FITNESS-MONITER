@@ -10,7 +10,7 @@ import { writeAudit } from "@/lib/audit";
 
 const followUpSchema = z.object({
   memberId: z.string().uuid("Invalid member ID"),
-  type: z.enum(["ABSENCE", "WINBACK_30", "WINBACK_60", "WINBACK_90"]),
+  type: z.enum(["ABSENCE", "WINBACK_30", "WINBACK_60", "WINBACK_90", "GOOGLE_REVIEW"]),
   channel: z.enum(["WHATSAPP", "PHONE_CALL", "IN_PERSON"]).default("WHATSAPP"),
   notes: z.string().max(500, "Notes cannot exceed 500 characters").optional().nullable(),
   outcome: z
@@ -91,4 +91,51 @@ export async function logRetentionFollowUpAction(
   revalidatePath("/retention");
   revalidatePath("/");
   return { success: true };
+}
+
+/**
+ * 1-click action to record that a Google Review request has been sent to this member.
+ */
+export async function markGoogleReviewAskedAction(memberId: string): Promise<{ ok: boolean; error?: string }> {
+  const ctx = await requireCapability("desk.operate");
+  const gym = await getCurrentGym();
+
+  const member = await prisma.member.findFirst({
+    where: { id: memberId, gymId: gym.id },
+    select: { id: true, fullName: true },
+  });
+
+  if (!member) {
+    return { ok: false, error: "Member not found" };
+  }
+
+  await prisma.$transaction(async (tx) => {
+    const followUp = await tx.retentionFollowUp.create({
+      data: {
+        gymId: gym.id,
+        memberId: member.id,
+        userId: ctx.userId,
+        type: "GOOGLE_REVIEW",
+        channel: "WHATSAPP",
+        notes: "Requested Google review via WhatsApp",
+      },
+    });
+
+    await writeAudit(tx, {
+      gymId: gym.id,
+      action: "RETENTION_FOLLOW_UP_LOGGED",
+      actor: { userId: ctx.userId, role: ctx.role },
+      memberId: member.id,
+      entity: "RetentionFollowUp",
+      entityId: followUp.id,
+      after: {
+        type: "GOOGLE_REVIEW",
+        channel: "WHATSAPP",
+        memberName: member.fullName,
+      },
+    });
+  });
+
+  revalidatePath("/retention");
+  return { ok: true };
 }

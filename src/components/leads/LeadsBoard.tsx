@@ -39,7 +39,7 @@ import { formatINR } from "@/lib/payments";
 import { cn } from "@/lib/utils";
 
 type View = "kanban" | "table";
-type QuickFilter = "all" | "trial" | "followup";
+type QuickFilter = "all" | "trial" | "followup" | "won" | "lost";
 
 interface Props {
   leads: LeadDTO[];
@@ -171,6 +171,7 @@ export default function LeadsBoard({ leads, trainers, gymName, initialView, nowI
   const [view, setView] = useState<View>(initialView);
   const [query, setQuery] = useState("");
   const [quick, setQuick] = useState<QuickFilter>("all");
+  const [sourceFilter, setSourceFilter] = useState<string>("ALL");
   const [adding, setAdding] = useState(false);
   const [pendingMove, setPendingMove] = useState<PendingMove | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -186,12 +187,15 @@ export default function LeadsBoard({ leads, trainers, gymName, initialView, nowI
     const q = query.trim().toLowerCase();
     const digits = q.replace(/\D/g, "");
     return optimistic.filter((l) => {
+      if (sourceFilter !== "ALL" && l.source !== sourceFilter) return false;
       if (quick === "trial" && l.status !== "TRIAL_SCHEDULED") return false;
       if (quick === "followup" && !needsFollowUpToday(l, now)) return false;
+      if (quick === "won" && l.status !== "WON") return false;
+      if (quick === "lost" && l.status !== "LOST") return false;
       if (!q) return true;
       return l.name.toLowerCase().includes(q) || (digits.length >= 3 && l.phone.includes(digits));
     });
-  }, [optimistic, query, quick, now]);
+  }, [optimistic, query, quick, sourceFilter, now]);
 
   const followUpCount = useMemo(() => optimistic.filter((l) => needsFollowUpToday(l, now)).length, [optimistic, now]);
 
@@ -284,7 +288,7 @@ export default function LeadsBoard({ leads, trainers, gymName, initialView, nowI
       {/* Toolbar: filters in one row above the content */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative w-full sm:w-72">
+          <div className="relative w-full sm:w-60">
             <Search className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-slate-500" aria-hidden="true" />
             <input
               value={query}
@@ -294,12 +298,27 @@ export default function LeadsBoard({ leads, trainers, gymName, initialView, nowI
               className={cn(input, "pl-9")}
             />
           </div>
+          <select
+            aria-label="Filter by lead source"
+            value={sourceFilter}
+            onChange={(e) => setSourceFilter(e.target.value)}
+            className="h-10 rounded-lg border border-slate-700 bg-slate-950/60 px-2.5 text-xs text-slate-200 focus:ring-2 focus:ring-cyan-500/40 focus:outline-none"
+          >
+            <option value="ALL">All Sources</option>
+            {LEAD_SOURCES.map((s) => (
+              <option key={s} value={s}>
+                {LEAD_SOURCE_LABELS[s]}
+              </option>
+            ))}
+          </select>
           <div className="flex gap-1 rounded-lg border border-slate-800 bg-slate-900/50 p-1" role="group" aria-label="Quick filters">
             {(
               [
                 ["all", "All"],
                 ["followup", `Follow up today (${followUpCount})`],
                 ["trial", "Trial scheduled"],
+                ["won", "Won"],
+                ["lost", "Lost"],
               ] as const
             ).map(([k, label]) => (
               <button
@@ -398,7 +417,9 @@ export default function LeadsBoard({ leads, trainers, gymName, initialView, nowI
                           <Phone className="h-3 w-3" aria-hidden="true" /> {displayPhone(l.phone)}
                         </p>
                         <div className="flex flex-wrap gap-1 text-[10.5px]">
-                          <span className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-300">{LEAD_SOURCE_LABELS[l.source]}</span>
+                          <span className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-300">
+                            {(LEAD_SOURCE_LABELS as any)[l.source] ?? l.source}
+                          </span>
                           {l.fitnessGoal && (
                             <span className="inline-flex items-center gap-0.5 rounded bg-slate-800 px-1.5 py-0.5 text-slate-300">
                               <Target className="h-2.5 w-2.5" aria-hidden="true" /> {l.fitnessGoal}
@@ -462,7 +483,7 @@ export default function LeadsBoard({ leads, trainers, gymName, initialView, nowI
                       <div className="font-mono text-[11px] text-slate-500">{displayPhone(l.phone)}</div>
                     </td>
                     <td className="px-4 py-3 text-slate-300">{LEAD_STATUS_LABELS[l.status]}</td>
-                    <td className="px-4 py-3 text-slate-400">{LEAD_SOURCE_LABELS[l.source]}</td>
+                    <td className="px-4 py-3 text-slate-400">{(LEAD_SOURCE_LABELS as any)[l.source] ?? l.source}</td>
                     <td className="px-4 py-3 text-slate-400">{l.fitnessGoal ?? "—"}</td>
                     <td className="px-4 py-3 text-slate-400">{l.trialDate ? formatTrialDate(l.trialDate) : "—"}</td>
                     <td className="px-4 py-3 text-slate-400">{l.assignedTrainerName ?? "—"}</td>

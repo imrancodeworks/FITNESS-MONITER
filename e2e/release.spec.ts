@@ -74,9 +74,40 @@ test.describe('Release Verification', () => {
     await page.goto('/audit-log');
     await expect(page.locator('h1:has-text("Audit Trail & Activity Log")')).toBeVisible();
     await page.screenshot({ path: path.join(screenshotDir, `audit-log-${projectName}-${viewportStr}.png`), fullPage: true });
-  });
-  
 
+    // Task 4: Google Review Booster
+    await page.goto('/retention?tab=reviews');
+    await expect(page.locator('text=Google Review Booster').first()).toBeVisible();
+    await page.screenshot({ path: path.join(screenshotDir, `retention-reviews-${projectName}-${viewportStr}.png`), fullPage: true });
+
+    // Task 4: Leads CRM with Rate Card QR Poster
+    await page.goto('/leads');
+    await expect(page.locator('h1:has-text("Leads CRM")')).toBeVisible();
+    await page.screenshot({ path: path.join(screenshotDir, `leads-crm-${projectName}-${viewportStr}.png`), fullPage: true });
+  });
+
+  // Task 4: Public Digital Rate-Card & QR Lead Funnel (public, unauthenticated)
+  test('Task 4: Public rate card loads without login', async ({ page }) => {
+    await page.goto('/join/aimrix-thiruvanmiyur-aimrix');
+    await expect(page.locator('text=Unlock Membership Plans & Rates')).toBeVisible();
+    await expect(page.locator('input[name="name"]')).toBeVisible();
+    await expect(page.locator('input[name="phone"]')).toBeVisible();
+  });
+
+  // Task 4: Instagram ROI page loads when feature enabled
+  test('Task 4: Instagram ROI page loads when feature enabled', async ({ page }) => {
+    await login(page, USERS.branchManager, '/');
+    await page.goto('/settings');
+    const igCheckbox = page.locator('input#instagram_roi');
+    if (!(await igCheckbox.isChecked())) {
+      await igCheckbox.check();
+      await page.locator('button:has-text("Save Module Flags")').click();
+      await page.waitForLoadState('load');
+    }
+    await page.goto('/marketing/instagram');
+    await expect(page.locator('h2:has-text("Instagram Post / Reel Attribution")')).toBeVisible();
+    await expect(page.locator('button:has-text("Log Post / Reel")')).toBeVisible();
+  });
 
   // Receipts are printable HTML tax invoices (print → "Save as PDF"), not file downloads.
   test('Receipt opens as a printable receipt', async ({ page, request }) => {

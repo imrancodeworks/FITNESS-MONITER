@@ -477,3 +477,108 @@ export async function getRetentionTemplates(gymId: string): Promise<RetentionTem
     winback: winback?.trim() || DEFAULT_TEMPLATES.winback,
   };
 }
+
+export interface GoogleReviewMemberRow {
+  memberId: string;
+  memberDbId: string;
+  fullName: string;
+  phoneNumber: string;
+  daysActive: number;
+  planName: string | null;
+  renewalCount: number;
+}
+
+export async function getReadyForGoogleReviewMembers(
+  gymId: string,
+  page: number = 1,
+  pageSize: number = 50
+): Promise<{ rows: GoogleReviewMemberRow[]; totalCount: number; page: number; pageSize: number }> {
+  const take = Math.min(Math.max(pageSize, 1), 100);
+  const skip = (Math.max(page, 1) - 1) * take;
+  const now = new Date();
+  const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+  const whereClause = {
+    gymId,
+    isArchived: false,
+    memberships: {
+      some: {
+        gymId,
+        endDate: { gte: now },
+      },
+    },
+    retentionFollowUps: {
+      none: {
+        gymId,
+        type: "GOOGLE_REVIEW",
+      },
+    },
+    OR: [
+      { createdAt: { lte: thirtyDaysAgo } },
+      { memberships: { some: { gymId, startDate: { lte: thirtyDaysAgo } } } },
+    ],
+  };
+
+  const [totalCount, members] = await Promise.all([
+    prisma.member.count({ where: whereClause }),
+    prisma.member.findMany({
+      where: whereClause,
+      select: {
+        id: true,
+        memberId: true,
+        fullName: true,
+        phoneNumber: true,
+        createdAt: true,
+        _count: {
+          select: { memberships: true },
+        },
+        memberships: {
+          where: { gymId, endDate: { gte: now } },
+          select: {
+            startDate: true,
+            plan: { select: { name: true } },
+          },
+          orderBy: { endDate: "desc" },
+          take: 1,
+        },
+      },
+      orderBy: { createdAt: "asc" },
+      skip,
+      take,
+    }),
+  ]);
+
+  const rows: GoogleReviewMemberRow[] = members.map((m) => {
+    const activeMs = m.memberships[0];
+    const startDate = activeMs?.startDate ?? m.createdAt;
+    const daysActive = Math.max(0, Math.floor((now.getTime() - startDate.getTime()) / (24 * 60 * 60 * 1000)));
+    const totalMemberships = m._count.memberships;
+    const renewalCount = totalMemberships > 1 ? totalMemberships - 1 : 0;
+    return {
+      memberId: m.memberId,
+      memberDbId: m.id,
+      fullName: m.fullName,
+      phoneNumber: m.phoneNumber,
+      daysActive,
+      planName: activeMs?.plan?.name ?? "Active",
+      renewalCount,
+    };
+  });
+
+  return { rows, totalCount, page, pageSize: take };
+}
+
+export function buildGoogleReviewWhatsAppLink(
+  phone: string,
+  memberName: string,
+  gymName: string,
+  googleReviewUrl: string
+): string | null {
+  if (!phone || typeof phone !== "string") return null;
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length < 10) return null;
+  const national = digits.length === 10 ? `91${digits}` : digits.startsWith("91") ? digits : `91${digits}`;
+  const first = memberName.split(/\s+/)[0] ?? memberName;
+  const text = `Hi ${first}, thank you for training with us at ${gymName}! If you are enjoying your fitness journey with us, we'd appreciate your 5-star review on Google: ${googleReviewUrl} ⭐ Thank you for supporting our gym family!`;
+  return `https://wa.me/${national}?text=${encodeURIComponent(text)}`;
+}

@@ -19,21 +19,24 @@ async function housekeeping(ctx: JobContext) {
   const jobRunCutoff = new Date(ctx.now.getTime() - 90 * DAY_MS);
   const rateLimitWhere = { windowStart: { lt: dayAgo } };
   const otpWhere = { expiresAt: { lt: dayAgo } };
+  const webAuthnChallengeWhere = { expiresAt: { lt: ctx.now } };
   const jobRunWhere = { startedAt: { lt: jobRunCutoff }, status: { not: "RUNNING" } };
   if (ctx.dryRun) {
-    const [rateLimits, otps, jobRuns] = await Promise.all([
+    const [rateLimits, otps, webAuthnChallenges, jobRuns] = await Promise.all([
       prisma.rateLimit.count({ where: rateLimitWhere }),
       prisma.memberOtp.count({ where: otpWhere }),
+      prisma.webAuthnChallenge.count({ where: webAuthnChallengeWhere }),
       prisma.jobRun.count({ where: jobRunWhere }),
     ]);
-    return { wouldDelete: { rateLimits, expiredOtps: otps, oldJobRuns: jobRuns } };
+    return { wouldDelete: { rateLimits, expiredOtps: otps, expiredWebAuthnChallenges: webAuthnChallenges, oldJobRuns: jobRuns } };
   }
-  const [rateLimits, otps, jobRuns] = await Promise.all([
+  const [rateLimits, otps, webAuthnChallenges, jobRuns] = await Promise.all([
     prisma.rateLimit.deleteMany({ where: rateLimitWhere }),
     prisma.memberOtp.deleteMany({ where: otpWhere }),
+    prisma.webAuthnChallenge.deleteMany({ where: webAuthnChallengeWhere }),
     prisma.jobRun.deleteMany({ where: jobRunWhere }),
   ]);
-  return { deleted: { rateLimits: rateLimits.count, expiredOtps: otps.count, oldJobRuns: jobRuns.count } };
+  return { deleted: { rateLimits: rateLimits.count, expiredOtps: otps.count, expiredWebAuthnChallenges: webAuthnChallenges.count, oldJobRuns: jobRuns.count } };
 }
 
 /** Each step is isolated: one failing step is reported, the others still run; the job fails if any step failed. */
