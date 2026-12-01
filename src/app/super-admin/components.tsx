@@ -23,6 +23,7 @@ export function PlatformNav({ name, email }: { name: string; email: string }) {
         <nav aria-label="Platform navigation" className="flex flex-wrap items-center gap-2 text-sm">
           <Link href="/super-admin" className="rounded-lg px-3 py-2 text-white/80 hover:bg-white/10">Overview</Link>
           <Link href="/super-admin/gyms" className="rounded-lg px-3 py-2 text-white/80 hover:bg-white/10">Gyms</Link>
+          <Link href="/super-admin/demo" className="rounded-lg px-3 py-2 text-white/80 hover:bg-white/10">Demo Mode</Link>
           <Link href="/super-admin/audit" className="rounded-lg px-3 py-2 text-white/80 hover:bg-white/10">Audit trail</Link>
         </nav>
         <div className="hidden items-center gap-3 lg:flex">

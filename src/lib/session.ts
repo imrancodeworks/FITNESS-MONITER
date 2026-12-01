@@ -18,7 +18,10 @@ export interface SessionPayload {
   /** User.sessionVersion at sign-in; a mismatch means the session was revoked. */
   sv: number;
   expires: string;
+  isDemoPreview?: boolean;
 }
+
+export const DEMO_PREVIEW_TTL_SECONDS = 30 * 60;
 
 export function sessionCookieOptions(expires: Date) {
   return {
@@ -40,6 +43,20 @@ export async function encrypt(payload: Record<string, unknown>) {
     .sign(sessionKey());
 }
 
+/** Creates a standard gym session with a short, explicit demo-preview claim. */
+export async function createDemoSessionToken(userId: string, role: string, sessionVersion: number, now = new Date()) {
+  const expiresAt = new Date(now.getTime() + DEMO_PREVIEW_TTL_SECONDS * 1000);
+  const nowSeconds = Math.floor(now.getTime() / 1000);
+  const token = await new SignJWT({ userId, role, sv: sessionVersion, expires: expiresAt.toISOString(), isDemoPreview: true })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuer(ISSUER)
+    .setAudience(AUDIENCE)
+    .setIssuedAt(nowSeconds)
+    .setExpirationTime(nowSeconds + DEMO_PREVIEW_TTL_SECONDS)
+    .sign(sessionKey());
+  return { token, expiresAt };
+}
+
 /** Verifies signature, expiry, issuer and audience. Throws on any failure. */
 export async function decrypt(input: string): Promise<SessionPayload> {
   const { payload } = await jwtVerify(input, sessionKey(), {
@@ -53,6 +70,7 @@ export async function decrypt(input: string): Promise<SessionPayload> {
     role: payload.role,
     sv: typeof payload.sv === "number" ? payload.sv : -1,
     expires: String(payload.expires ?? ""),
+    ...(payload.isDemoPreview === true ? { isDemoPreview: true } : {}),
   };
 }
 

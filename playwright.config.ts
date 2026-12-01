@@ -39,6 +39,8 @@ export default defineConfig({
     { name: 'Super Admin mobile 390', use: { viewport: { width: 390, height: 844 }, isMobile: true }, testMatch: /super-admin\.spec\.ts$/ },
     { name: 'Step 3 desktop', use: { viewport: { width: 1440, height: 900 } }, testMatch: /step3-lockdown\.spec\.ts$/ },
     { name: 'Step 3 mobile 390', use: { viewport: { width: 390, height: 844 }, isMobile: true }, testMatch: /step3-lockdown\.spec\.ts$/ },
+    { name: 'Step 4 desktop', use: { viewport: { width: 1440, height: 900 } }, testMatch: /step4-demo-mode\.spec\.ts$/ },
+    { name: 'Step 4 mobile 390', use: { viewport: { width: 390, height: 844 }, isMobile: true }, testMatch: /step4-demo-mode\.spec\.ts$/ },
   ],
   webServer: {
     command: 'node scripts/start-e2e-server.cjs',

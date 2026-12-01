@@ -22,6 +22,8 @@ export async function readPlatformJson(request: Request): Promise<unknown | null
 
 export function platformApiError(error: unknown, fallback = "Request could not be completed."): NextResponse {
   const message = error instanceof Error ? error.message : "";
+  const status = typeof error === "object" && error !== null && "status" in error && typeof error.status === "number" ? error.status : undefined;
+  if (status) return NextResponse.json({ ok: false, error: message || fallback }, { status, headers: { "Cache-Control": "no-store" } });
   if (/not found|already in use|valid|future|expiry|must be|unknown feature|reason/i.test(message)) {
     return NextResponse.json({ ok: false, error: message }, { status: 400, headers: { "Cache-Control": "no-store" } });
   }

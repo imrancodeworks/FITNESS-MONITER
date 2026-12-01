@@ -50,6 +50,7 @@ export interface StaffContext {
   trainerId: string | null;
   /** New account / admin reset: must choose a new password before using the app. */
   mustChangePassword: boolean;
+  isDemoPreview: boolean;
 }
 
 /**
@@ -77,6 +78,10 @@ export const getStaffContext = cache(async (): Promise<StaffContext | null> => {
   });
   // Deactivated staff lose access immediately, even with a still-valid cookie.
   if (!user || !user.isActive) return null;
+  if (session.isDemoPreview) {
+    const demoGym = await prisma.gym.findUnique({ where: { id: user.gymId }, select: { isDemo: true } });
+    if (!demoGym?.isDemo || !["BRANCH_MANAGER", "FRONT_DESK", "TRAINER"].includes(user.role)) return null;
+  }
   // Password change/reset or role change bumps sessionVersion: older tokens are revoked.
   if (session.sv !== user.sessionVersion) return null;
 
@@ -102,6 +107,7 @@ export const getStaffContext = cache(async (): Promise<StaffContext | null> => {
     organizationId: user.organizationId,
     trainerId: user.trainerId,
     mustChangePassword: user.mustChangePassword,
+    isDemoPreview: session.isDemoPreview === true,
   };
 });
 

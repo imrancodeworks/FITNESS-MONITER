@@ -108,6 +108,12 @@
   color-scheme: dark;
 }
 
+.demo-sandbox-ribbon {
+  background-color: #FFC300;
+  color: #18232E;
+  border-color: #FFC300;
+}
+
 @layer base {
   * {
     border-color: var(--border);
