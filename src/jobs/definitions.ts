@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { istDateKey } from "@/lib/ist-date";
+import { istAddDays, istDateKey } from "@/lib/ist-date";
 import { IST_OFFSET_MINUTES } from "@/lib/time";
 import { retryFailedDeviceCommands, sweepAccessStatus } from "@/jobs/access-sweep";
 import { runReminders } from "@/jobs/reminders";
@@ -39,6 +39,49 @@ async function housekeeping(ctx: JobContext) {
   return { deleted: { rateLimits: rateLimits.count, expiredOtps: otps.count, expiredWebAuthnChallenges: webAuthnChallenges.count, oldJobRuns: jobRuns.count } };
 }
 
+/** Idempotent, bounded subscription lifecycle sweep with a platform audit record per transition. */
+async function subscriptionLifecycle(ctx: JobContext) {
+  let graceCount = 0;
+  let suspendedCount = 0;
+  if (ctx.dryRun) {
+    const [enteringGrace, expiringGrace] = await Promise.all([
+      prisma.gym.count({ where: { subscriptionStatus: { in: ["ACTIVE", "TRIAL"] }, subscriptionEndsAt: { lte: ctx.now } } }),
+      prisma.gym.count({ where: { subscriptionStatus: "GRACE", graceEndsAt: { lte: ctx.now } } }),
+    ]);
+    return { wouldEnterGrace: enteringGrace, wouldSuspend: expiringGrace, dryRun: true };
+  }
+  const batchSize = 100;
+  while (true) {
+    const rows = await prisma.gym.findMany({ where: { subscriptionStatus: { in: ["ACTIVE", "TRIAL"] }, subscriptionEndsAt: { lte: ctx.now } }, orderBy: { id: "asc" }, take: batchSize, select: { id: true, subscriptionEndsAt: true } });
+    if (!rows.length) break;
+    if (!ctx.dryRun) await prisma.$transaction(async (tx) => {
+      const audit: { actorEmail: string; action: string; targetGymId: string; beforeJson: object; afterJson: object }[] = [];
+      for (const row of rows) {
+        const result = await tx.gym.updateMany({ where: { id: row.id, subscriptionStatus: { in: ["ACTIVE", "TRIAL"] }, subscriptionEndsAt: { lte: ctx.now } }, data: { subscriptionStatus: "GRACE", graceEndsAt: row.subscriptionEndsAt ? istAddDays(row.subscriptionEndsAt, 5) : istAddDays(ctx.now, 5) } });
+        if (result.count) audit.push({ actorEmail: "system:daily-maintenance", action: "SUBSCRIPTION_ENTERED_GRACE", targetGymId: row.id, beforeJson: { status: "ACTIVE_OR_TRIAL" }, afterJson: { status: "GRACE" } });
+      }
+      if (audit.length) await tx.platformAuditLog.createMany({ data: audit });
+      graceCount += audit.length;
+    });
+    if (rows.length < batchSize) break;
+  }
+  while (true) {
+    const rows = await prisma.gym.findMany({ where: { subscriptionStatus: "GRACE", graceEndsAt: { lte: ctx.now } }, orderBy: { id: "asc" }, take: batchSize, select: { id: true } });
+    if (!rows.length) break;
+    if (!ctx.dryRun) await prisma.$transaction(async (tx) => {
+      const audit: { actorEmail: string; action: string; targetGymId: string; beforeJson: object; afterJson: object }[] = [];
+      for (const row of rows) {
+        const result = await tx.gym.updateMany({ where: { id: row.id, subscriptionStatus: "GRACE", graceEndsAt: { lte: ctx.now } }, data: { subscriptionStatus: "SUSPENDED" } });
+        if (result.count) audit.push({ actorEmail: "system:daily-maintenance", action: "SUBSCRIPTION_SUSPENDED", targetGymId: row.id, beforeJson: { status: "GRACE" }, afterJson: { status: "SUSPENDED" } });
+      }
+      if (audit.length) await tx.platformAuditLog.createMany({ data: audit });
+      suspendedCount += audit.length;
+    });
+    if (rows.length < batchSize) break;
+  }
+  return { enteredGrace: graceCount, suspended: suspendedCount, dryRun: ctx.dryRun };
+}
+
 /** Each step is isolated: one failing step is reported, the others still run; the job fails if any step failed. */
 async function steps(ctx: JobContext, list: [string, (c: JobContext) => Promise<unknown>][]) {
   const out: Record<string, unknown> = {};
@@ -56,12 +99,13 @@ async function steps(ctx: JobContext, list: [string, (c: JobContext) => Promise<
 }
 
 export const JOBS = {
-  /** Once per IST day (schedule ~00:05 IST): expiry lock-out sweep, reminders (gated), housekeeping. */
+  /** Once per IST day (schedule ~00:05 IST): subscription and access expiry, reminders, housekeeping. */
   "daily-maintenance": {
     runKey: (now: Date) => istDateKey(now),
     run: (ctx: JobContext) =>
       steps(ctx, [
         ["accessStatus", sweepAccessStatus],
+        ["subscriptionLifecycle", subscriptionLifecycle],
         ["reminders", runReminders],
         ["housekeeping", housekeeping],
       ]),

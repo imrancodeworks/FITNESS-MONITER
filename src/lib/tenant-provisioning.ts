@@ -3,22 +3,18 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { writeAudit } from "@/lib/audit";
 import { FEATURE_FLAGS } from "@/lib/feature-flags";
+import { defaultFeatureSettings, PLAN_CATALOG } from "@/lib/plan-catalog";
+import { istAddDays, istEndOfDay, istStartOfDay } from "@/lib/ist-date";
 
 export type TenantTier = "starter" | "pro" | "enterprise";
 export type TenantInput = { name: string; slug: string; ownerEmail: string; ownerName: string; tier: TenantTier; password: string };
 type Db = PrismaClient | Prisma.TransactionClient;
 
-const STARTER: Record<(typeof FEATURE_FLAGS)[number], boolean> = {
-  multi_branch_hq: false, member_app_otp: false, trainer_payroll: false, biometric_sync: false,
-  leads_board: true, retention_radar: true, cash_drawer_close: true, mobile_fingerprint_checkin: false,
-  public_rate_card: true, referral_program: true, instagram_roi: false, diet_plans: false,
-  beginner_onboarding: false, micro_pos: false, amenity_credits: false, slot_booking: false, profit_loss_erp: true,
-};
 export function featureDefaultsForTier(tier: TenantTier): Record<(typeof FEATURE_FLAGS)[number], boolean> {
-  if (tier === "starter") return { ...STARTER };
-  if (tier === "pro") return { ...STARTER, member_app_otp: true, trainer_payroll: true, biometric_sync: true, beginner_onboarding: true, micro_pos: true, amenity_credits: true, slot_booking: true };
-  return { ...featureDefaultsForTier("pro"), multi_branch_hq: true, instagram_roi: true, diet_plans: true };
+  return defaultFeatureSettings(tier === "starter" ? "STARTER" : tier === "pro" ? "GROWTH_PRO" : "ENTERPRISE");
 }
+
+function planTier(tier: TenantTier) { return tier === "starter" ? "STARTER" as const : tier === "pro" ? "GROWTH_PRO" as const : "ENTERPRISE" as const; }
 
 export function validateTenantInput(input: TenantInput): TenantInput {
   const value = { ...input, name: input.name.trim(), slug: input.slug.trim().toLowerCase(), ownerEmail: input.ownerEmail.trim().toLowerCase(), ownerName: input.ownerName.trim() };
@@ -41,7 +37,11 @@ export async function provisionTenantInTransaction(db: Db, input: TenantInput, p
     if (bySlug && byEmail?.gymId === bySlug.id && byEmail.role === "BRANCH_MANAGER") return { created: false, gymId: bySlug.id, name: bySlug.name };
     throw new Error("Gym slug or owner email is already in use by a different account.");
   }
-  const gym = await db.gym.create({ data: { name: data.name, slug: data.slug, email: data.ownerEmail } });
+  const selectedTier = planTier(data.tier);
+  const startsAt = istStartOfDay(new Date());
+  const trialEndsAt = istEndOfDay(istAddDays(startsAt, 13));
+  const limits = PLAN_CATALOG[selectedTier];
+  const gym = await db.gym.create({ data: { name: data.name, slug: data.slug, email: data.ownerEmail, planTier: selectedTier, subscriptionStatus: "TRIAL", subscriptionStartsAt: startsAt, subscriptionEndsAt: trialEndsAt, graceEndsAt: istEndOfDay(istAddDays(trialEndsAt, 5)), maxActiveMembers: limits.maxActiveMembers, maxStaffUsers: limits.maxStaffUsers, featureOverridesJson: {} } });
   await db.user.create({ data: { gymId: gym.id, name: data.ownerName, email: data.ownerEmail, password: passwordHash, role: "BRANCH_MANAGER", mustChangePassword: true } });
   const planRows = [
     { name: "Monthly", durationMonths: 1, durationDays: null, durationUnit: "MONTHS", order: 1 },

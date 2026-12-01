@@ -33,6 +33,8 @@ export const SETTING_KEYS = [
   "retention_template_winback",
   "cash_drawer_close",
   "mask_member_phones_for_staff",
+  "phone_masking",
+  "audit_log_viewer",
   "mobile_fingerprint_checkin",
   "public_rate_card",
   "referral_program",

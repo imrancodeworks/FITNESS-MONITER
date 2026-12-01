@@ -78,12 +78,13 @@ describe("Final Day-1 Onboarding & Launch Polish", () => {
     const gymCount = await prisma.gym.count(); const userCount = await prisma.user.count(); const settingCount = await prisma.setting.count();
     const dryRun = await provisionTenant(input, { dryRun: true });
     assert.equal(dryRun.dryRun, true); assert.equal(await prisma.gym.count(), gymCount); assert.equal(await prisma.user.count(), userCount); assert.equal(await prisma.setting.count(), settingCount);
-    assert.equal(featureDefaultsForTier("starter").cash_drawer_close, true); assert.equal(featureDefaultsForTier("starter").micro_pos, false);
+    assert.equal(featureDefaultsForTier("starter").cash_drawer_close, false); assert.equal(featureDefaultsForTier("starter").leads_board, true); assert.equal(featureDefaultsForTier("starter").micro_pos, false);
     await assert.rejects(prisma.$transaction(async (tx) => {
       const result = await provisionTenantInTransaction(tx, input, "bcrypt-hash-test");
       assert.equal(result.created, true);
       const gym = await tx.gym.findUniqueOrThrow({ where: { id: result.gymId }, include: { users: true, membershipPlans: true, settings: true } });
       assert.equal(gym.users[0].role, "BRANCH_MANAGER"); assert.equal(gym.users[0].mustChangePassword, true); assert.equal(gym.membershipPlans.length, 5);
+      assert.equal(gym.planTier, "STARTER"); assert.equal(gym.maxActiveMembers, 250); assert.equal(gym.maxStaffUsers, 3); assert.equal(gym.subscriptionStatus, "TRIAL");
       assert.equal(gym.settings.find((setting) => setting.key === "micro_pos")?.value, "false");
       assert.equal(await tx.auditLog.count({ where: { gymId: gym.id, action: "GYM_PROVISIONED" } }), 1);
       const replay = await provisionTenantInTransaction(tx, input, "another-hash"); assert.equal(replay.created, false); assert.equal(replay.gymId, result.gymId);

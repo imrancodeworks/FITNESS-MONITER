@@ -33,24 +33,35 @@ model Organization {
 }
 
 model Gym {
-  id              String        @id @default(uuid())
-  organizationId  String?
-  organization    Organization? @relation(fields: [organizationId], references: [id])
-  branchCode      String? // e.g. "KNY-01"
-  isActive        Boolean       @default(true)
-  name            String
-  slug            String?       @unique
-  phone           String?
-  email           String?
-  address         String?
-  city            String?
-  state           String?
-  pincode         String?
-  gstin           String? // 15-char Indian GST Identification Number
-  upiId           String        @default("") // VPA for desk collections, e.g. fitzone@okaxis
-  upiMerchantName String        @default("") // Payee name shown in UPI apps
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  id                   String             @id @default(uuid())
+  organizationId       String?
+  organization         Organization?      @relation(fields: [organizationId], references: [id])
+  branchCode           String? // e.g. "KNY-01"
+  isActive             Boolean            @default(true)
+  name                 String
+  slug                 String?            @unique
+  phone                String?
+  email                String?
+  address              String?
+  city                 String?
+  state                String?
+  pincode              String?
+  gstin                String? // 15-char Indian GST Identification Number
+  upiId                String             @default("") // VPA for desk collections, e.g. fitzone@okaxis
+  upiMerchantName      String             @default("") // Payee name shown in UPI apps
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  planTier             PlanTier           @default(STARTER)
+  subscriptionStatus   SubscriptionStatus @default(TRIAL)
+  subscriptionStartsAt DateTime           @default(now())
+  subscriptionEndsAt   DateTime?
+  graceEndsAt          DateTime?
+  maxActiveMembers     Int?               @default(250)
+  maxStaffUsers        Int?               @default(3)
+  featureOverridesJson Json               @default("{}")
+  isDemo               Boolean            @default(false)
+  billingNotes         String?
+  lastRenewedAt        DateTime?
 
   users                User[]
   members              Member[]
@@ -84,6 +95,22 @@ model Gym {
   expenses             GymExpense[]
 
   @@index([organizationId])
+  @@index([subscriptionStatus, subscriptionEndsAt])
+  @@index([planTier, subscriptionStatus])
+  @@index([isDemo])
+}
+
+enum PlanTier {
+  STARTER
+  GROWTH_PRO
+  ENTERPRISE
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  GRACE
+  SUSPENDED
 }
 
 enum PaymentMode {
@@ -428,6 +455,42 @@ model AuditLog {
   @@index([gymId, createdAt])
   @@index([memberId, createdAt])
   @@index([createdAt])
+}
+
+/// Platform-level operator account; deliberately isolated from gym User credentials.
+model PlatformAdmin {
+  id                  String    @id @default(uuid())
+  email               String    @unique
+  name                String
+  passwordHash        String
+  totpSecretEncrypted String?
+  totpEnabled         Boolean   @default(false)
+  sessionVersion      Int       @default(1)
+  isActive            Boolean   @default(true)
+  lastLoginAt         DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  auditLogs PlatformAuditLog[]
+}
+
+/// Append-only platform actions, independent from tenant AuditLog and User rows.
+model PlatformAuditLog {
+  id          String         @id @default(uuid())
+  adminId     String?
+  admin       PlatformAdmin? @relation(fields: [adminId], references: [id], onDelete: Restrict)
+  actorEmail  String
+  action      String
+  targetGymId String?
+  ipAddress   String?
+  beforeJson  Json?
+  afterJson   Json?
+  createdAt   DateTime       @default(now())
+
+  @@index([createdAt])
+  @@index([adminId, createdAt])
+  @@index([targetGymId, createdAt])
+  @@index([action, createdAt])
 }
 
 model Attendance {

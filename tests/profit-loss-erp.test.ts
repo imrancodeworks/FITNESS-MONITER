@@ -50,7 +50,7 @@ describe("Monthly Profit & Loss ERP", () => {
     assert.equal(can("FRONT_DESK", "finance.view"), false); assert.equal(can("TRAINER", "finance.view"), false);
     const suffix = randomUUID();
     await prisma.$transaction(async (tx) => {
-      const gym = await tx.gym.create({ data: { name: "P&L flag fixture", slug: `plflag-${suffix}` }, select: { id: true } });
+      const gym = await tx.gym.create({ data: { name: "P&L flag fixture", slug: `plflag-${suffix}`, planTier: "GROWTH_PRO", subscriptionStatus: "ACTIVE" }, select: { id: true } });
       assert.equal(await isFeatureEnabled(gym.id, "profit_loss_erp", tx), true);
       await tx.setting.create({ data: { gymId: gym.id, key: "profit_loss_erp", value: "false" }, select: { id: true } });
       assert.equal(await isFeatureEnabled(gym.id, "profit_loss_erp", tx), false);
