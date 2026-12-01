@@ -1,0 +1,22 @@
+import { z } from "zod";
+import { FEATURE_FLAGS } from "@/lib/plan-catalog";
+
+export const CreatePlatformGymSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  slug: z.string().trim().toLowerCase().regex(/^[a-z0-9](?:[a-z0-9-]{1,60}[a-z0-9])$/),
+  ownerEmail: z.string().trim().email().max(254),
+  ownerName: z.string().trim().min(2).max(100),
+  password: z.string().min(12).max(200),
+  planTier: z.enum(["STARTER", "GROWTH_PRO", "ENTERPRISE"]),
+  status: z.enum(["TRIAL", "ACTIVE"]),
+  endsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+}).strict();
+
+export const PlatformGymMutationSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("extend"), days: z.union([z.literal(30), z.literal(90), z.literal(365)]) }).strict(),
+  z.object({ action: z.literal("extend-custom"), endsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict(),
+  z.object({ action: z.literal("tier"), planTier: z.enum(["STARTER", "GROWTH_PRO", "ENTERPRISE"]) }).strict(),
+  z.object({ action: z.literal("suspend"), reason: z.string().trim().min(4).max(1000) }).strict(),
+  z.object({ action: z.literal("reactivate"), reason: z.string().trim().min(4).max(1000) }).strict(),
+  z.object({ action: z.literal("override"), featureKey: z.enum(FEATURE_FLAGS), enabled: z.boolean().nullable() }).strict(),
+]);

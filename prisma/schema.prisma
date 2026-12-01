@@ -95,6 +95,8 @@ model Gym {
   expenses             GymExpense[]
 
   @@index([organizationId])
+  @@index([name(ops: raw("text_pattern_ops"))], map: "Gym_name_pattern_idx")
+  @@index([slug(ops: raw("text_pattern_ops"))], map: "Gym_slug_pattern_idx")
   @@index([subscriptionStatus, subscriptionEndsAt])
   @@index([planTier, subscriptionStatus])
   @@index([isDemo])

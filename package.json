@@ -15,6 +15,7 @@
     "job:daily-maintenance": "tsx scripts/jobs/run-job.ts daily-maintenance",
     "job:biometric-sync": "tsx scripts/jobs/run-job.ts biometric-sync",
     "tenant:create": "tsx scripts/onboard-gym.ts",
+    "platform:create-admin": "tsx scripts/create-platform-admin.ts",
     "test:e2e": "playwright test",
     "test:security": "tsx --test tests/**/*.test.ts",
     "test:scale": "tsx scripts/benchmark-scale.ts"

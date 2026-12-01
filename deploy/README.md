@@ -1,6 +1,6 @@
 # Gym CRM — Production VPS Deployment
 
-This procedure targets Ubuntu 22.04/24.04, Node.js 20 or 22, PostgreSQL 15/16, Nginx TLS, and the Next.js standalone server. Seventeen ordered Prisma migrations are in `prisma/migrations/`.
+This procedure targets Ubuntu 22.04/24.04, Node.js 20 or 22, PostgreSQL 15/16, Nginx TLS, and the Next.js standalone server. Nineteen ordered Prisma migrations are in `prisma/migrations/`.
 
 ## Install and configure
 
@@ -18,6 +18,7 @@ NODE_ENV=production
 PORT=3060
 HOSTNAME=127.0.0.1
 CRON_SECRET=<random secret for cron endpoints>
+PLATFORM_ADMIN_SECRET=<separate random secret of at least 32 characters>
 TRUSTED_PROXY_HOPS=1
 ```
 
@@ -40,6 +41,10 @@ npm run build
 `npm run build` invokes `postbuild`, which copies `.next/static` and `public` into `.next/standalone`. Run `.next/standalone/server.js` with the environment above. Keep `prisma/`, migrations, and workspace dependencies available for migrations and `tsx` jobs. Put Nginx in front, proxy to `127.0.0.1:3060`, enable TLS, and allow only required ports.
 
 ## Process supervision
+
+### Platform operator access
+
+Set a dedicated `PLATFORM_ADMIN_SECRET`; never reuse `SESSION_SECRET`. Optionally set `SUPER_ADMIN_ALLOWED_IPS` to comma-separated operator source IPs or configure `SUPER_ADMIN_ACCESS_HEADER` with a header that Nginx overwrites from the trusted Cloudflare Access identity. The application returns 404 when a configured perimeter check fails. For Cloudflare Access, require MFA, include `/super-admin/*` (including `/super-admin/api/*`) in the protected path policy, and firewall the origin so clients cannot bypass the proxy. Bootstrap the first operator once using `npm run platform:create-admin -- --email admin@example.com --name "Platform Admin"`; securely save the printed TOTP setup URI in an authenticator, then remove any bootstrap password from the service environment.
 
 Provided configs are `deploy/systemd/gym-crm-web.service` and `deploy/ecosystem.config.cjs`:
 

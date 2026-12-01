@@ -42,6 +42,11 @@ export function sessionSecret(): string {
   return readSecret("SESSION_SECRET");
 }
 
+/** Separate signing key for platform-admin JWTs; never derived from gym sessions. */
+export function platformAdminSecret(): string {
+  return readSecret("PLATFORM_ADMIN_SECRET");
+}
+
 /** Key material for signed public links / derived keys (RECEIPT_LINK_SECRET, else SESSION_SECRET). */
 export function signingSecret(): string {
   return process.env.RECEIPT_LINK_SECRET?.trim() ? readSecret("RECEIPT_LINK_SECRET") : sessionSecret();
@@ -59,5 +64,6 @@ export function webauthnOrigin(): string {
 export function validateServerEnv(): void {
   sessionSecret();
   signingSecret();
+  if (isProduction()) platformAdminSecret();
   if (!process.env.DATABASE_URL?.trim()) throw new EnvError("DATABASE_URL is not set.");
 }

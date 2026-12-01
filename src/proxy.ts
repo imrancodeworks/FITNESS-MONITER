@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { decrypt, SESSION_COOKIE } from '@/lib/session';
+import { PLATFORM_ADMIN_COOKIE, verifyPlatformToken } from '@/lib/platform-session';
+import { platformPerimeterAllows } from '@/lib/platform-perimeter';
 
 // NOTE: this proxy is only a convenience redirect to /login. It is NOT the
 // security boundary — every page, Server Action and Route Handler re-checks
@@ -41,6 +43,27 @@ function isSelfAuthenticated(pathname: string): boolean {
 }
 
 export default async function proxy(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
+  if (pathname.startsWith('/super-admin')) {
+    if (!platformPerimeterAllows(request.headers)) {
+      return new NextResponse('Not Found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+    }
+    const isLoginRoute = pathname === '/super-admin/login' || pathname === '/super-admin/api/login';
+    if (isLoginRoute) return NextResponse.next();
+
+    // Only the isolated platform cookie is considered here. Gym cookies are not
+    // parsed or accepted anywhere under this URL space.
+    const platformToken = request.cookies.get(PLATFORM_ADMIN_COOKIE)?.value;
+    const validPlatformToken = platformToken ? await verifyPlatformToken(platformToken) : null;
+    if (!validPlatformToken) {
+      if (pathname.startsWith('/super-admin/api/')) {
+        return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
+      }
+      return NextResponse.redirect(new URL('/super-admin/login', request.url));
+    }
+    return NextResponse.next();
+  }
+
   if (isSelfAuthenticated(request.nextUrl.pathname)) {
     return NextResponse.next();
   }

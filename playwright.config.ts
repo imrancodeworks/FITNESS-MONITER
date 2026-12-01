@@ -1,5 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
+const testPort = process.env.PLAYWRIGHT_PORT || '3060';
+
 const responsiveViewports = [
   { name: 'Small mobile', viewport: { width: 320, height: 640 }, isMobile: true },
   { name: 'Mobile 360', viewport: { width: 360, height: 800 }, isMobile: true },
@@ -22,7 +24,7 @@ export default defineConfig({
   workers: 1,
   reporter: 'line',
   use: {
-    baseURL: 'http://localhost:3060',
+    baseURL: `http://localhost:${testPort}`,
     trace: 'on-first-retry',
   },
   projects: [
@@ -33,10 +35,12 @@ export default defineConfig({
     })),
     { name: 'Business desktop', use: { viewport: { width: 1440, height: 900 } }, testMatch: /business-suites\.spec\.ts$/ },
     { name: 'Business mobile 390', use: { viewport: { width: 390, height: 844 }, isMobile: true }, testMatch: /business-suites\.spec\.ts$/ },
+    { name: 'Super Admin desktop', use: { viewport: { width: 1440, height: 900 } }, testMatch: /super-admin\.spec\.ts$/ },
+    { name: 'Super Admin mobile 390', use: { viewport: { width: 390, height: 844 }, isMobile: true }, testMatch: /super-admin\.spec\.ts$/ },
   ],
   webServer: {
     command: 'node scripts/start-e2e-server.cjs',
-    url: 'http://localhost:3060',
+    url: `http://localhost:${testPort}`,
     reuseExistingServer: !process.env.CI,
     gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
   },
