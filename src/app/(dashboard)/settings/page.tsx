@@ -18,6 +18,14 @@ import { requirePageCapability } from "@/lib/auth-guard";
 import { getGymSettings } from "@/lib/gym-settings";
 import { DEFAULT_TEMPLATES } from "@/lib/retention";
 import Link from "next/link";
+import { ENTERPRISE_FEATURES, GROWTH_PRO_FEATURES, resolveEntitledFeatures, type FeatureFlag } from "@/lib/plan-catalog";
+
+const FEATURE_LABELS: Record<FeatureFlag, string> = {
+  leads_board: "Leads CRM", retention_radar: "Retention Radar", public_rate_card: "Public Rate Card", referral_program: "Referral Program", instagram_roi: "Instagram ROI",
+  cash_drawer_close: "Cash Drawer Close", phone_masking: "Staff Phone Masking", audit_log_viewer: "Audit Log Viewer", profit_loss_erp: "Profit & Loss ERP", biometric_sync: "Biometric Device Sync",
+  mobile_fingerprint_checkin: "Mobile Fingerprint Check-In", diet_plans: "Member Diet Plans", beginner_onboarding: "30-Day Onboarding", micro_pos: "Micro-POS", multi_branch_hq: "Multi-Branch HQ",
+  trainer_payroll: "Trainer Payroll", member_app_otp: "Member App OTP", amenity_credits: "Amenity Credits", slot_booking: "Slot Booking",
+};
 
 export default async function SettingsPage() {
   await connection();
@@ -26,8 +34,14 @@ export default async function SettingsPage() {
 
   const [settings, plans] = await Promise.all([
     getGymSettings(gym.id),
-    prisma.membershipPlan.findMany({ where: { gymId: gym.id }, orderBy: { durationMonths: 'asc' } })
+    prisma.membershipPlan.findMany({ where: { gymId: gym.id }, orderBy: { durationMonths: 'asc' }, take: 100 })
   ]);
+  const entitledFeatures = resolveEntitledFeatures(gym.planTier, gym.featureOverridesJson);
+  const featureGroups: Array<{ title: string; keys: readonly FeatureFlag[] }> = [
+    { title: "Starter", keys: ["leads_board"] },
+    { title: "Growth Pro", keys: GROWTH_PRO_FEATURES.filter((key) => key !== "leads_board") },
+    { title: "Enterprise", keys: ENTERPRISE_FEATURES },
+  ];
   
   return (
     <div className="space-y-8 max-w-5xl mx-auto">
@@ -146,58 +160,23 @@ export default async function SettingsPage() {
             <div className="p-6 border-b border-border/50">
               <h2 className="text-xl font-semibold">Module Feature Flags</h2>
             </div>
-            <form action={updateFeatureSettings} className="p-6 space-y-4">
-              <div className="space-y-3">
-                <div className="flex items-center space-x-2">
-                  <input type="checkbox" id="multi_branch_hq" name="multi_branch_hq" value="true" defaultChecked={settings.multi_branch_hq !== 'false'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
-                  <label htmlFor="multi_branch_hq" className="text-sm font-medium">Multi-Branch HQ Dashboard</label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <input type="checkbox" id="member_app_otp" name="member_app_otp" value="true" defaultChecked={settings.member_app_otp !== 'false'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
-                  <label htmlFor="member_app_otp" className="text-sm font-medium">Member App &amp; WhatsApp OTP</label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <input type="checkbox" id="trainer_payroll" name="trainer_payroll" value="true" defaultChecked={settings.trainer_payroll !== 'false'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
-                  <label htmlFor="trainer_payroll" className="text-sm font-medium">Trainer Payroll &amp; Commissions</label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <input type="checkbox" id="biometric_sync" name="biometric_sync" value="true" defaultChecked={settings.biometric_sync !== 'false'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
-                  <label htmlFor="biometric_sync" className="text-sm font-medium">Biometric Turnstile Sync (ADMS)</label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <input type="checkbox" id="leads_board" name="leads_board" value="true" defaultChecked={settings.leads_board !== 'false'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
-                  <label htmlFor="leads_board" className="text-sm font-medium">Leads Kanban CRM Board</label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <input type="checkbox" id="retention_radar" name="retention_radar" value="true" defaultChecked={settings.retention_radar !== 'false'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
-                  <label htmlFor="retention_radar" className="text-sm font-medium">Retention &amp; Revenue-Leak Radar</label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <input type="checkbox" id="cash_drawer_close" name="cash_drawer_close" value="true" defaultChecked={settings.cash_drawer_close !== 'false'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
-                  <label htmlFor="cash_drawer_close" className="text-sm font-medium">Cash Drawer Shift Close</label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <input type="checkbox" id="mask_member_phones_for_staff" name="mask_member_phones_for_staff" value="true" defaultChecked={settings.mask_member_phones_for_staff === 'true'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
-                  <label htmlFor="mask_member_phones_for_staff" className="text-sm font-medium">Anti-Poaching: Mask Member Phones for Front Desk &amp; Trainers</label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <input type="checkbox" id="mobile_fingerprint_checkin" name="mobile_fingerprint_checkin" value="true" defaultChecked={settings.mobile_fingerprint_checkin === 'true'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
-                  <label htmlFor="mobile_fingerprint_checkin" className="text-sm font-medium">Mobile WebAuthn Fingerprint Check-In</label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <input type="checkbox" id="public_rate_card" name="public_rate_card" value="true" defaultChecked={settings.public_rate_card !== 'false'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
-                  <label htmlFor="public_rate_card" className="text-sm font-medium">Public Digital Rate-Card &amp; QR Walk-In Lead Capture (/join/...)</label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <input type="checkbox" id="referral_program" name="referral_program" value="true" defaultChecked={settings.referral_program !== 'false'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
-                  <label htmlFor="referral_program" className="text-sm font-medium">Member Referral Program Tracker</label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <input type="checkbox" id="instagram_roi" name="instagram_roi" value="true" defaultChecked={settings.instagram_roi === 'true'} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600" />
-                  <label htmlFor="instagram_roi" className="text-sm font-medium">Instagram Post &amp; Reel ROI Attribution (/marketing/instagram)</label>
-                </div>
-                {([['diet_plans','Member Diet Plans'],['beginner_onboarding','First 30-Day Onboarding'],['micro_pos','Counter Micro-POS'],['amenity_credits','Amenity Credits'],['slot_booking','Slot Booking & Ladies-Only Access'],['profit_loss_erp','Monthly Profit & Loss ERP']] as const).map(([key,label])=><div key={key} className="flex items-center space-x-2"><input type="checkbox" id={key} name={key} value="true" defaultChecked={settings[key] === 'true' || (key === 'profit_loss_erp' && settings[key] !== 'false')} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600"/><label htmlFor={key} className="text-sm font-medium">{label}</label></div>)}
-              </div>
+            <form action={updateFeatureSettings} className="p-6 space-y-6">
+              {featureGroups.map((group) => <fieldset key={group.title} className="space-y-3 rounded-xl border border-border p-4">
+                <legend className="px-2 font-semibold">{group.title}</legend>
+                {group.keys.map((key) => {
+                  const inputName = key === "phone_masking" ? "mask_member_phones_for_staff" : key;
+                  const override = gym.featureOverridesJson && typeof gym.featureOverridesJson === "object" && !Array.isArray(gym.featureOverridesJson) ? (gym.featureOverridesJson as Record<string, unknown>)[key] : undefined;
+                  const setting = settings[inputName as keyof typeof settings];
+                  const checked = key === "phone_masking" ? setting === "true" : ["instagram_roi", "biometric_sync", "mobile_fingerprint_checkin", "diet_plans", "beginner_onboarding", "micro_pos", "amenity_credits", "slot_booking"].includes(key) ? setting === "true" : setting !== "false" && setting !== "0" && setting !== "disabled";
+                  const entitled = entitledFeatures[key];
+                  return <div key={key} className="flex flex-wrap items-center gap-3">
+                    <input type="checkbox" id={key} name={inputName} value="true" defaultChecked={checked} disabled={!entitled} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600 disabled:opacity-50" />
+                    <label htmlFor={key} className="text-sm font-medium">{FEATURE_LABELS[key]}</label>
+                    {!entitled && <span className="rounded-full bg-[#FFC300]/10 px-2.5 py-1 text-xs font-semibold text-[#8a6200]">Locked — Upgrade to {group.title === "Growth Pro" ? "Growth Pro" : "Enterprise"}</span>}
+                    {typeof override === "boolean" && <span className="rounded-full bg-[#DAF7A6]/20 px-2.5 py-1 text-xs font-semibold text-emerald-800">Admin Override</span>}
+                  </div>;
+                })}
+              </fieldset>)}
               <button type="submit" className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-10 px-4">
                 <Save className="mr-2 h-4 w-4" /> Save Module Flags
               </button>

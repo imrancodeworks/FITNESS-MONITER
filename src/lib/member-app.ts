@@ -4,6 +4,10 @@ import { accessMemberInclude } from "@/lib/devices";
 import { ptBalance } from "@/lib/crm";
 import { istDateKey, istDayDiff } from "@/lib/time";
 import { slotAccessOptions } from "@/lib/slot-access";
+import { getGymSubscriptionLifecycle } from "@/lib/entitlements";
+import { redirect } from "next/navigation";
+import { notFound } from "next/navigation";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 
 export interface StreakInfo {
   /** IST "YYYY-MM-DD" keys attended this month. */
@@ -31,6 +35,9 @@ export async function getMemberDashboard(memberId: string, now = new Date()) {
     include: { ...accessMemberInclude, gym: { select: { id: true, name: true, branchCode: true, upiId: true, organization: { select: { name: true } } } } },
   });
   if (!member || member.isArchived) return null;
+  const lifecycle = await getGymSubscriptionLifecycle(member.gymId, now);
+  if (lifecycle.status === "SUSPENDED" || lifecycle.status === "NOT_FOUND") redirect("/subscription-paused");
+  if (!(await isFeatureEnabled(member.gymId, "member_app_otp"))) notFound();
 
   const access: AccessDecision = evaluateAccess(member, now, await slotAccessOptions(member.gymId));
   const monthKey = istDateKey(now).slice(0, 7);

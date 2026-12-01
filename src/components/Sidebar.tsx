@@ -76,7 +76,7 @@ const navigation: NavSection[] = [
       { name: "Retention Hub", href: "/retention", icon: Activity, cap: "desk.operate", feature: "retention_radar" },
       { name: "Leads CRM", href: "/leads", icon: Kanban, badge: "leadsFollowUp", feature: "leads_board" },
       { name: "Instagram ROI", href: "/marketing/instagram", icon: Camera, cap: "desk.operate", feature: "instagram_roi" },
-      { name: "Trainers & PT", href: "/trainers", icon: Award },
+      { name: "Trainers & PT", href: "/trainers", icon: Award, feature: "trainer_payroll" },
     ],
   },
   {
@@ -102,7 +102,7 @@ const navigation: NavSection[] = [
     links: [
       { name: "Reports & Analytics", href: "/reports", icon: BarChart3, cap: "finance.view" },
       { name: "Monthly Profit & Loss", href: "/reports/profit-loss", icon: BarChart3, cap: "finance.view", feature: "profit_loss_erp" },
-      { name: "Audit Trail", href: "/audit-log", icon: ShieldCheck, cap: "finance.view" },
+      { name: "Audit Trail", href: "/audit-log", icon: ShieldCheck, cap: "finance.view", feature: "audit_log_viewer" },
       { name: "Trainer Payroll", href: "/reports/trainers", icon: Wallet, cap: "payroll.view", feature: "trainer_payroll" },
     ],
   },

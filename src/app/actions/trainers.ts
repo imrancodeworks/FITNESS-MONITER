@@ -10,6 +10,7 @@ import { requireCapability } from "@/lib/auth-guard";
 import { getCurrentGymId } from "@/lib/gym";
 import { normalizeIndianPhone } from "@/lib/phone";
 import { ptCommission, sessionCommission } from "@/lib/crm";
+import { assertFeatureForAction } from "@/lib/feature-flags";
 import { audit, writeAudit } from "@/lib/audit";
 
 export interface TrainerFormState {
@@ -53,6 +54,7 @@ const trainerSchema = z.object({
 export async function createTrainer(_prev: TrainerFormState, fd: FormData): Promise<TrainerFormState> {
   const ctx = await requireCapability("pt.manage");
   const gymId = await getCurrentGymId();
+  await assertFeatureForAction(gymId, "trainer_payroll");
   const parsed = trainerSchema.safeParse({
     name: text(fd, "name"),
     email: text(fd, "email"),
@@ -91,6 +93,7 @@ export async function createTrainer(_prev: TrainerFormState, fd: FormData): Prom
 export async function toggleTrainerActive(trainerId: string): Promise<void> {
   const ctx = await requireCapability("pt.manage");
   const gymId = await getCurrentGymId();
+  await assertFeatureForAction(gymId, "trainer_payroll");
   const t = await prisma.trainer.findFirst({ where: { id: trainerId, gymId }, select: { isActive: true } });
   if (!t) return;
   await prisma.trainer.update({ where: { id: trainerId }, data: { isActive: !t.isActive } });
@@ -120,6 +123,7 @@ const packageSchema = z.object({
 export async function assignPtPackage(_prev: TrainerFormState, fd: FormData): Promise<TrainerFormState> {
   const ctx = await requireCapability("pt.sell");
   const gymId = await getCurrentGymId();
+  await assertFeatureForAction(gymId, "trainer_payroll");
   const parsed = packageSchema.safeParse({
     memberId: text(fd, "memberId"),
     trainerId: text(fd, "trainerId"),
@@ -179,6 +183,7 @@ export async function assignPtPackage(_prev: TrainerFormState, fd: FormData): Pr
 export async function logPtSession(packageId: string, notes?: string): Promise<PtActionResult> {
   const ctx = await requireCapability("pt.punch");
   const gymId = await getCurrentGymId();
+  await assertFeatureForAction(gymId, "trainer_payroll");
   try {
     const result = await prisma.$transaction(async (tx) => {
       const pkg = await tx.personalTrainingSession.findFirst({ where: { id: packageId, gymId } });
@@ -233,6 +238,7 @@ export async function logPtSession(packageId: string, notes?: string): Promise<P
 export async function undoLastPtSession(packageId: string): Promise<PtActionResult> {
   const ctx = await requireCapability("pt.punch");
   const gymId = await getCurrentGymId();
+  await assertFeatureForAction(gymId, "trainer_payroll");
   try {
     const result = await prisma.$transaction(async (tx) => {
       const pkg = await tx.personalTrainingSession.findFirst({ where: { id: packageId, gymId } });
@@ -275,6 +281,7 @@ export async function undoLastPtSession(packageId: string): Promise<PtActionResu
 export async function cancelPtPackage(packageId: string): Promise<void> {
   const ctx = await requireCapability("pt.manage");
   const gymId = await getCurrentGymId();
+  await assertFeatureForAction(gymId, "trainer_payroll");
   // Commission already credited for delivered sessions stays; nothing further accrues.
   await prisma.$transaction(async (tx) => {
     const res = await tx.personalTrainingSession.updateMany({

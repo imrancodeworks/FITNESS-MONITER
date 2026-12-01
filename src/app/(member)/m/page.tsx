@@ -11,7 +11,6 @@ import { istDateKey } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import MemberPassQr from "@/components/member/MemberPassQr";
 import MemberLogoutButton from "@/components/member/MemberLogoutButton";
-import { requireFeatureForPage } from "@/lib/feature-flags";
 
 const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
 
@@ -29,7 +28,6 @@ export default async function MemberHomePage() {
   if (!memberId) redirect("/m/login");
   const data = await getMemberDashboard(memberId);
   if (!data) redirect("/m/login?expired=1");
-  await requireFeatureForPage(data.member.gymId, "member_app_otp");
 
   const { member, access, streak, latestMembership, daysLeft, pt, payments } = data;
   const base = await getAppBaseUrl();

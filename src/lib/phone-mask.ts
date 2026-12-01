@@ -1,5 +1,6 @@
 import { getGymSetting } from "@/lib/gym-settings";
 import { can, type RoleValue } from "@/lib/permissions";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 
 /**
  * Anti-poaching phone masking check.
@@ -12,6 +13,8 @@ export async function shouldMaskPhones(gymId: string, role: RoleValue): Promise<
   if (can(role, "finance.view")) {
     return false;
   }
+
+  if (!(await isFeatureEnabled(gymId, "phone_masking"))) return false;
 
   const setting = await getGymSetting(gymId, "mask_member_phones_for_staff");
   return setting === "true" || setting === "1";

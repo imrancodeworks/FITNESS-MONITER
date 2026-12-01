@@ -18,6 +18,7 @@ import { writeAudit } from "@/lib/audit";
 import { BillingError, createMembershipWithPayment, uniqueViolationOn } from "@/lib/billing";
 import { createOnboardingMilestones } from "@/lib/task5";
 import { isFeatureEnabled } from "@/lib/feature-flags";
+import { assertActiveMemberQuota, QuotaExceededError } from "@/lib/entitlements";
 
 export interface MemberFormState {
   error?: string;
@@ -64,6 +65,7 @@ function str(fd: FormData, key: string): string | undefined {
 }
 
 class LeadAlreadyConverted extends Error {}
+class FeatureDisabledError extends Error {}
 
 /**
  * Registration: member + first membership + optional first payment + lead
@@ -119,6 +121,8 @@ export async function createMember(_prev: MemberFormState, formData: FormData): 
   let memberDbId: string;
   try {
     memberDbId = await prisma.$transaction(async (tx) => {
+      await assertActiveMemberQuota(gym.id, 1, tx);
+      if (d.referredByMemberId && !(await isFeatureEnabled(gym.id, "referral_program", tx))) throw new FeatureDisabledError("Referral Program requires a Growth Pro plan or platform override.");
       const admissionFee = await admissionFeeFor(gym.id, tx);
       let referringMemberId: string | null = null;
       if (d.referredByMemberId) {
@@ -205,6 +209,8 @@ export async function createMember(_prev: MemberFormState, formData: FormData): 
       return member.id;
     });
   } catch (err) {
+    if (err instanceof QuotaExceededError) return { error: err.message };
+    if (err instanceof FeatureDisabledError) return { error: err.message };
     if (err instanceof BillingError) return { error: err.message, field: err.field };
     if (err instanceof LeadAlreadyConverted) return { error: "This lead was already converted to a member." };
     if (d.idempotencyKey) {

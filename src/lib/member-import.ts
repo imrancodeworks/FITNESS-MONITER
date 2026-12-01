@@ -5,6 +5,7 @@ import type { Prisma, PrismaClient, MemberGender } from "@prisma/client";
 import { istMidnight, istDateKey, parseIstDay } from "@/lib/ist-date";
 import { writeAudit } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
+import { assertActiveMemberQuota } from "@/lib/entitlements";
 
 export const MEMBER_IMPORT_MAX_BYTES = 2 * 1024 * 1024;
 export const MEMBER_IMPORT_MAX_ROWS = 2_000;
@@ -134,6 +135,7 @@ export async function previewMemberImport(gymId: string, buffer: Buffer, filenam
 }
 
 export async function importMembersInTransaction(tx: Prisma.TransactionClient, gymId: string, actor: { userId: string; role: string }, rows: ImportRow[]) {
+  if (rows.length) await assertActiveMemberQuota(gymId, rows.length, tx);
   const imported = { members: 0, memberships: 0, payments: 0, duplicates: 0 };
   for (let offset = 0; offset < rows.length; offset += BATCH_SIZE) {
     const batch = rows.slice(offset, offset + BATCH_SIZE);

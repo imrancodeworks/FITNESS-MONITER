@@ -6,6 +6,7 @@ import CheckinForm from "@/components/public/CheckinForm";
 import { getMemberSessionId } from "@/lib/member-auth";
 import { canCheckInAt } from "@/lib/roaming";
 import { isFeatureEnabled } from "@/lib/feature-flags";
+import { getGymSubscriptionLifecycle } from "@/lib/entitlements";
 
 export default async function KioskCheckinPage({ params, searchParams }: PageProps<"/checkin/[gymId]">) {
   await connection();
@@ -14,6 +15,10 @@ export default async function KioskCheckinPage({ params, searchParams }: PagePro
   const token = typeof t === "string" ? t : "";
 
   const gym = await prisma.gym.findUnique({ where: { id: gymId }, select: { id: true, name: true } });
+  const lifecycle = gym ? await getGymSubscriptionLifecycle(gym.id) : null;
+  if (!gym || lifecycle?.status === "SUSPENDED" || lifecycle?.status === "NOT_FOUND") {
+    return <div role="status" className="card-surface mt-10 border border-rose-700/40 p-8 text-center"><h1 className="text-xl font-bold text-white">Check-in is temporarily unavailable</h1><p className="mt-2 text-sm text-slate-300">Please contact the gym reception for assistance.</p></div>;
+  }
   const valid = Boolean(gym && token && verifyKioskQrToken(gym.id, token));
 
   // Signed in to the member app on this phone? Offer one-tap check-in.

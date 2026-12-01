@@ -99,6 +99,7 @@ export async function logRetentionFollowUpAction(
 export async function markGoogleReviewAskedAction(memberId: string): Promise<{ ok: boolean; error?: string }> {
   const ctx = await requireCapability("desk.operate");
   const gym = await getCurrentGym();
+  await assertFeatureForAction(gym.id, "referral_program");
 
   const member = await prisma.member.findFirst({
     where: { id: memberId, gymId: gym.id },

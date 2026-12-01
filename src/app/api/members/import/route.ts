@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { staffForRoute } from "@/lib/auth-guard";
 import { importMembers, memberImportTemplateCsv, previewMemberImport, MEMBER_IMPORT_MAX_BYTES } from "@/lib/member-import";
 import { log } from "@/lib/logger";
+import { QuotaExceededError } from "@/lib/entitlements";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,6 +39,7 @@ export async function POST(request: NextRequest) {
     const result = await importMembers(auth.ctx.activeGymId, { userId: auth.ctx.userId, role: auth.ctx.role }, preview.valid);
     return NextResponse.json({ ok: true, ...result }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
+    if (error instanceof QuotaExceededError) return NextResponse.json({ error: error.message, code: "ACTIVE_MEMBER_QUOTA_EXCEEDED" }, { status: 409, headers: { "Cache-Control": "private, no-store" } });
     log.warn("api.members.import", "Import request rejected", { error: error instanceof Error ? error.message : String(error) });
     return NextResponse.json({ error: error instanceof Error ? error.message.slice(0, 240) : "Could not process this file." }, { status: 400, headers: { "Cache-Control": "private, no-store" } });
   }

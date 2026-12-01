@@ -10,6 +10,7 @@ import { accessMemberInclude } from "@/lib/devices";
 import { verifyScanSession } from "@/lib/kiosk";
 import { recordGatePunch } from "@/lib/punch";
 import { hitRateLimit } from "@/lib/rate-limit";
+import { getGymSubscriptionLifecycle } from "@/lib/entitlements";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +55,8 @@ export async function POST(req: NextRequest) {
       { status: 401 },
     );
   }
+  const lifecycle = await getGymSubscriptionLifecycle(gymId);
+  if (lifecycle.status === "SUSPENDED" || lifecycle.status === "NOT_FOUND") return NextResponse.json({ ok: false, error: "SUBSCRIPTION_SUSPENDED" }, { status: 403, headers: { "Cache-Control": "no-store" } });
   // Each 3-minute scan session may only try a handful of identifiers.
   if ((await hitRateLimit(`kiosk:session:${parsed.data.session.slice(-43)}`, 5, 5 * 60_000)).limited) return TOO_MANY();
 

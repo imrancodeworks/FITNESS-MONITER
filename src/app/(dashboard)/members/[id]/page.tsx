@@ -30,7 +30,10 @@ export default async function MemberProfilePage({ params }: PageProps<"/members/
   const ctx = await requirePageCapability("desk.operate");
   const memberId = (await params).id;
   const gym = await getCurrentGym();
-  const isMasked = await shouldMaskPhones(gym.id, ctx.role);
+  const [isMasked, dietEnabled, onboardingEnabled, amenityEnabled] = await Promise.all([
+    shouldMaskPhones(gym.id, ctx.role), isFeatureEnabled(gym.id, "diet_plans"),
+    isFeatureEnabled(gym.id, "beginner_onboarding"), isFeatureEnabled(gym.id, "amenity_credits"),
+  ]);
 
   const member = await prisma.member.findFirst({
     where: { id: memberId, gymId: gym.id },
@@ -73,12 +76,10 @@ export default async function MemberProfilePage({ params }: PageProps<"/members/
     orderBy: { checkIn: "desc" },
     select: { checkIn: true, verifiedStatus: true, checkInType: true },
   });
-  const [dietEnabled, onboardingEnabled, amenityEnabled, dietPlan, milestones, amenityBalances] = await Promise.all([
-    isFeatureEnabled(gym.id, "diet_plans"), isFeatureEnabled(gym.id, "beginner_onboarding"),
-    isFeatureEnabled(gym.id, "amenity_credits"),
-    prisma.dietPlan.findFirst({ where: { gymId: gym.id, memberId: member.id, isActive: true }, orderBy: { createdAt: "desc" } }),
-    prisma.onboardingMilestone.findMany({ where: { gymId: gym.id, memberId: member.id }, orderBy: { dayNumber: "asc" } }),
-    prisma.amenityCreditBalance.findMany({ where: { gymId: gym.id, memberId: member.id } }),
+  const [dietPlan, milestones, amenityBalances] = await Promise.all([
+    dietEnabled ? prisma.dietPlan.findFirst({ where: { gymId: gym.id, memberId: member.id, isActive: true }, orderBy: { createdAt: "desc" } }) : Promise.resolve(null),
+    onboardingEnabled ? prisma.onboardingMilestone.findMany({ where: { gymId: gym.id, memberId: member.id }, orderBy: { dayNumber: "asc" } }) : Promise.resolve([]),
+    amenityEnabled ? prisma.amenityCreditBalance.findMany({ where: { gymId: gym.id, memberId: member.id } }) : Promise.resolve([]),
   ]);
   const assignedTrainerCanViewDiet = ctx.role === "TRAINER" && Boolean(ctx.trainerId && await prisma.personalTrainingSession.findFirst({where:{gymId:gym.id,memberId:member.id,trainerId:ctx.trainerId,status:"ACTIVE"},select:{id:true}}));
 

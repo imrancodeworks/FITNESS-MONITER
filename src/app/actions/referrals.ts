@@ -72,6 +72,7 @@ export async function markReferralRewardCreditedAction(
 export async function getMemberReferrals(memberId: string) {
   await requireCapability("desk.operate");
   const gymId = await getCurrentGymId();
+  await assertFeatureForAction(gymId, "referral_program");
 
   const [referredBy, referrals] = await Promise.all([
     prisma.member.findFirst({

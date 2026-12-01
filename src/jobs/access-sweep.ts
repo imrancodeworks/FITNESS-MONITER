@@ -4,6 +4,7 @@ import { accessMemberInclude, enqueueAccessCommands } from "@/lib/devices";
 import { log } from "@/lib/logger";
 import type { JobContext } from "@/jobs/job-run";
 import { slotAccessOptions } from "@/lib/slot-access";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 
 const BATCH = 500;
 const COMMAND_MAX_ATTEMPTS = 5;
@@ -80,11 +81,15 @@ export async function retryFailedDeviceCommands(ctx: JobContext): Promise<{ memb
 
   let commandsQueued = 0;
   let errors = 0;
+  const enabledByGym = new Map<string, boolean>();
   if (!ctx.dryRun) {
     for (const memberId of memberIds) {
       try {
         const m = await prisma.member.findUnique({ where: { id: memberId }, include: accessMemberInclude });
         if (!m || m.isArchived) continue;
+        let enabled = enabledByGym.get(m.gymId);
+        if (enabled === undefined) { enabled = await isFeatureEnabled(m.gymId, "biometric_sync"); enabledByGym.set(m.gymId, enabled); }
+        if (!enabled) continue;
         commandsQueued += await enqueueAccessCommands(m, m.accessStatus !== "ACTIVE");
       } catch (err) {
         errors++;

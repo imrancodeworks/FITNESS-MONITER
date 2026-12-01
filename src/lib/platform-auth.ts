@@ -92,7 +92,7 @@ export async function platformAdminLogin(input: { email: string; password: strin
   const keys = [accountRateKey(safeEmail), ipRateKey(ip)];
   const principal = await prisma.$transaction(async (tx) => {
     // Serialize attempts sharing an account or IP so concurrent requests cannot exceed the limit.
-    for (const key of [...keys].sort()) await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+    for (const key of [...keys].sort()) await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0)) IS NULL AS locked`;
     const [admin, fallbackHash] = await Promise.all([
       email ? tx.platformAdmin.findUnique({ where: { email }, select: { id: true, email: true, name: true, passwordHash: true, totpSecretEncrypted: true, totpEnabled: true, sessionVersion: true, isActive: true } }) : Promise.resolve(null),
       dummyPasswordHash,

@@ -8,6 +8,9 @@ import { isValidGstin, isValidUpiId } from "@/lib/payments";
 import { getGymSettings, setGymSetting, type SettingKey } from "@/lib/gym-settings";
 import { writeAudit } from "@/lib/audit";
 import { encryptSecret } from "@/lib/crypto";
+import { isFeatureEntitled } from "@/lib/entitlements";
+import { FEATURE_FLAGS } from "@/lib/plan-catalog";
+import { assertFeatureForAction } from "@/lib/feature-flags";
 
 /** Writes settings for ONE gym (taken from the verified session) and audits before/after. */
 async function saveGymSettings(
@@ -300,29 +303,31 @@ export async function updateFeatureSettings(formData: FormData): Promise<void> {
   const ctx = await requireCapability("settings.manage");
   const gym = await getCurrentGym();
   const getFlag = (k: string) => (formData.get(k) === "true" ? "true" : "false");
+  const inputName = (key: string) => key === "phone_masking" ? "mask_member_phones_for_staff" : key;
+  const requested = FEATURE_FLAGS.filter((key) => formData.get(inputName(key)) === "true");
+  const entitlement = await Promise.all(requested.map(async (key) => [key, await isFeatureEntitled(gym.id, key)] as const));
+  const unauthorized = entitlement.filter(([, allowed]) => !allowed).map(([key]) => key);
+  if (unauthorized.length) {
+    await prisma.$transaction((tx) => writeAudit(tx, {
+      gymId: gym.id,
+      action: "UNAUTHORIZED_FEATURE_TOGGLE_ATTEMPT",
+      actor: { userId: ctx.userId, role: ctx.role },
+      entity: "Setting",
+      entityId: gym.id,
+      details: { attemptedFeatures: unauthorized },
+    }));
+    throw new Error(`UNAUTHORIZED_FEATURE_TOGGLE_ATTEMPT: upgrade this gym plan or request an administrator override (${unauthorized.join(", ")}).`);
+  }
+  const entitled = new Set((await Promise.all(FEATURE_FLAGS.map(async (key) => await isFeatureEntitled(gym.id, key) ? key : null))).filter((key): key is typeof FEATURE_FLAGS[number] => key !== null));
+  const requestedEntries: Partial<Record<SettingKey, string>> = {};
+  for (const key of FEATURE_FLAGS) {
+    if (!entitled.has(key)) continue;
+    requestedEntries[inputName(key) as SettingKey] = getFlag(inputName(key));
+  }
   await saveGymSettings(
     ctx,
     gym.id,
-    {
-      multi_branch_hq: getFlag("multi_branch_hq"),
-      member_app_otp: getFlag("member_app_otp"),
-      trainer_payroll: getFlag("trainer_payroll"),
-      biometric_sync: getFlag("biometric_sync"),
-      leads_board: getFlag("leads_board"),
-      retention_radar: getFlag("retention_radar"),
-      cash_drawer_close: getFlag("cash_drawer_close"),
-      mask_member_phones_for_staff: getFlag("mask_member_phones_for_staff"),
-      mobile_fingerprint_checkin: getFlag("mobile_fingerprint_checkin"),
-      public_rate_card: getFlag("public_rate_card"),
-      referral_program: getFlag("referral_program"),
-      instagram_roi: getFlag("instagram_roi"),
-      diet_plans: getFlag("diet_plans"),
-      beginner_onboarding: getFlag("beginner_onboarding"),
-      micro_pos: getFlag("micro_pos"),
-      amenity_credits: getFlag("amenity_credits"),
-      slot_booking: getFlag("slot_booking"),
-      profit_loss_erp: getFlag("profit_loss_erp"),
-    },
+    requestedEntries,
     "FEATURE_FLAGS_UPDATED",
   );
   revalidatePath("/", "layout");
@@ -340,6 +345,8 @@ export async function updateGrowthSettings(formData: FormData): Promise<void> {
 
   const businessId = String(formData.get("instagramBusinessAccountId") ?? "").trim();
   const tokenRaw = String(formData.get("instagramAccessToken") ?? "").trim();
+  if (businessId || tokenRaw) await assertFeatureForAction(gym.id, "instagram_roi");
+  if (rawUrl) await assertFeatureForAction(gym.id, "referral_program");
 
   const entries: Partial<Record<SettingKey, string>> = {
     googleReviewUrl: rawUrl,
@@ -359,6 +366,7 @@ export async function updateGrowthSettings(formData: FormData): Promise<void> {
 export async function updateRetentionTemplates(formData: FormData): Promise<void> {
   const ctx = await requireCapability("settings.manage");
   const gym = await getCurrentGym();
+  await assertFeatureForAction(gym.id, "retention_radar");
 
   const getTemplate = (k: string) => String(formData.get(k) ?? "").trim();
 

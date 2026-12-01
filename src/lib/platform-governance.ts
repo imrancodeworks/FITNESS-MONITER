@@ -7,6 +7,7 @@ import { getGymSubscriptionState } from "@/lib/entitlements";
 import { prisma } from "@/lib/prisma";
 import { sanitizeAuditJson } from "@/lib/audit-viewer";
 import { writePlatformAudit, type PlatformAuditEntry } from "@/lib/platform-audit";
+import { lockTenantQuotaChanges } from "@/lib/entitlements";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 const PAGE_SIZE = 50;
@@ -108,6 +109,7 @@ export async function mutatePlatformGym(input: { gymId: string; action: "extend"
       return after;
     }
     if (input.action === "tier") {
+      await lockTenantQuotaChanges(current.id, tx);
       const overrides = validOverrides(current.featureOverridesJson);
       const entitled = resolveEntitledFeatures(input.planTier, overrides);
       const defaults = defaultFeatureSettings(input.planTier);

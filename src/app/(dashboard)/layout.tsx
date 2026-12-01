@@ -6,6 +6,8 @@ import { can } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { istDateKey } from "@/lib/time";
 import { getGymFeatureFlags } from "@/lib/feature-flags";
+import { getGymSubscriptionLifecycle, shouldShowGraceBanner } from "@/lib/entitlements";
+import { formatIst } from "@/lib/ist-date";
 
 export const dynamic = "force-dynamic";
 
@@ -14,13 +16,15 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
   // Trainers get their own streamlined portal, never the desk dashboard.
   if (ctx.role === "TRAINER") redirect("/trainer-portal");
   const gym = await getCurrentGym();
+  const lifecycle = await getGymSubscriptionLifecycle(gym.id);
+  if (lifecycle.status === "SUSPENDED" || lifecycle.status === "NOT_FOUND") redirect("/subscription-paused");
 
   // Branch switcher for chain owners / platform admins (hidden for solo gyms).
   let branches: SidebarBranches | null = null;
   if (can(ctx.role, "branch.switch")) {
     const where = ctx.role === "SUPER_ADMIN" ? { isActive: true } : { isActive: true, organizationId: ctx.organizationId ?? "__none__" };
     const [options, org] = await Promise.all([
-      prisma.gym.findMany({ where, orderBy: [{ branchCode: "asc" }, { name: "asc" }], select: { id: true, name: true, branchCode: true, city: true } }),
+      prisma.gym.findMany({ where, orderBy: [{ branchCode: "asc" }, { name: "asc" }], take: 100, select: { id: true, name: true, branchCode: true, city: true } }),
       ctx.organizationId ? prisma.organization.findUnique({ where: { id: ctx.organizationId }, select: { name: true } }) : null,
     ]);
     branches = { organizationName: org?.name ?? null, activeGymId: ctx.activeGymId, options };
@@ -57,6 +61,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
         <Sidebar gym={sidebarGym} user={{ name: ctx.name, role: ctx.role }} branches={branches} features={enabledFeatures} />
       </div>
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64 print:pl-0">
+        {lifecycle.status === "GRACE" && shouldShowGraceBanner(ctx.role) && lifecycle.expiry && <div role="status" className="mx-4 mt-4 rounded-xl border border-[#FFC300]/40 bg-[#FFC300]/10 px-4 py-3 text-sm text-[#FFC300] md:mx-6 lg:mx-8"><strong>Renewal needed.</strong> Your subscription expired {formatIst(lifecycle.expiry, "dd MMM yyyy")} (IST). {lifecycle.graceDaysRemaining} grace {lifecycle.graceDaysRemaining === 1 ? "day" : "days"} remaining.</div>}
         <main className="flex-1 animate-fade-in p-4 md:p-6 lg:p-8 print:p-0">{children}</main>
       </div>
     </div>

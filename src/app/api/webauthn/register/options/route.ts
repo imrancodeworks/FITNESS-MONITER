@@ -4,6 +4,7 @@ import { hitRateLimit } from "@/lib/rate-limit";
 import { clientIp } from "@/lib/client-ip";
 import { getMemberRegistrationOptions } from "@/lib/webauthn";
 import { getStaffContext, hasBranchAccess } from "@/lib/auth-guard";
+import { getGymSubscriptionLifecycle } from "@/lib/entitlements";
 import { getMemberSessionId } from "@/lib/member-auth";
 
 export async function POST(req: NextRequest) {
@@ -16,6 +17,10 @@ export async function POST(req: NextRequest) {
 
     if (!gymId || !memberId) {
       return NextResponse.json({ error: "gymId and memberId are required." }, { status: 400 });
+    }
+    const lifecycle = await getGymSubscriptionLifecycle(gymId);
+    if (lifecycle.status === "SUSPENDED" || lifecycle.status === "NOT_FOUND") {
+      return NextResponse.json({ error: "SUBSCRIPTION_SUSPENDED" }, { status: 403, headers: { "Cache-Control": "no-store" } });
     }
 
     // Verify authorization: must be either authenticated staff for this gym OR the member themselves

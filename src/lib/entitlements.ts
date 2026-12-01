@@ -2,16 +2,21 @@ import { cache } from "react";
 import type { PlanTier, Prisma, PrismaClient, SubscriptionStatus } from "@prisma/client";
 import { istAddDays } from "@/lib/ist-date";
 import { prisma } from "@/lib/prisma";
-import { FEATURE_FLAGS, resolveEntitledFeatures, type FeatureFlag } from "@/lib/plan-catalog";
+import { FEATURE_FLAGS, PLAN_CATALOG, resolveEntitledFeatures, type FeatureFlag } from "@/lib/plan-catalog";
+import type { RoleValue } from "@/lib/permissions";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 type Snapshot = { planTier: PlanTier; subscriptionStatus: SubscriptionStatus; subscriptionStartsAt: Date; subscriptionEndsAt: Date | null; graceEndsAt: Date | null; maxActiveMembers: number | null; maxStaffUsers: number | null; featureOverridesJson: Prisma.JsonValue; settings: Record<string, string> };
 export type SubscriptionState = SubscriptionStatus | "NOT_FOUND";
+export function shouldShowGraceBanner(role: RoleValue): boolean { return role === "CHAIN_OWNER" || role === "BRANCH_MANAGER"; }
 
 function computeSubscriptionStatus(row: Pick<Snapshot, "subscriptionStatus" | "subscriptionStartsAt" | "subscriptionEndsAt" | "graceEndsAt">, now = new Date()): SubscriptionState {
   if (row.subscriptionStatus === "SUSPENDED") return "SUSPENDED";
   if (row.subscriptionStartsAt > now) return "SUSPENDED";
-  if (row.subscriptionStatus === "GRACE") return row.graceEndsAt && now > row.graceEndsAt ? "SUSPENDED" : "GRACE";
+  if (row.subscriptionStatus === "GRACE") {
+    const graceEnd = row.graceEndsAt ?? (row.subscriptionEndsAt ? istAddDays(row.subscriptionEndsAt, 5) : null);
+    return graceEnd && now > graceEnd ? "SUSPENDED" : "GRACE";
+  }
   if (row.subscriptionEndsAt && now > row.subscriptionEndsAt) {
     const graceEnd = row.graceEndsAt ?? istAddDays(row.subscriptionEndsAt, 5);
     return now > graceEnd ? "SUSPENDED" : "GRACE";
@@ -33,6 +38,21 @@ export function resolveEffectiveEntitlements(gymId: string): Promise<Snapshot | 
 export async function getGymSubscriptionState(gymId: string, now?: Date): Promise<SubscriptionState> {
   const row = await resolveEffectiveEntitlements(gymId);
   return row ? computeSubscriptionStatus(row, now) : "NOT_FOUND";
+}
+
+export async function getGymSubscriptionLifecycle(gymId: string, now = new Date()): Promise<{ status: SubscriptionState; expiry: Date | null; graceDaysRemaining: number }> {
+  const row = await resolveEffectiveEntitlements(gymId);
+  if (!row) return { status: "NOT_FOUND", expiry: null, graceDaysRemaining: 0 };
+  const status = computeSubscriptionStatus(row, now);
+  if (status !== "GRACE") return { status, expiry: row.subscriptionEndsAt, graceDaysRemaining: 0 };
+  const graceEndDate = row.graceEndsAt ?? (row.subscriptionEndsAt ? istAddDays(row.subscriptionEndsAt, 5) : null);
+  if (!graceEndDate) return { status, expiry: row.subscriptionEndsAt, graceDaysRemaining: 0 };
+  const todayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  const graceKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(graceEndDate);
+  const today = new Date(`${todayKey}T00:00:00Z`).getTime();
+  const graceEnd = new Date(`${graceKey}T00:00:00Z`).getTime();
+  const graceDaysRemaining = Math.max(0, Math.ceil((graceEnd - today) / (24 * 60 * 60 * 1000)));
+  return { status, expiry: row.subscriptionEndsAt, graceDaysRemaining };
 }
 
 export async function isFeatureEntitled(gymId: string, featureKey: FeatureFlag, db?: Db): Promise<boolean> {
@@ -59,15 +79,22 @@ export class QuotaExceededError extends Error {
 }
 async function assertQuota(gymId: string, additionalCount: number, db: Prisma.TransactionClient, kind: "members" | "staff"): Promise<void> {
   if (!Number.isInteger(additionalCount) || additionalCount < 1) throw new Error("additionalCount must be a positive integer.");
-  await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${kind}:${gymId}`}, 0))`;
-  const gym = await db.gym.findUnique({ where: { id: gymId }, select: kind === "members" ? { maxActiveMembers: true } : { maxStaffUsers: true } });
+  await lockQuotaResource(gymId, db, kind);
+  const gym = await db.gym.findUnique({ where: { id: gymId }, select: { planTier: true } });
   if (!gym) throw new Error("Gym not found.");
-  const limit = kind === "members" ? (gym as { maxActiveMembers: number | null }).maxActiveMembers : (gym as { maxStaffUsers: number | null }).maxStaffUsers;
+  const limit = kind === "members" ? PLAN_CATALOG[gym.planTier].maxActiveMembers : PLAN_CATALOG[gym.planTier].maxStaffUsers;
   if (limit === null) return;
   const current = kind === "members"
     ? await db.member.count({ where: { gymId, isArchived: false } })
     : await db.user.count({ where: { gymId, isActive: true, role: { in: ["BRANCH_MANAGER", "FRONT_DESK", "TRAINER"] } } });
   if (current + additionalCount > limit) throw new QuotaExceededError(kind === "members" ? "active members" : "staff users", limit);
+}
+async function lockQuotaResource(gymId: string, tx: Prisma.TransactionClient, kind: "members" | "staff"): Promise<void> {
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${kind}:${gymId}`}, 0)) IS NULL AS locked`;
+}
+export async function lockTenantQuotaChanges(gymId: string, tx: Prisma.TransactionClient): Promise<void> {
+  await lockQuotaResource(gymId, tx, "members");
+  await lockQuotaResource(gymId, tx, "staff");
 }
 export function assertActiveMemberQuota(gymId: string, additionalCount: number, tx: Prisma.TransactionClient): Promise<void> { return assertQuota(gymId, additionalCount, tx, "members"); }
 export function assertStaffQuota(gymId: string, additionalCount: number, tx: Prisma.TransactionClient): Promise<void> { return assertQuota(gymId, additionalCount, tx, "staff"); }

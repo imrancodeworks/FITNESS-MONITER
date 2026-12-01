@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import RateCardJoinView from "@/components/public/RateCardJoinView";
+import { getGymSubscriptionLifecycle, isFeatureEffectivelyEnabled } from "@/lib/entitlements";
 
 interface PageProps {
   params: Promise<{ gymSlug: string }>;
@@ -27,6 +28,12 @@ export default async function JoinGymRateCardPage({ params, searchParams }: Page
   });
 
   if (!gym || !gym.slug) notFound();
+
+  const [lifecycle, rateCardEnabled] = await Promise.all([
+    getGymSubscriptionLifecycle(gym.id),
+    isFeatureEffectivelyEnabled(gym.id, "public_rate_card"),
+  ]);
+  if (lifecycle.status === "SUSPENDED" || lifecycle.status === "NOT_FOUND" || !rateCardEnabled) notFound();
 
   const publicRateCard = gym.settings[0]?.value;
   const enabled = publicRateCard !== "false" && publicRateCard !== "0" && publicRateCard !== "disabled";

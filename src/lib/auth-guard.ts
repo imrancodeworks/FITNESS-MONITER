@@ -1,10 +1,22 @@
 import { cache } from "react";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifySession } from "@/lib/session";
 import { can, homePathFor, rolesWith, type Capability, type RoleValue } from "@/lib/permissions";
+import { getGymSubscriptionLifecycle } from "@/lib/entitlements";
+import { requireFeatureForPage } from "@/lib/feature-flags";
+import type { FeatureFlag } from "@/lib/plan-catalog";
+
+const PAGE_FEATURES: Array<{ prefix: string; feature: FeatureFlag }> = [
+  { prefix: "/hq", feature: "multi_branch_hq" }, { prefix: "/leads", feature: "leads_board" },
+  { prefix: "/retention", feature: "retention_radar" }, { prefix: "/cash-close", feature: "cash_drawer_close" },
+  { prefix: "/audit-log", feature: "audit_log_viewer" }, { prefix: "/reports/profit-loss", feature: "profit_loss_erp" },
+  { prefix: "/reports/trainers", feature: "trainer_payroll" }, { prefix: "/marketing/instagram", feature: "instagram_roi" },
+  { prefix: "/trainers", feature: "trainer_payroll" }, { prefix: "/trainer-portal", feature: "trainer_payroll" },
+  { prefix: "/pos", feature: "micro_pos" }, { prefix: "/settings/slots", feature: "slot_booking" },
+];
 
 /** Cookie holding a chain owner's / platform admin's selected branch. */
 export const ACTIVE_GYM_COOKIE = "active_gym";
@@ -14,6 +26,15 @@ export class AuthorizationError extends Error {
     super(message);
     this.name = "AuthorizationError";
   }
+}
+
+export class SubscriptionSuspendedError extends AuthorizationError {
+  constructor() { super("SUBSCRIPTION_SUSPENDED"); this.name = "SubscriptionSuspendedError"; }
+}
+
+async function assertSubscriptionUsable(gymId: string): Promise<void> {
+  const { status } = await getGymSubscriptionLifecycle(gymId);
+  if (status === "SUSPENDED" || status === "NOT_FOUND") throw new SubscriptionSuspendedError();
 }
 
 export interface StaffContext {
@@ -91,6 +112,7 @@ export const getStaffContext = cache(async (): Promise<StaffContext | null> => {
 export async function requireStaff(): Promise<StaffContext> {
   const ctx = await getStaffContext();
   if (!ctx) throw new AuthorizationError("Unauthorized");
+  await assertSubscriptionUsable(ctx.activeGymId);
   if (ctx.mustChangePassword) throw new AuthorizationError("Choose a new password before continuing.");
   return ctx;
 }
@@ -137,6 +159,11 @@ export async function requireBranchAccess(gymId: string): Promise<StaffContext> 
 export async function requirePageCapability(capability?: Capability): Promise<StaffContext> {
   const ctx = await getStaffContext();
   if (!ctx) redirect("/logout");
+  const subscription = await getGymSubscriptionLifecycle(ctx.activeGymId);
+  if (subscription.status === "SUSPENDED" || subscription.status === "NOT_FOUND") redirect("/subscription-paused");
+  const pathname = (await headers()).get("x-app-pathname") ?? "";
+  const pathFeature = PAGE_FEATURES.find(({ prefix }) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+  if (pathFeature) await requireFeatureForPage(ctx.activeGymId, pathFeature.feature);
   if (ctx.mustChangePassword) redirect("/account/password");
   if (capability && !can(ctx.role, capability)) redirect(homePathFor(ctx.role));
   return ctx;
@@ -151,6 +178,8 @@ export async function staffForRoute(
 ): Promise<{ ok: true; ctx: StaffContext } | { ok: false; response: NextResponse }> {
   const ctx = await getStaffContext();
   if (!ctx) return { ok: false, response: NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 }) };
+  const subscription = await getGymSubscriptionLifecycle(ctx.activeGymId);
+  if (subscription.status === "SUSPENDED" || subscription.status === "NOT_FOUND") return { ok: false, response: NextResponse.json({ ok: false, error: "SUBSCRIPTION_SUSPENDED" }, { status: 403, headers: { "Cache-Control": "no-store" } }) };
   if (ctx.mustChangePassword) {
     return { ok: false, response: NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 }) };
   }

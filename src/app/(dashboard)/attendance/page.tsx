@@ -460,7 +460,7 @@ async function DeniedTab({ gymId, role, since, now }: { gymId: string; role: Rol
 
 async function DevicesTab({ gymId, now }: { gymId: string; now: Date }) {
   const [devices, queue, baseUrl] = await Promise.all([
-    prisma.biometricDevice.findMany({ where: { gymId }, orderBy: { createdAt: "asc" } }),
+    prisma.biometricDevice.findMany({ where: { gymId }, orderBy: { createdAt: "asc" }, take: 100 }),
     prisma.deviceCommand.groupBy({
       by: ["deviceId", "status"],
       where: { gymId, status: { in: ["PENDING", "SENT", "FAILED"] } },

@@ -15,13 +15,13 @@ export async function requireFeatureForPage(gymId: string, flag: FeatureFlag): P
   if (!(await isFeatureEnabled(gymId, flag))) notFound();
 }
 
-export async function guardFeatureForApi(gymId: string, flag: FeatureFlag): Promise<Response | null> {
-  if (await isFeatureEnabled(gymId, flag)) return null;
+export async function guardFeatureForApi(gymId: string, flag: FeatureFlag, db?: PrismaClient | Prisma.TransactionClient): Promise<Response | null> {
+  if (await isFeatureEnabled(gymId, flag, db)) return null;
   return new Response(JSON.stringify({ error: `Feature ${flag} is disabled for this gym` }), { status: 403, headers: { "Content-Type": "application/json" } });
 }
 
-export async function assertFeatureForAction(gymId: string, flag: FeatureFlag): Promise<void> {
-  if (!(await isFeatureEnabled(gymId, flag))) throw new Error(`Feature ${flag} is disabled for this gym.`);
+export async function assertFeatureForAction(gymId: string, flag: FeatureFlag, db?: PrismaClient | Prisma.TransactionClient): Promise<void> {
+  if (!(await isFeatureEnabled(gymId, flag, db))) throw new Error(`Feature ${flag} is disabled for this gym.`);
 }
 
 const readRequestGymFeatureFlags = cache(async (gymId: string): Promise<Record<FeatureFlag, boolean>> => {

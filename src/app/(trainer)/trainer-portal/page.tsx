@@ -64,12 +64,15 @@ export default async function TrainerPortalPage({ searchParams }: PageProps<"/tr
   const now = new Date();
   const month = istMonthRange(undefined, now);
   const todayStart = new Date(`${istDateKey(now)}T00:00:00+05:30`);
+  const onboardingEnabled = await isFeatureEnabled(ctx.homeGymId, "beginner_onboarding");
 
   const [packages, todayLogs, monthAgg] = await Promise.all([
     prisma.personalTrainingSession.findMany({
       where: { trainerId: trainer.id, gymId: ctx.homeGymId, status: "ACTIVE" },
       orderBy: { endDate: "asc" },
-      include: {
+      take: 100,
+      select: {
+        id: true, memberId: true, totalSessions: true, completedSessions: true, endDate: true,
         member: { select: { fullName: true, memberId: true } },
         logs: { orderBy: { sessionDate: "desc" }, take: 1, select: { sessionDate: true } },
       },
@@ -77,7 +80,8 @@ export default async function TrainerPortalPage({ searchParams }: PageProps<"/tr
     prisma.pTSessionLog.findMany({
       where: { trainerId: trainer.id, sessionDate: { gte: todayStart } },
       orderBy: { sessionDate: "desc" },
-      include: { member: { select: { fullName: true } } },
+      take: 100,
+      select: { id: true, sessionId: true, sessionNumber: true, sessionDate: true, member: { select: { fullName: true } } },
     }),
     prisma.pTSessionLog.aggregate({
       where: { trainerId: trainer.id, sessionDate: { gte: month.start, lt: month.end } },
@@ -86,7 +90,6 @@ export default async function TrainerPortalPage({ searchParams }: PageProps<"/tr
     }),
   ]);
   const doneToday = new Set(todayLogs.map((l) => l.sessionId));
-  const onboardingEnabled = await isFeatureEnabled(ctx.homeGymId, "beginner_onboarding");
   const onboardingPage = Math.max(1, Number((await searchParams).onboardingPage ?? 1) || 1);
   const onboardingCount = onboardingEnabled ? await prisma.onboardingMilestone.count({ where: { gymId: ctx.homeGymId, status: "PENDING", dueDate: { lte: istEndOfDay(now) }, member: { ptPackages: { some: { trainerId: trainer.id, status: "ACTIVE" } } } } }) : 0;
   const onboardingRows = onboardingEnabled ? await prisma.onboardingMilestone.findMany({ where: { gymId: ctx.homeGymId, status: "PENDING", dueDate: { lte: istEndOfDay(now) }, member: { ptPackages: { some: { trainerId: trainer.id, status: "ACTIVE" } } } }, orderBy: { dueDate: "asc" }, skip: (Math.min(onboardingPage, Math.max(1, Math.ceil(onboardingCount/8)))-1)*8, take: 8, include: { member: { select: { id: true, fullName: true } } } }) : [];

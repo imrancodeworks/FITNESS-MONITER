@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { createMemberSession, verifyMemberLink } from "@/lib/member-auth";
 import { isFeatureEnabled } from "@/lib/feature-flags";
+import { getGymSubscriptionLifecycle } from "@/lib/entitlements";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,8 @@ export async function GET(req: NextRequest) {
   if (!member || member.isArchived) {
     return NextResponse.redirect(new URL("/m/login?expired=1", req.url));
   }
+  const lifecycle = await getGymSubscriptionLifecycle(member.gymId);
+  if (lifecycle.status === "SUSPENDED" || lifecycle.status === "NOT_FOUND") return NextResponse.redirect(new URL("/subscription-paused", req.url));
   const enabled = await isFeatureEnabled(member.gymId, "member_app_otp");
   if (!enabled) {
     return new NextResponse("Member portal is not enabled for your gym.", { status: 403 });

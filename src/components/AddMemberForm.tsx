@@ -21,6 +21,7 @@ export default function AddMemberForm({
   admissionFeeAmount,
   prefill,
   activeMembers,
+  referralEnabled = true,
 }: {
   plans: Plan[];
   nextMemberId: string;
@@ -29,6 +30,7 @@ export default function AddMemberForm({
   /** Pre-fill from a CRM lead being converted ("Convert to member"). */
   prefill?: { leadId: string; fullName: string; phone: string; email: string; notes: string };
   activeMembers?: { id: string; fullName: string; memberId: string }[];
+  referralEnabled?: boolean;
 }) {
   const [state, formAction, isPending] = useActionState<MemberFormState, FormData>(createMember, {});
   const [selectedPlanId, setSelectedPlanId] = useState("");
@@ -106,7 +108,7 @@ export default function AddMemberForm({
         <div className="space-y-2"><label htmlFor="fitnessGoal" className="text-sm font-medium">Fitness goal</label><select id="fitnessGoal" name="fitnessGoal" className="w-full bg-background border border-border rounded-md h-10 px-3 text-sm"><option value="">Not set</option>{["FAT_LOSS","MUSCLE_GAIN","MAINTENANCE","STRENGTH","GENERAL_FITNESS"].map((v)=><option key={v} value={v}>{v.replaceAll("_"," ")}</option>)}</select></div>
         <div className="space-y-2"><label htmlFor="dietPreference" className="text-sm font-medium">Diet preference</label><select id="dietPreference" name="dietPreference" className="w-full bg-background border border-border rounded-md h-10 px-3 text-sm"><option value="">Not set</option>{["VEG","NON_VEG","EGGETARIAN","VEGAN"].map((v)=><option key={v} value={v}>{v.replaceAll("_"," ")}</option>)}</select></div>
 
-        <div className="col-span-1 md:col-span-2 space-y-2">
+        {referralEnabled && <div className="col-span-1 md:col-span-2 space-y-2">
           <label htmlFor="referredByMemberId" className="text-sm font-medium">Referred By Existing Member (Optional)</label>
           <select
             id="referredByMemberId"
@@ -121,7 +123,7 @@ export default function AddMemberForm({
               </option>
             ))}
           </select>
-        </div>
+        </div>}
 
         <div className="col-span-1 md:col-span-2">
           <hr className="border-border my-2" />

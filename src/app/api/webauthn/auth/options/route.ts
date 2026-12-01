@@ -3,6 +3,7 @@ import { guardFeatureForApi } from "@/lib/feature-flags";
 import { hitRateLimit } from "@/lib/rate-limit";
 import { clientIp } from "@/lib/client-ip";
 import { getFingerprintAuthOptions } from "@/lib/webauthn";
+import { getGymSubscriptionLifecycle } from "@/lib/entitlements";
 
 export async function POST(req: NextRequest) {
   try {
@@ -12,6 +13,10 @@ export async function POST(req: NextRequest) {
 
     if (!gymId) {
       return NextResponse.json({ error: "gymId is required." }, { status: 400 });
+    }
+    const lifecycle = await getGymSubscriptionLifecycle(gymId);
+    if (lifecycle.status === "SUSPENDED" || lifecycle.status === "NOT_FOUND") {
+      return NextResponse.json({ error: "SUBSCRIPTION_SUSPENDED" }, { status: 403, headers: { "Cache-Control": "no-store" } });
     }
 
     // 1. Feature flag guard

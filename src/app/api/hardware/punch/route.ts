@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requestIp, resolveDevice, syncMemberAccessSafely } from "@/lib/devices";
 import { processDevicePunches, type DevicePunch } from "@/lib/punch";
 import { parseIstTimestamp } from "@/lib/time";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -53,6 +54,7 @@ export async function POST(req: NextRequest) {
     log.warn("api.hardware.punch", `refused (${lookup.reason}) from ${requestIp(req.headers) ?? "unknown"}`);
     return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
   }
+  if (!(await isFeatureEnabled(lookup.device.gymId, "biometric_sync"))) return NextResponse.json({ ok: false, error: "FEATURE_DISABLED" }, { status: 403, headers: { "Cache-Control": "no-store" } });
 
   let json: unknown;
   try {

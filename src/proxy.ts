@@ -21,6 +21,7 @@ const SELF_AUTHENTICATED_PREFIXES = [
   '/p/',
   '/checkin/',
   '/join/',
+  '/subscription-paused',
   '/api/webauthn/',
   '/api/cron/',
   '/iclock',
@@ -65,7 +66,9 @@ export default async function proxy(request: NextRequest) {
   }
 
   if (isSelfAuthenticated(request.nextUrl.pathname)) {
-    return NextResponse.next();
+    const forwarded = new Headers(request.headers);
+    forwarded.set('x-app-pathname', pathname);
+    return NextResponse.next({ request: { headers: forwarded } });
   }
 
   const sessionCookie = request.cookies.get(SESSION_COOKIE)?.value;
@@ -93,7 +96,9 @@ export default async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL('/', request.url));
   }
 
-  return NextResponse.next();
+  const forwarded = new Headers(request.headers);
+  forwarded.set('x-app-pathname', pathname);
+  return NextResponse.next({ request: { headers: forwarded } });
 }
 
 export const config = {

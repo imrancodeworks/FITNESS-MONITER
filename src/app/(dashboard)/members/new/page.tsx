@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import AddMemberForm from "@/components/AddMemberForm";
 import { requirePageCapability } from "@/lib/auth-guard";
 import { admissionFeeFor } from "@/lib/gym-settings";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 
 export default async function NewMemberPage({ searchParams }: PageProps<"/members/new">) {
   await connection();
@@ -18,19 +19,20 @@ export default async function NewMemberPage({ searchParams }: PageProps<"/member
         select: { id: true, name: true, phone: true, email: true, notes: true, fitnessGoal: true, source: true },
       })
     : null;
-  const [plans, count, activeMembers] = await Promise.all([
+  const [plans, count, referralEnabled] = await Promise.all([
     prisma.membershipPlan.findMany({
       where: { gymId: gym.id, isActive: true },
       orderBy: { order: "asc" },
     }),
     prisma.member.count({ where: { gymId: gym.id } }),
-    prisma.member.findMany({
+    isFeatureEnabled(gym.id, "referral_program"),
+  ]);
+  const activeMembers = referralEnabled ? await prisma.member.findMany({
       where: { gymId: gym.id, isArchived: false },
       select: { id: true, fullName: true, memberId: true },
       orderBy: { fullName: "asc" },
       take: 100,
-    }),
-  ]);
+    }) : [];
   const nextMemberId = `A1-${String(count + 1).padStart(3, "0")}`;
   
   // Display only — the server recomputes the admission fee when saving.
@@ -56,6 +58,7 @@ export default async function NewMemberPage({ searchParams }: PageProps<"/member
           admissionFeeEnabled={admissionFeeEnabled}
           admissionFeeAmount={admissionFeeAmount}
           activeMembers={activeMembers}
+          referralEnabled={referralEnabled}
           prefill={lead ? {
             leadId: lead.id,
             fullName: lead.name,

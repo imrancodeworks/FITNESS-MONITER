@@ -19,6 +19,7 @@ import {
 import { assignableRoles, canManageRole, homePathFor, isRole } from "@/lib/permissions";
 import { writeAudit } from "@/lib/audit";
 import { createSession } from "@/lib/session";
+import { assertStaffQuota, getGymSubscriptionLifecycle, QuotaExceededError } from "@/lib/entitlements";
 
 export interface StaffFormState {
   ok?: boolean;
@@ -82,6 +83,7 @@ async function validTrainerLink(gymId: string, trainerId: string, exceptUserId?:
 
 function failure(err: unknown): StaffFormState {
   if (err instanceof AuthorizationError) return { error: err.message };
+  if (err instanceof QuotaExceededError) return { error: err.message };
   if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
     return { error: "A login with this email (or trainer profile) already exists." };
   }
@@ -91,6 +93,10 @@ function failure(err: unknown): StaffFormState {
 
 function revalidateStaff() {
   revalidatePath("/staff");
+}
+
+function countsTowardStaffQuota(role: string): boolean {
+  return role === "BRANCH_MANAGER" || role === "FRONT_DESK" || role === "TRAINER";
 }
 
 // ─── Create ─────────────────────────────────────────────────
@@ -127,20 +133,16 @@ export async function createStaff(_prev: StaffFormState, fd: FormData): Promise<
     }
 
     const password = tempPassword();
-    const user = await prisma.user.create({
-      data: {
-        name,
-        email,
-        role,
-        gymId: gym.id,
-        organizationId: gym.organizationId,
-        trainerId: role === "TRAINER" && trainerId ? trainerId : null,
-        password: await bcrypt.hash(password, BCRYPT_ROUNDS),
-        mustChangePassword: true,
-      },
-      select: { id: true },
+    const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+    const user = await prisma.$transaction(async (tx) => {
+      if (countsTowardStaffQuota(role)) await assertStaffQuota(gym.id, 1, tx);
+      const created = await tx.user.create({
+        data: { name, email, role, gymId: gym.id, organizationId: gym.organizationId, trainerId: role === "TRAINER" && trainerId ? trainerId : null, password: passwordHash, mustChangePassword: true },
+        select: { id: true },
+      });
+      await writeAudit(tx, { gymId: gym.id, action: "STAFF_CREATED", actor: { userId: ctx.userId, role: ctx.role }, entity: "User", entityId: created.id, details: { staffId: created.id, email, role, gymId: gym.id } });
+      return created;
     });
-    await audit(ctx, gym.id, "STAFF_CREATED", { staffId: user.id, email, role, gymId: gym.id });
     revalidateStaff();
     return { ok: true, message: `${name} can now sign in.`, tempPassword: password, email };
   } catch (err) {
@@ -170,11 +172,11 @@ export async function updateStaff(userId: string, _prev: StaffFormState, fd: For
     }
 
     // A role change revokes the target's existing sessions.
-    await prisma.user.update({
-      where: { id: target.id },
-      data: { role, trainerId: nextTrainerId, ...(role !== target.role ? { sessionVersion: { increment: 1 } } : {}) },
+    await prisma.$transaction(async (tx) => {
+      if (!countsTowardStaffQuota(target.role) && countsTowardStaffQuota(role) && target.isActive) await assertStaffQuota(target.gymId, 1, tx);
+      await tx.user.update({ where: { id: target.id }, data: { role, trainerId: nextTrainerId, ...(role !== target.role ? { sessionVersion: { increment: 1 } } : {}) } });
+      await writeAudit(tx, { gymId: target.gymId, action: "STAFF_ROLE_CHANGED", actor: { userId: ctx.userId, role: ctx.role }, entity: "User", entityId: target.id, details: { staffId: target.id, from: target.role, to: role, trainerId: nextTrainerId } });
     });
-    await audit(ctx, target.gymId, "STAFF_ROLE_CHANGED", { staffId: target.id, from: target.role, to: role, trainerId: nextTrainerId });
     revalidateStaff();
     return { ok: true, message: `${target.name} updated.` };
   } catch (err) {
@@ -206,8 +208,11 @@ export async function setStaffActive(userId: string, active: boolean): Promise<S
   try {
     const ctx = await requireCapability("staff.manage");
     const target = await manageableTarget(ctx, userId);
-    await prisma.user.update({ where: { id: target.id }, data: { isActive: active, sessionVersion: { increment: 1 } } });
-    await audit(ctx, target.gymId, active ? "STAFF_REACTIVATED" : "STAFF_DEACTIVATED", { staffId: target.id });
+    await prisma.$transaction(async (tx) => {
+      if (active && !target.isActive && countsTowardStaffQuota(target.role)) await assertStaffQuota(target.gymId, 1, tx);
+      await tx.user.update({ where: { id: target.id }, data: { isActive: active, sessionVersion: { increment: 1 } } });
+      await writeAudit(tx, { gymId: target.gymId, action: active ? "STAFF_REACTIVATED" : "STAFF_DEACTIVATED", actor: { userId: ctx.userId, role: ctx.role }, entity: "User", entityId: target.id, details: { staffId: target.id } });
+    });
     revalidateStaff();
     return { ok: true, message: `${target.name} ${active ? "reactivated" : "deactivated — signed out everywhere"}.` };
   } catch (err) {
@@ -224,6 +229,8 @@ export interface PasswordChangeState {
 export async function changeOwnPassword(_prev: PasswordChangeState, fd: FormData): Promise<PasswordChangeState> {
   const ctx = await getStaffContext();
   if (!ctx) redirect("/logout");
+  const lifecycle = await getGymSubscriptionLifecycle(ctx.activeGymId);
+  if (lifecycle.status === "SUSPENDED" || lifecycle.status === "NOT_FOUND") return { error: "SUBSCRIPTION_SUSPENDED" };
 
   const current = String(fd.get("current") ?? "");
   const next = String(fd.get("next") ?? "");

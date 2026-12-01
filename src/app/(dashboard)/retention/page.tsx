@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { requirePageCapability } from "@/lib/auth-guard";
 import { getCurrentGym } from "@/lib/gym";
-import { requireFeatureForPage } from "@/lib/feature-flags";
+import { isFeatureEnabled, requireFeatureForPage } from "@/lib/feature-flags";
 import { getGymSetting } from "@/lib/gym-settings";
 import { 
   getAbsentActiveMembers, 
@@ -45,7 +45,9 @@ export default async function RetentionPage({ searchParams }: PageProps) {
   const gym = await getCurrentGym();
   await requireFeatureForPage(gym.id, "retention_radar");
   const sp = await searchParams;
-  const tab = sp.tab === "winback" ? "winback" : sp.tab === "reviews" ? "reviews" : "absent";
+  const referralEnabled = await isFeatureEnabled(gym.id, "referral_program");
+  const reviewsEnabled = sp.tab === "reviews" && referralEnabled;
+  const tab = sp.tab === "winback" ? "winback" : reviewsEnabled ? "reviews" : "absent";
   const bucket: DormantBucket = (
     sp.bucket === "60" || sp.bucket === "90" || sp.bucket === "all" ? sp.bucket : "30"
   );
@@ -126,22 +128,24 @@ export default async function RetentionPage({ searchParams }: PageProps) {
           )}
         </Link>
 
-        <Link
-          href="/retention?tab=reviews"
-          className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold border-b-2 transition-colors ${
-            tab === "reviews"
-              ? "border-amber-500 text-amber-400"
-              : "border-transparent text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <Star className="h-4 w-4 text-amber-400" />
-          <span>Google Review Booster</span>
-          {reviewsData && (
-            <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs text-amber-400 font-bold border border-amber-500/20">
-              {reviewsData.totalCount}
-            </span>
-          )}
-        </Link>
+        {referralEnabled && (
+          <Link
+            href="/retention?tab=reviews"
+            className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold border-b-2 transition-colors ${
+              tab === "reviews"
+                ? "border-amber-500 text-amber-400"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Star className="h-4 w-4 text-amber-400" />
+            <span>Google Review Booster</span>
+            {reviewsData && (
+              <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs text-amber-400 font-bold border border-amber-500/20">
+                {reviewsData.totalCount}
+              </span>
+            )}
+          </Link>
+        )}
       </div>
 
       {/* Win-Back Sub-Filters */}

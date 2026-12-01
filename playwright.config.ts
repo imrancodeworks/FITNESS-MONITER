@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 
-const testPort = process.env.PLAYWRIGHT_PORT || '3060';
+const testPort = process.env.PLAYWRIGHT_PORT || '8890';
 
 const responsiveViewports = [
   { name: 'Small mobile', viewport: { width: 320, height: 640 }, isMobile: true },
@@ -37,6 +37,8 @@ export default defineConfig({
     { name: 'Business mobile 390', use: { viewport: { width: 390, height: 844 }, isMobile: true }, testMatch: /business-suites\.spec\.ts$/ },
     { name: 'Super Admin desktop', use: { viewport: { width: 1440, height: 900 } }, testMatch: /super-admin\.spec\.ts$/ },
     { name: 'Super Admin mobile 390', use: { viewport: { width: 390, height: 844 }, isMobile: true }, testMatch: /super-admin\.spec\.ts$/ },
+    { name: 'Step 3 desktop', use: { viewport: { width: 1440, height: 900 } }, testMatch: /step3-lockdown\.spec\.ts$/ },
+    { name: 'Step 3 mobile 390', use: { viewport: { width: 390, height: 844 }, isMobile: true }, testMatch: /step3-lockdown\.spec\.ts$/ },
   ],
   webServer: {
     command: 'node scripts/start-e2e-server.cjs',
