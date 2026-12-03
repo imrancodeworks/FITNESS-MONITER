@@ -62,7 +62,7 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/receipt
     where.OR = [
       { member: { fullName: { contains: q, mode: "insensitive" } } },
       { member: { memberId: { contains: q, mode: "insensitive" } } },
-      { member: { phoneNumber: { contains: q } } },
+      ...(isMasked ? [] : [{ member: { phoneNumber: { contains: q } } }]),
       { referenceNumber: { contains: q, mode: "insensitive" } },
       { id: { startsWith: receiptPrefix } },
     ];

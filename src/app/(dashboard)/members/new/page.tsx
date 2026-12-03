@@ -2,6 +2,7 @@ import { getCurrentGym } from "@/lib/gym";
 import { prisma } from "@/lib/prisma";
 import { connection } from "next/server";
 import AddMemberForm from "@/components/AddMemberForm";
+import MemberUsageMeter from "@/components/members/MemberUsageMeter";
 import { requirePageCapability } from "@/lib/auth-guard";
 import { admissionFeeFor } from "@/lib/gym-settings";
 import { isFeatureEnabled } from "@/lib/feature-flags";
@@ -42,7 +43,7 @@ export default async function NewMemberPage({ searchParams }: PageProps<"/member
   return (
     <div className="max-w-3xl mx-auto space-y-6">
       <div className="flex items-center justify-between border-b border-border pb-4">
-        <h1 className="text-3xl font-bold tracking-tight">Register New Member</h1>
+        <div className="space-y-2"><h1 className="text-3xl font-bold tracking-tight">Register New Member</h1><MemberUsageMeter gymId={gym.id} showUpgradeHint /></div>
       </div>
 
       {lead && (

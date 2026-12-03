@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePlatformAdminPage } from "@/lib/platform-auth";
 import { getPlatformGymDetail } from "@/lib/platform-governance";
-import { isFeatureFlag } from "@/lib/plan-catalog";
+import { effectiveMemberLimit, effectiveStaffLimit, isFeatureFlag } from "@/lib/plan-catalog";
 import { Panel } from "../../components";
 import { GymControls } from "./gym-controls";
 
@@ -28,11 +28,11 @@ export default async function PlatformGymDetailPage({ params }: { params: Promis
       <section className="rounded-2xl border border-white/10 bg-[#2C3E50] p-5"><p className="text-sm text-white/55">Last renewed</p><p className="mt-2 text-xl font-bold">{gym.lastRenewedAt ? dateTime.format(gym.lastRenewedAt) : "Not recorded"}</p></section>
     </div>
     <div className="mt-4 grid gap-4 sm:grid-cols-2">
-      <section className="rounded-2xl border border-white/10 bg-[#2C3E50] p-5"><p className="text-sm text-white/55">Active members / quota</p><p className="mt-2 text-2xl font-bold text-[#DAF7A6]">{quota(gym.activeMembers, gym.maxActiveMembers)}</p></section>
-      <section className="rounded-2xl border border-white/10 bg-[#2C3E50] p-5"><p className="text-sm text-white/55">Active staff / quota</p><p className="mt-2 text-2xl font-bold text-[#DAF7A6]">{quota(gym.activeStaff, gym.maxStaffUsers)}</p></section>
+      <section className="rounded-2xl border border-white/10 bg-[#2C3E50] p-5"><p className="text-sm text-white/55">Active members / quota</p><p className="mt-2 text-2xl font-bold text-[#DAF7A6]">{quota(gym.activeMembers, effectiveMemberLimit(gym.planTier, gym.maxActiveMembers))}</p></section>
+      <section className="rounded-2xl border border-white/10 bg-[#2C3E50] p-5"><p className="text-sm text-white/55">Active staff / quota</p><p className="mt-2 text-2xl font-bold text-[#DAF7A6]">{quota(gym.activeStaff, effectiveStaffLimit(gym.planTier, gym.maxStaffUsers))}</p></section>
     </div>
     <section className="mt-4 rounded-2xl border border-white/10 bg-[#2C3E50] p-5"><h2 className="font-semibold">Feature overrides</h2><div className="mt-3 flex flex-wrap gap-2">{overrides.length ? overrides.map(([key, value]) => <span key={key} className={`rounded-full px-3 py-1 text-xs ${value ? "bg-[#DAF7A6]/10 text-[#DAF7A6]" : "bg-white/10 text-white/65"}`}>{key.replaceAll("_", " ")}: {value ? "on" : "off"}</span>) : <span className="text-sm text-white/45">No custom overrides.</span>}</div></section>
     <section className="mt-4 rounded-2xl border border-white/10 bg-[#2C3E50] p-5"><h2 className="font-semibold">Billing notes</h2><p className="mt-2 whitespace-pre-wrap break-words text-sm text-white/60">{gym.billingNotes || "No billing notes."}</p></section>
-    <GymControls gymId={gym.id} currentTier={gym.planTier} status={gym.subscriptionStatus} />
+    <GymControls gymId={gym.id} currentTier={gym.planTier} status={gym.subscriptionStatus} memberLimit={effectiveMemberLimit(gym.planTier, gym.maxActiveMembers)} staffLimit={effectiveStaffLimit(gym.planTier, gym.maxStaffUsers)} activeMembers={gym.activeMembers} activeStaff={gym.activeStaff} />
   </Panel>;
 }

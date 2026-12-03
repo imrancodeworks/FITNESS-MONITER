@@ -88,7 +88,8 @@ export default async function proxy(request: NextRequest) {
 
   // If no valid session and trying to access a protected route
   if (!payload && !isLoginPage) {
-    return NextResponse.redirect(new URL('/login', request.url));
+    // A cookie that no longer verifies means the session (or the demo preview) expired.
+    return NextResponse.redirect(new URL(sessionCookie ? '/login?error=SessionExpired' : '/login', request.url));
   }
 
   // If valid session and trying to access login page

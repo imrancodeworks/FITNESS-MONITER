@@ -9,6 +9,7 @@ import type { Prisma } from "@prisma/client";
 import AttendanceButton from "@/components/AttendanceButton";
 import { shouldMaskPhones, formatMemberPhone } from "@/lib/phone-mask";
 import { can } from "@/lib/permissions";
+import MemberUsageMeter from "@/components/members/MemberUsageMeter";
 
 export default async function AllMembersPage({ searchParams }: PageProps<"/members">) {
   await connection();
@@ -21,6 +22,8 @@ export default async function AllMembersPage({ searchParams }: PageProps<"/membe
   const skip = (page - 1) * pageSize;
   const q = (typeof sp.q === "string" ? sp.q : "").trim();
 
+  // Masked roles must not be able to probe hidden digits through the search box.
+  const isMasked = await shouldMaskPhones(gym.id, ctx.role);
   const where: Prisma.MemberWhereInput = {
     gymId: gym.id,
     isArchived: false,
@@ -29,14 +32,13 @@ export default async function AllMembersPage({ searchParams }: PageProps<"/membe
           OR: [
             { fullName: { contains: q, mode: "insensitive" } },
             { memberId: { contains: q, mode: "insensitive" } },
-            { phoneNumber: { contains: q } },
+            ...(isMasked ? [] : [{ phoneNumber: { contains: q } }]),
           ],
         }
       : {}),
   };
 
-  const [isMasked, totalCount, members] = await Promise.all([
-    shouldMaskPhones(gym.id, ctx.role),
+  const [totalCount, members] = await Promise.all([
     prisma.member.count({ where }),
     prisma.member.findMany({
       where,
@@ -85,7 +87,7 @@ export default async function AllMembersPage({ searchParams }: PageProps<"/membe
   return (
     <div className="space-y-6">
       <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-        <h1 className="text-3xl font-bold tracking-tight">All Members</h1>
+        <div className="space-y-2"><h1 className="text-3xl font-bold tracking-tight">All Members</h1><MemberUsageMeter gymId={gym.id} showUpgradeHint /></div>
         <div className="flex flex-wrap gap-2">
           {can(ctx.role, "finance.view") && <><Link href="/members/import" className="inline-flex h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-medium">Import members</Link><Link href="/api/export/members" className="inline-flex h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-medium">Export CSV</Link></>}
           <Link href="/members/new" className="inline-flex h-10 items-center justify-center rounded-md bg-brand-500 px-4 text-sm font-medium text-white transition-colors hover:bg-brand-600"><Plus className="mr-2 h-4 w-4" />Add New Member</Link>

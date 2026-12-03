@@ -21,7 +21,8 @@ export interface SessionPayload {
   isDemoPreview?: boolean;
 }
 
-export const DEMO_PREVIEW_TTL_SECONDS = 30 * 60;
+/** Sales-pitch preview: long enough for a full client meeting (was 30 min). */
+export const DEMO_PREVIEW_TTL_SECONDS = 2 * 60 * 60;
 
 export function sessionCookieOptions(expires: Date) {
   return {

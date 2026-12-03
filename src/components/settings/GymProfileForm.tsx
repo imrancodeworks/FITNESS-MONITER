@@ -1,4 +1,6 @@
 "use client";
+import { ConfirmSubmit } from "@/components/ui/Confirm";
+
 
 import { useActionState } from "react";
 import { CheckCircle2, Loader2, Save } from "lucide-react";
@@ -125,14 +127,10 @@ export default function GymProfileForm({ gym, currency, receiptFooter, expiryWar
         <input name="receiptFooter" defaultValue={receiptFooter} className={cn(input, border())} />
       </Field>
 
-      <button
-        type="submit"
-        disabled={pending}
-        className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 text-sm font-semibold text-slate-950 transition-colors hover:bg-brand-400 disabled:opacity-50"
-      >
+      <ConfirmSubmit title="Save gym profile?" message="These details appear on receipts and invoices." editLabel="Edit" okLabel="Save" disabled={pending} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 text-sm font-semibold text-slate-950 transition-colors hover:bg-brand-400 disabled:opacity-50">
         {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />}
         Save Gym Profile
-      </button>
+      </ConfirmSubmit>
     </form>
   );
 }

@@ -13,7 +13,7 @@ Designed for robust self-hosted deployment on standard 2–4 GB RAM Linux VPS en
 - **Financial Integrity & Double-Submit Protection:** Strict idempotency keys on memberships and payments, duplicate UTR detection per gym, overpayment prevention, and role-based discount caps.
 - **Append-Only Immutable Audit Log:** Database trigger-enforced immutability (`BEFORE UPDATE OR DELETE ON "AuditLog"`) guaranteeing forensic traceability.
 - **Biometric Device Integration (ADMS):** Native Push SDK / ADMS protocol support for eSSL and ZKTeco devices (`/adms/:token/iclock/cdata`) with IP validation and push tokens.
-- **Per-Gym Feature Flags:** Toggleable module gates (all 16 feature flags and the staff phone-masking setting listed below) enforced at both UI navigation and server boundaries.
+- **Three-Layer SaaS Entitlements:** Subscription lifecycle (ACTIVE/TRIAL/GRACE), tier entitlements and explicit module settings, then role capabilities are checked at page and server boundaries.
 - **IST Timezone Correctness:** Single source of truth for Indian Standard Time (`Asia/Kolkata`, UTC+05:30) date arithmetic, preventing boundary errors between 00:00 and 05:30 IST.
 
 ---
@@ -29,7 +29,13 @@ Feature flags are controlled in Settings and are enforced at page and server-act
 | mobile_fingerprint_checkin, instagram_roi, diet_plans, beginner_onboarding, micro_pos, amenity_credits, slot_booking | OFF |
 | mask_member_phones_for_staff | OFF (enable to mask phone values and WhatsApp links for staff) |
 
-Sixteen ordered Prisma migrations currently live under prisma/migrations. Run npx prisma migrate deploy in production; do not edit migration history after deployment. For WebAuthn set WEBAUTHN_RP_ID to the site hostname and WEBAUTHN_ORIGIN to the exact HTTPS origin. Set TOKEN_ENCRYPTION_KEY only when storing encrypted Instagram tokens.
+Nineteen ordered Prisma migrations currently live under prisma/migrations. Run `npx prisma migrate deploy` in production; do not edit migration history after deployment. For WebAuthn set WEBAUTHN_RP_ID to the site hostname and WEBAUTHN_ORIGIN to the exact HTTPS origin. Set TOKEN_ENCRYPTION_KEY only when storing encrypted Instagram tokens.
+
+## SaaS plans and platform operations
+
+Commercial tiers are ₹299/month Starter (one branch, 50 active members, 3 staff), ₹799/month Growth Pro (one branch, 150 active members, 10 staff), and ₹1,799/month Enterprise (unlimited branches, 500 active members, 25 staff). Member limits are never unlimited: a gym can buy extra member packs up to a plan ceiling (Starter +50 for ₹149/month up to 100; Growth Pro +50 for ₹199/month up to 200; Enterprise +100 for ₹249/month up to 1,000), after which it should upgrade. The Super-Admin can set any gym's member and staff limits from the gym detail page (audited as `PLATFORM_GYM_LIMITS_CHANGED`); these defaults live in `src/lib/plan-catalog.ts` and can be changed there. Starter includes core operations and Leads CRM; Growth Pro adds the Growth modules; Enterprise adds HQ, payroll, member OTP, amenity credits, and slot booking. A tier grants eligibility, while each entitled module's operational setting remains independently controlled. Staff roles and capabilities apply after both subscription and module checks. An explicit Super-Admin feature override applies only to its named module.
+
+The isolated platform control plane requires a distinct `PLATFORM_ADMIN_SECRET` (32+ random characters in production). `SUPER_ADMIN_ALLOWED_IPS` optionally constrains operator IPs; `SUPER_ADMIN_ACCESS_HEADER` optionally verifies a trusted reverse-proxy header that the proxy must overwrite. Bootstrap an operator with `npm run platform:create-admin -- --email admin@example.com --name "Platform Admin"`; save the one-time TOTP setup URI securely. Restrict `/super-admin/*` at the edge, require MFA, and firewall direct origin access. Demo Mode operates only on the verified `aimrix-demo` sandbox tenant, with tier preview and a 30-minute manager role preview; never use it as a live customer reset workflow. See [deploy/README.md](deploy/README.md) and [THREE_LAYER_SAAS_AUDIT.md](THREE_LAYER_SAAS_AUDIT.md).
 
 ## Day-One Gym Onboarding and Data Portability
 
@@ -113,13 +119,13 @@ The dashboard will be available at [http://localhost:3060](http://localhost:3060
 ## 2. Running Test Suites
 
 ### Automated Security, Tenancy & Financial Test Suite
-Runs 71 comprehensive automated tests covering multi-tenant isolation, RBAC capability checks, session revocation, database trigger immutability, and billing integrity:
+Runs the security and tenancy suite covering multi-tenant isolation, RBAC capability checks, tier and quota boundaries, session revocation, database trigger immutability, and billing integrity:
 ```bash
 npm run test:security
 ```
 
 ### Full Playwright Responsive E2E Suite
-Runs 110 end-to-end tests across 10 responsive device viewports:
+Runs auth and release flows across 10 responsive viewports, with heavier business and SaaS lifecycle journeys on desktop and 390px mobile projects:
 ```bash
 npx playwright test
 ```

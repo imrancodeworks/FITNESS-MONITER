@@ -121,5 +121,5 @@ export async function renewMembership(_prev: MembershipFormState, formData: Form
     // New/renewed membership may grant or revoke gate access.
     after(() => syncMemberAccessSafely(result.memberId, { force: true }));
   }
-  redirect(`/members/${result.memberId}`);
+  redirect(`/members/${result.memberId}?done=renewed`);
 }

@@ -8,9 +8,8 @@ import { isValidGstin, isValidUpiId } from "@/lib/payments";
 import { getGymSettings, setGymSetting, type SettingKey } from "@/lib/gym-settings";
 import { writeAudit } from "@/lib/audit";
 import { encryptSecret } from "@/lib/crypto";
-import { isFeatureEntitled } from "@/lib/entitlements";
-import { FEATURE_FLAGS } from "@/lib/plan-catalog";
 import { assertFeatureForAction } from "@/lib/feature-flags";
+import { applyFeatureSettings } from "@/lib/feature-settings";
 
 /** Writes settings for ONE gym (taken from the verified session) and audits before/after. */
 async function saveGymSettings(
@@ -302,34 +301,7 @@ export async function editMembershipPlan(formData: FormData) {
 export async function updateFeatureSettings(formData: FormData): Promise<void> {
   const ctx = await requireCapability("settings.manage");
   const gym = await getCurrentGym();
-  const getFlag = (k: string) => (formData.get(k) === "true" ? "true" : "false");
-  const inputName = (key: string) => key === "phone_masking" ? "mask_member_phones_for_staff" : key;
-  const requested = FEATURE_FLAGS.filter((key) => formData.get(inputName(key)) === "true");
-  const entitlement = await Promise.all(requested.map(async (key) => [key, await isFeatureEntitled(gym.id, key)] as const));
-  const unauthorized = entitlement.filter(([, allowed]) => !allowed).map(([key]) => key);
-  if (unauthorized.length) {
-    await prisma.$transaction((tx) => writeAudit(tx, {
-      gymId: gym.id,
-      action: "UNAUTHORIZED_FEATURE_TOGGLE_ATTEMPT",
-      actor: { userId: ctx.userId, role: ctx.role },
-      entity: "Setting",
-      entityId: gym.id,
-      details: { attemptedFeatures: unauthorized },
-    }));
-    throw new Error(`UNAUTHORIZED_FEATURE_TOGGLE_ATTEMPT: upgrade this gym plan or request an administrator override (${unauthorized.join(", ")}).`);
-  }
-  const entitled = new Set((await Promise.all(FEATURE_FLAGS.map(async (key) => await isFeatureEntitled(gym.id, key) ? key : null))).filter((key): key is typeof FEATURE_FLAGS[number] => key !== null));
-  const requestedEntries: Partial<Record<SettingKey, string>> = {};
-  for (const key of FEATURE_FLAGS) {
-    if (!entitled.has(key)) continue;
-    requestedEntries[inputName(key) as SettingKey] = getFlag(inputName(key));
-  }
-  await saveGymSettings(
-    ctx,
-    gym.id,
-    requestedEntries,
-    "FEATURE_FLAGS_UPDATED",
-  );
+  await applyFeatureSettings(ctx, gym.id, formData);
   revalidatePath("/", "layout");
   revalidatePath("/settings");
 }

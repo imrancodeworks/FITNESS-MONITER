@@ -1,4 +1,6 @@
 "use client";
+import { ConfirmSubmit } from "@/components/ui/Confirm";
+
 import { istTodayKey, istDateKey, istAddDays, formatIst } from "@/lib/ist-date";
 
 import { useActionState, useState, useMemo } from "react";
@@ -169,9 +171,7 @@ export default function RenewMembershipForm({
         <Link href={`/members/${member.memberId}`} className="px-4 py-2 text-sm font-medium border border-border rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">
           Cancel
         </Link>
-        <button type="submit" disabled={isPending} className="px-4 py-2 text-sm font-medium bg-brand-500 text-white rounded-md hover:bg-brand-600 transition-colors disabled:cursor-not-allowed disabled:opacity-60">
-          {isPending ? "Saving…" : "Confirm Renewal"}
-        </button>
+        <ConfirmSubmit title="Confirm renewal?" message="The membership will be extended and the payment recorded." editLabel="Edit" okLabel="Yes, renew" disabled={isPending} className="px-4 py-2 text-sm font-medium bg-brand-500 text-white rounded-md hover:bg-brand-600 transition-colors disabled:cursor-not-allowed disabled:opacity-60" summarize={(fd) => [["Paid now", `Rs ${fd.get("amountPaid") || 0}`], ["Start date", String(fd.get("startDate") ?? "")]]}>{isPending ? "Saving…" : "Confirm Renewal"}</ConfirmSubmit>
       </div>
     </form>
   );

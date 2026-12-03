@@ -42,22 +42,31 @@ describe("Step 1 SaaS entitlements core", () => {
     await prisma.platformAdmin.delete({ where: { id: admin.id } });
   });
 
-  it("enforces the Starter/Growth member quota boundaries and leaves Enterprise unlimited", async () => {
+  it("enforces the Starter/Growth member quota boundaries and caps Enterprise at its own limit and honours Super-Admin overrides", async () => {
     const id = randomUUID();
     await assert.rejects(prisma.$transaction(async (tx) => {
-      const starter = await tx.gym.create({ data: { name: "Starter quota", slug: `q-s-${id}`, planTier: "STARTER", maxActiveMembers: 250, maxStaffUsers: 3 } });
-      await tx.member.createMany({ data: Array.from({ length: 250 }, (_, i) => ({ gymId: starter.id, memberId: `S${i}`, fullName: `Starter ${i}`, phoneNumber: `9${String(i).padStart(9, "0")}` })) });
+      const starter = await tx.gym.create({ data: { name: "Starter quota", slug: `q-s-${id}`, planTier: "STARTER", maxActiveMembers: 50, maxStaffUsers: 3 } });
+      await tx.member.createMany({ data: Array.from({ length: 50 }, (_, i) => ({ gymId: starter.id, memberId: `S${i}`, fullName: `Starter ${i}`, phoneNumber: `9${String(i).padStart(9, "0")}` })) });
       await assert.rejects(assertActiveMemberQuota(starter.id, 1, tx), QuotaExceededError);
-      const growth = await tx.gym.create({ data: { name: "Growth quota", slug: `q-g-${id}`, planTier: "GROWTH_PRO", maxActiveMembers: 600, maxStaffUsers: 10 } });
-      await tx.member.createMany({ data: Array.from({ length: 600 }, (_, i) => ({ gymId: growth.id, memberId: `G${i}`, fullName: `Growth ${i}`, phoneNumber: `8${String(i).padStart(9, "0")}` })) });
+      const growth = await tx.gym.create({ data: { name: "Growth quota", slug: `q-g-${id}`, planTier: "GROWTH_PRO", maxActiveMembers: 150, maxStaffUsers: 10 } });
+      await tx.member.createMany({ data: Array.from({ length: 150 }, (_, i) => ({ gymId: growth.id, memberId: `G${i}`, fullName: `Growth ${i}`, phoneNumber: `8${String(i).padStart(9, "0")}` })) });
       await assert.rejects(assertActiveMemberQuota(growth.id, 1, tx), QuotaExceededError);
       const enterprise = await tx.gym.create({ data: { name: "Enterprise quota", slug: `q-e-${id}`, planTier: "ENTERPRISE", maxActiveMembers: null, maxStaffUsers: null } });
-      await assert.doesNotReject(assertActiveMemberQuota(enterprise.id, 1, tx));
+      // A missing stored limit falls back to the plan default (500) - it is never "unlimited".
+      await tx.member.createMany({ data: Array.from({ length: 500 }, (_, i) => ({ gymId: enterprise.id, memberId: `E${i}`, fullName: `Enterprise ${i}`, phoneNumber: `7${String(i).padStart(9, "0")}` })) });
+      await assert.rejects(assertActiveMemberQuota(enterprise.id, 1, tx), QuotaExceededError);
+      // Super-Admin raises this gym's limit (e.g. paid add-on pack) and the very next add succeeds.
+      await tx.gym.update({ where: { id: enterprise.id }, data: { maxActiveMembers: 600 } });
+      await assert.doesNotReject(assertActiveMemberQuota(enterprise.id, 100, tx));
+      await assert.rejects(assertActiveMemberQuota(enterprise.id, 101, tx), QuotaExceededError);
+      // ...and lowering a Starter gym's limit below its usage blocks further adds immediately.
+      await tx.gym.update({ where: { id: starter.id }, data: { maxActiveMembers: 10 } });
+      await assert.rejects(assertActiveMemberQuota(starter.id, 1, tx), QuotaExceededError);
       throw new Error("ROLLBACK_ENTITLEMENTS_QUOTA_FIXTURE");
     }), /ROLLBACK_ENTITLEMENTS_QUOTA_FIXTURE/);
   });
 
-  it("enforces the Starter/Growth staff quota boundaries and leaves Enterprise unlimited", async () => {
+  it("enforces the Starter/Growth staff quota boundaries and caps Enterprise at 25 by default", async () => {
     const id = randomUUID();
     await assert.rejects(prisma.$transaction(async (tx) => {
       const starter = await tx.gym.create({ data: { name: "Starter staff quota", slug: `qs-s-${id}`, planTier: "STARTER", maxStaffUsers: 3 } });
@@ -67,7 +76,8 @@ describe("Step 1 SaaS entitlements core", () => {
       await tx.user.createMany({ data: Array.from({ length: 10 }, (_, i) => ({ gymId: growth.id, name: `Growth staff ${i}`, email: `growth-staff-${i}-${id}@example.invalid`, password: "not-a-login", role: "FRONT_DESK" as const })) });
       await assert.rejects(assertStaffQuota(growth.id, 1, tx), QuotaExceededError);
       const enterprise = await tx.gym.create({ data: { name: "Enterprise staff quota", slug: `qs-e-${id}`, planTier: "ENTERPRISE", maxStaffUsers: null } });
-      await assert.doesNotReject(assertStaffQuota(enterprise.id, 1, tx));
+      await tx.user.createMany({ data: Array.from({ length: 25 }, (_, i) => ({ gymId: enterprise.id, name: `Ent staff ${i}`, email: `ent-staff-${i}-${id}@example.invalid`, password: "not-a-login", role: "FRONT_DESK" as const })) });
+      await assert.rejects(assertStaffQuota(enterprise.id, 1, tx), QuotaExceededError);
       throw new Error("ROLLBACK_ENTITLEMENTS_STAFF_FIXTURE");
     }), /ROLLBACK_ENTITLEMENTS_STAFF_FIXTURE/);
   });

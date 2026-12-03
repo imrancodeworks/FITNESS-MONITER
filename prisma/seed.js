@@ -2,6 +2,12 @@ const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 const crypto = require('crypto');
 
+function demoSeedBlocked() {
+  const blocked = process.env.NODE_ENV === 'production' && process.env.ALLOW_DEMO_SEED !== '1';
+  if (blocked) console.log('Production environment detected: skipping demo seed (set ALLOW_DEMO_SEED=1 to override).');
+  return blocked;
+}
+
 function generateId() {
   return crypto.randomUUID();
 }
@@ -25,6 +31,9 @@ async function ensureDefaultGym() {
 async function main() {
   console.log('Seeding demo data...');
   await ensureDefaultGym();
+  // SECURITY: the demo seed creates logins with the well-known password "password123".
+  // Never allow it on a production database unless explicitly forced.
+  if (demoSeedBlocked()) return;
   const memberCount = await prisma.member.count();
   if (memberCount > 0) {
     console.log('Database already contains members. Skipping demo seed to prevent overwriting or duplication.');
@@ -195,6 +204,7 @@ async function main() {
 // Idempotent and independent of the member seed above, so it also runs on
 // databases that already contain members.
 async function seedCrmDemo() {
+  if (demoSeedBlocked()) return;
   const gymId = 'default-gym';
   if ((await prisma.trainer.count({ where: { gymId } })) > 0) {
     console.log('Trainers already exist. Skipping CRM/PT demo seed.');
@@ -252,6 +262,7 @@ async function seedCrmDemo() {
 //   manager.tvm@aimrix.demo         BRANCH_MANAGER  Thiruvanmiyur (TVM-02)
 //   trainer.arjun@aimrix.demo       TRAINER         Arjun Mehta's PT clients
 async function seedChainDemo() {
+  if (demoSeedBlocked()) return;
   if ((await prisma.organization.count()) > 0) {
     console.log('Organization already exists. Skipping chain demo seed.');
     return;

@@ -4,7 +4,7 @@ import { prisma } from "../src/lib/prisma";
 import { resetDemoGymSandbox, switchDemoGymTier, launchDemoRolePreview, DemoSandboxError } from "../src/lib/demo-sandbox";
 import { decrypt } from "../src/lib/session";
 import { getPlatformOverview } from "../src/lib/platform-governance";
-import { FEATURE_FLAGS, defaultFeatureSettings, PLAN_CATALOG } from "../src/lib/plan-catalog";
+import { FEATURE_FLAGS, demoFeatureSettings, PLAN_CATALOG } from "../src/lib/plan-catalog";
 
 describe("Super-admin demo sandbox safety", () => {
   it("rejects live tenants, resets repeatedly with immutable audit history, switches tiers, and issues short role sessions", async () => {
@@ -42,7 +42,7 @@ describe("Super-admin demo sandbox safety", () => {
       assert.equal(switched.maxActiveMembers, PLAN_CATALOG[tier].maxActiveMembers);
       assert.equal(switched.maxStaffUsers, PLAN_CATALOG[tier].maxStaffUsers);
       const settings = await prisma.setting.findMany({ where: { gymId: demoId, key: { in: [...FEATURE_FLAGS] } }, select: { key: true, value: true } });
-      const defaults = defaultFeatureSettings(tier);
+      const defaults = demoFeatureSettings(tier);
       for (const setting of settings) assert.equal(setting.value, String(defaults[setting.key as keyof typeof defaults]));
     }
     await switchDemoGymTier(demoId, "ENTERPRISE", actor, "127.0.0.1");
@@ -50,7 +50,7 @@ describe("Super-admin demo sandbox safety", () => {
     const session = await decrypt(launched.token);
     assert.equal(session.isDemoPreview, true);
     assert.equal(session.role, "BRANCH_MANAGER");
-    assert.ok(new Date(session.expires).getTime() - Date.now() <= 30 * 60 * 1000);
+    assert.ok(new Date(session.expires).getTime() - Date.now() <= 2 * 60 * 60 * 1000);
     assert.equal(launched.destination, "/");
     assert.ok(await prisma.platformAuditLog.findFirst({ where: { targetGymId: demoId, action: "DEMO_ROLE_PREVIEW_LAUNCHED" } }));
     const overviewAfter = await getPlatformOverview();

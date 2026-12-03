@@ -19,7 +19,8 @@ import {
 import { assignableRoles, canManageRole, homePathFor, isRole } from "@/lib/permissions";
 import { writeAudit } from "@/lib/audit";
 import { createSession } from "@/lib/session";
-import { assertStaffQuota, getGymSubscriptionLifecycle, QuotaExceededError } from "@/lib/entitlements";
+import { getGymSubscriptionLifecycle, QuotaExceededError } from "@/lib/entitlements";
+import { assertStaffChangeWithinQuota } from "@/lib/staff-quota";
 
 export interface StaffFormState {
   ok?: boolean;
@@ -95,10 +96,6 @@ function revalidateStaff() {
   revalidatePath("/staff");
 }
 
-function countsTowardStaffQuota(role: string): boolean {
-  return role === "BRANCH_MANAGER" || role === "FRONT_DESK" || role === "TRAINER";
-}
-
 // ─── Create ─────────────────────────────────────────────────
 
 const createSchema = z.object({
@@ -135,7 +132,7 @@ export async function createStaff(_prev: StaffFormState, fd: FormData): Promise<
     const password = tempPassword();
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
     const user = await prisma.$transaction(async (tx) => {
-      if (countsTowardStaffQuota(role)) await assertStaffQuota(gym.id, 1, tx);
+      await assertStaffChangeWithinQuota(tx, { gymId: gym.id, role, willBeActive: true });
       const created = await tx.user.create({
         data: { name, email, role, gymId: gym.id, organizationId: gym.organizationId, trainerId: role === "TRAINER" && trainerId ? trainerId : null, password: passwordHash, mustChangePassword: true },
         select: { id: true },
@@ -173,7 +170,7 @@ export async function updateStaff(userId: string, _prev: StaffFormState, fd: For
 
     // A role change revokes the target's existing sessions.
     await prisma.$transaction(async (tx) => {
-      if (!countsTowardStaffQuota(target.role) && countsTowardStaffQuota(role) && target.isActive) await assertStaffQuota(target.gymId, 1, tx);
+      await assertStaffChangeWithinQuota(tx, { gymId: target.gymId, previousRole: target.role, role, wasActive: target.isActive, willBeActive: true });
       await tx.user.update({ where: { id: target.id }, data: { role, trainerId: nextTrainerId, ...(role !== target.role ? { sessionVersion: { increment: 1 } } : {}) } });
       await writeAudit(tx, { gymId: target.gymId, action: "STAFF_ROLE_CHANGED", actor: { userId: ctx.userId, role: ctx.role }, entity: "User", entityId: target.id, details: { staffId: target.id, from: target.role, to: role, trainerId: nextTrainerId } });
     });
@@ -209,7 +206,7 @@ export async function setStaffActive(userId: string, active: boolean): Promise<S
     const ctx = await requireCapability("staff.manage");
     const target = await manageableTarget(ctx, userId);
     await prisma.$transaction(async (tx) => {
-      if (active && !target.isActive && countsTowardStaffQuota(target.role)) await assertStaffQuota(target.gymId, 1, tx);
+      await assertStaffChangeWithinQuota(tx, { gymId: target.gymId, role: target.role, wasActive: target.isActive, willBeActive: active });
       await tx.user.update({ where: { id: target.id }, data: { isActive: active, sessionVersion: { increment: 1 } } });
       await writeAudit(tx, { gymId: target.gymId, action: active ? "STAFF_REACTIVATED" : "STAFF_DEACTIVATED", actor: { userId: ctx.userId, role: ctx.role }, entity: "User", entityId: target.id, details: { staffId: target.id } });
     });

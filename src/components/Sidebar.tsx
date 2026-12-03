@@ -33,12 +33,14 @@ import {
   ShieldCheck,
   Camera,
   ShoppingBasket,
+  Lock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { logout } from "@/app/actions/auth";
 import BranchSwitcher, { type BranchOption } from "@/components/BranchSwitcher";
 import { ROLE_LABELS, can, type Capability, type RoleValue } from "@/lib/permissions";
 import type { FeatureFlag } from "@/lib/feature-flags";
+import { PLAN_LABELS, requiredPlanFor } from "@/lib/plan-catalog";
 
 type IconType = ComponentType<SVGProps<SVGSVGElement> & { className?: string }>;
 
@@ -217,11 +219,14 @@ export function Sidebar({
   user,
   branches,
   features,
+  entitled,
 }: {
   gym: SidebarGym;
   user: SidebarUser;
   branches: SidebarBranches | null;
   features?: Record<FeatureFlag, boolean>;
+  /** Layer-1 plan entitlement. Not entitled => shown as a locked entry (no access), never hidden. */
+  entitled?: Record<FeatureFlag, boolean>;
 }) {
   const pathname = usePathname();
   // Role & feature flag masking: drop links (and then empty sections).
@@ -230,6 +235,7 @@ export function Sidebar({
       ...section,
       links: section.links.filter((l) => {
         if (l.cap && !can(user.role, l.cap)) return false;
+        if (l.feature && entitled && entitled[l.feature] === false) return true; // locked: still listed, with a lock
         if (l.feature && features && features[l.feature] === false) return false;
         return true;
       }),
@@ -294,6 +300,25 @@ export function Sidebar({
               {section.links.map((item) => {
                 const isActive = current === item.href;
                 const Icon = item.icon;
+                if (item.feature && entitled && entitled[item.feature] === false) {
+                  const plan = PLAN_LABELS[requiredPlanFor(item.feature)];
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={`/locked?feature=${item.feature}`}
+                        onClick={close}
+                        title={`Locked - included in ${plan}`}
+                        className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-800/30"
+                      >
+                        <Icon className="h-[18px] w-[18px] shrink-0 text-slate-700" aria-hidden="true" />
+                        <span className="truncate">{item.name}</span>
+                        <span className="ml-auto inline-flex items-center gap-1 rounded-full border border-slate-700 px-1.5 py-0.5 text-[10px] text-slate-500">
+                          <Lock className="h-3 w-3" aria-hidden="true" />{plan}
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                }
                 return (
                   <li key={item.href}>
                     <Link

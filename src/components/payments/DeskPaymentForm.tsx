@@ -1,4 +1,6 @@
 "use client";
+import { ConfirmSubmit } from "@/components/ui/Confirm";
+
 
 import Link from "next/link";
 import { useActionState, useEffect, useId, useMemo, useState } from "react";
@@ -453,14 +455,10 @@ export default function DeskPaymentForm({
             >
               Cancel
             </Link>
-            <button
-              type="submit"
-              disabled={!canSubmit}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-emerald-500 px-6 text-sm font-semibold text-slate-950 shadow-[0_8px_24px_-8px_rgb(16_185_129/0.7)] transition-colors hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
-            >
+            <ConfirmSubmit title="Record this payment?" message="Please verify the amount before confirming." editLabel="Edit" okLabel="Yes, record" disabled={!canSubmit} className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-emerald-500 px-6 text-sm font-semibold text-slate-950 shadow-[0_8px_24px_-8px_rgb(16_185_129/0.7)] transition-colors hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40" summarize={() => [["Amount", formatINR(total)]]}>
               {isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
               {isPending ? "Saving…" : `Confirm ${formatINR(total)}`}
-            </button>
+            </ConfirmSubmit>
           </div>
         </div>
 

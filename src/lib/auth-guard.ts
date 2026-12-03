@@ -14,7 +14,7 @@ const PAGE_FEATURES: Array<{ prefix: string; feature: FeatureFlag }> = [
   { prefix: "/retention", feature: "retention_radar" }, { prefix: "/cash-close", feature: "cash_drawer_close" },
   { prefix: "/audit-log", feature: "audit_log_viewer" }, { prefix: "/reports/profit-loss", feature: "profit_loss_erp" },
   { prefix: "/reports/trainers", feature: "trainer_payroll" }, { prefix: "/marketing/instagram", feature: "instagram_roi" },
-  { prefix: "/trainers", feature: "trainer_payroll" }, { prefix: "/trainer-portal", feature: "trainer_payroll" },
+  { prefix: "/trainers", feature: "trainer_payroll" },
   { prefix: "/pos", feature: "micro_pos" }, { prefix: "/settings/slots", feature: "slot_booking" },
 ];
 

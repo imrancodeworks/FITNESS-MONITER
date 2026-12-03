@@ -4,6 +4,9 @@ import { istTodayKey } from "@/lib/ist-date";
 import { useActionState, useState, useMemo } from "react";
 import { createMember, type MemberFormState } from "@/app/actions/member";
 import IdempotencyKeyInput from "@/components/IdempotencyKeyInput";
+import { useRouter } from "next/navigation";
+import { ConfirmSubmit } from "@/components/ui/Confirm";
+
 
 type Plan = {
   id: string;
@@ -33,6 +36,7 @@ export default function AddMemberForm({
   referralEnabled?: boolean;
 }) {
   const [state, formAction, isPending] = useActionState<MemberFormState, FormData>(createMember, {});
+  const router = useRouter();
   const [selectedPlanId, setSelectedPlanId] = useState("");
   const [discount, setDiscount] = useState<number>(0);
   const [amountPaid, setAmountPaid] = useState<number | "">("");
@@ -228,12 +232,20 @@ export default function AddMemberForm({
       </div>
 
       <div className="flex justify-end pt-4 border-t border-border gap-4">
-        <button type="button" className="px-4 py-2 text-sm font-medium border border-border rounded-md hover:bg-slate-800/70 transition-colors">
+        <button type="button" onClick={() => router.back()} className="px-4 py-2 text-sm font-medium border border-border rounded-md hover:bg-slate-800/70 transition-colors">
           Cancel
         </button>
-        <button type="submit" disabled={isPending} className="px-4 py-2 text-sm font-medium bg-brand-500 text-white rounded-md hover:bg-brand-600 transition-colors disabled:cursor-not-allowed disabled:opacity-60">
+        <ConfirmSubmit
+          title="Register this member?"
+          message="Please verify the details before saving."
+          editLabel="Edit"
+          okLabel="Yes, register"
+          disabled={isPending}
+          className="px-4 py-2 text-sm font-medium bg-brand-500 text-white rounded-md hover:bg-brand-600 transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+          summarize={(fd) => [["Name", String(fd.get("fullName") ?? "")], ["Phone", String(fd.get("phoneNumber") ?? "")], ["Plan", plans.find((pl) => pl.id === fd.get("planId"))?.name ?? ""], ["Start date", String(fd.get("startDate") ?? "")], ["Paid now", `Rs ${fd.get("amountPaid") || 0}`]]}
+        >
           {isPending ? "Saving…" : "Register Member"}
-        </button>
+        </ConfirmSubmit>
       </div>
     </form>
   );

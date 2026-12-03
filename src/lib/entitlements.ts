@@ -2,7 +2,7 @@ import { cache } from "react";
 import type { PlanTier, Prisma, PrismaClient, SubscriptionStatus } from "@prisma/client";
 import { istAddDays } from "@/lib/ist-date";
 import { prisma } from "@/lib/prisma";
-import { FEATURE_FLAGS, PLAN_CATALOG, resolveEntitledFeatures, type FeatureFlag } from "@/lib/plan-catalog";
+import { FEATURE_FLAGS, effectiveMemberLimit, effectiveStaffLimit, resolveEntitledFeatures, type FeatureFlag } from "@/lib/plan-catalog";
 import type { RoleValue } from "@/lib/permissions";
 
 type Db = PrismaClient | Prisma.TransactionClient;
@@ -75,15 +75,14 @@ export async function isFeatureEffectivelyEnabled(gymId: string, featureKey: Fea
 }
 
 export class QuotaExceededError extends Error {
-  constructor(public readonly quota: "active members" | "staff users", public readonly limit: number) { super(`Plan limit reached: this gym allows ${limit} ${quota}. Upgrade the plan to add more.`); this.name = "QuotaExceededError"; }
+  constructor(public readonly quota: "active members" | "staff users", public readonly limit: number) { super(`Plan limit reached: this gym allows ${limit} ${quota}. Ask your administrator for an extra member pack or upgrade the plan to add more.`); this.name = "QuotaExceededError"; }
 }
 async function assertQuota(gymId: string, additionalCount: number, db: Prisma.TransactionClient, kind: "members" | "staff"): Promise<void> {
   if (!Number.isInteger(additionalCount) || additionalCount < 1) throw new Error("additionalCount must be a positive integer.");
   await lockQuotaResource(gymId, db, kind);
-  const gym = await db.gym.findUnique({ where: { id: gymId }, select: { planTier: true } });
+  const gym = await db.gym.findUnique({ where: { id: gymId }, select: { planTier: true, maxActiveMembers: true, maxStaffUsers: true } });
   if (!gym) throw new Error("Gym not found.");
-  const limit = kind === "members" ? PLAN_CATALOG[gym.planTier].maxActiveMembers : PLAN_CATALOG[gym.planTier].maxStaffUsers;
-  if (limit === null) return;
+  const limit = kind === "members" ? effectiveMemberLimit(gym.planTier, gym.maxActiveMembers) : effectiveStaffLimit(gym.planTier, gym.maxStaffUsers);
   const current = kind === "members"
     ? await db.member.count({ where: { gymId, isArchived: false } })
     : await db.user.count({ where: { gymId, isActive: true, role: { in: ["BRANCH_MANAGER", "FRONT_DESK", "TRAINER"] } } });
@@ -101,3 +100,20 @@ export function assertStaffQuota(gymId: string, additionalCount: number, tx: Pri
 
 export function subscriptionStatusAt(row: Pick<Snapshot, "subscriptionStatus" | "subscriptionStartsAt" | "subscriptionEndsAt" | "graceEndsAt">, now: Date): SubscriptionState { return computeSubscriptionStatus(row, now); }
 export const ALL_FEATURE_KEYS = FEATURE_FLAGS;
+
+/** Layer-1 entitlement per module (what the paid plan + Super-Admin overrides allow), independent of Layer-2 toggles. */
+export async function getEntitledFeatureMap(gymId: string): Promise<Record<FeatureFlag, boolean>> {
+  const row = await resolveEffectiveEntitlements(gymId);
+  const suspended = !row || computeSubscriptionStatus(row) === "SUSPENDED";
+  const resolved = row ? resolveEntitledFeatures(row.planTier, row.featureOverridesJson) : null;
+  return Object.fromEntries(FEATURE_FLAGS.map((key) => [key, !suspended && Boolean(resolved?.[key])])) as Record<FeatureFlag, boolean>;
+}
+
+/** Current member usage vs the gym's effective limit, for meters and upgrade prompts. */
+export async function getMemberUsage(gymId: string): Promise<{ used: number; limit: number; planTier: PlanTier } | null> {
+  const [gym, used] = await Promise.all([
+    prisma.gym.findUnique({ where: { id: gymId }, select: { planTier: true, maxActiveMembers: true } }),
+    prisma.member.count({ where: { gymId, isArchived: false } }),
+  ]);
+  return gym ? { used, limit: effectiveMemberLimit(gym.planTier, gym.maxActiveMembers), planTier: gym.planTier } : null;
+}

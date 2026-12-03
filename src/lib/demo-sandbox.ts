@@ -2,7 +2,7 @@ import bcrypt from "bcryptjs";
 import { randomBytes } from "node:crypto";
 import type { PlanTier, Prisma, PrismaClient, Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { defaultFeatureSettings, FEATURE_FLAGS, PLAN_CATALOG } from "@/lib/plan-catalog";
+import { demoFeatureSettings, FEATURE_FLAGS, PLAN_CATALOG } from "@/lib/plan-catalog";
 import { istAddDays, istAddMonths, istDateKey, istEndOfDay, istStartOfDay, parseIstDay } from "@/lib/ist-date";
 import { lockTenantQuotaChanges } from "@/lib/entitlements";
 import { writePlatformAudit } from "@/lib/platform-audit";
@@ -56,8 +56,8 @@ async function provisionOrReadDemo(tx: Prisma.TransactionClient, targetGymId?: s
     subscriptionStartsAt: istStartOfDay(now),
     subscriptionEndsAt: istEndOfDay(istAddDays(now, 365)),
     graceEndsAt: istEndOfDay(istAddDays(now, 370)),
-    maxActiveMembers: null,
-    maxStaffUsers: null,
+    maxActiveMembers: PLAN_CATALOG.ENTERPRISE.maxActiveMembers,
+    maxStaffUsers: PLAN_CATALOG.ENTERPRISE.maxStaffUsers,
     featureOverridesJson: {},
     isDemo: true,
   }, select: { id: true, isDemo: true } });
@@ -107,7 +107,7 @@ async function seedDemo(tx: Prisma.TransactionClient, gymId: string) {
     { name: "15-Day Trial Pass", durationMonths: null, durationDays: 15, durationUnit: "DAYS", fee: 600, order: 5 },
   ];
   const planRows = await Promise.all(plans.map((plan) => tx.membershipPlan.create({ data: { gymId, ...plan } })));
-  const settings = defaultFeatureSettings(gym.planTier);
+  const settings = demoFeatureSettings(gym.planTier);
   await tx.setting.createMany({ data: [
     ...FEATURE_FLAGS.map((key) => ({ gymId, key, value: String(settings[key]) })),
     { gymId, key: "mask_member_phones_for_staff", value: String(settings.phone_masking) },
@@ -320,7 +320,7 @@ export async function switchDemoGymTier(gymId: string, planTier: PlanTier, actor
     failUnlessDemo(gym);
     await lockTenantQuotaChanges(gym.id, tx);
     const before = { planTier: gym.planTier, maxActiveMembers: gym.maxActiveMembers, maxStaffUsers: gym.maxStaffUsers };
-    const flags = defaultFeatureSettings(planTier);
+    const flags = demoFeatureSettings(planTier);
     await tx.setting.deleteMany({ where: { gymId, key: { in: [...FEATURE_FLAGS, "mask_member_phones_for_staff"] } } });
     await tx.setting.createMany({ data: [
       ...FEATURE_FLAGS.map((key) => ({ gymId, key, value: String(flags[key]) })),

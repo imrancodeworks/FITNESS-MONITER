@@ -84,7 +84,7 @@ describe("Final Day-1 Onboarding & Launch Polish", () => {
       assert.equal(result.created, true);
       const gym = await tx.gym.findUniqueOrThrow({ where: { id: result.gymId }, include: { users: true, membershipPlans: true, settings: true } });
       assert.equal(gym.users[0].role, "BRANCH_MANAGER"); assert.equal(gym.users[0].mustChangePassword, true); assert.equal(gym.membershipPlans.length, 5);
-      assert.equal(gym.planTier, "STARTER"); assert.equal(gym.maxActiveMembers, 250); assert.equal(gym.maxStaffUsers, 3); assert.equal(gym.subscriptionStatus, "TRIAL");
+      assert.equal(gym.planTier, "STARTER"); assert.equal(gym.maxActiveMembers, 50); assert.equal(gym.maxStaffUsers, 3); assert.equal(gym.subscriptionStatus, "TRIAL");
       assert.equal(gym.settings.find((setting) => setting.key === "micro_pos")?.value, "false");
       assert.equal(await tx.auditLog.count({ where: { gymId: gym.id, action: "GYM_PROVISIONED" } }), 1);
       const replay = await provisionTenantInTransaction(tx, input, "another-hash"); assert.equal(replay.created, false); assert.equal(replay.gymId, result.gymId);

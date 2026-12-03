@@ -6,8 +6,9 @@ import { can } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { istDateKey } from "@/lib/time";
 import { getGymFeatureFlags } from "@/lib/feature-flags";
-import { getGymSubscriptionLifecycle, shouldShowGraceBanner } from "@/lib/entitlements";
+import { getEntitledFeatureMap, getGymSubscriptionLifecycle, shouldShowGraceBanner } from "@/lib/entitlements";
 import { formatIst } from "@/lib/ist-date";
+import BackButton from "@/components/BackButton";
 import { DemoSandboxRibbon } from "@/components/demo/DemoSandboxRibbon";
 
 export const dynamic = "force-dynamic";
@@ -32,8 +33,9 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
   }
   // Trial-day boundary: end of today in IST.
   const endOfTodayIst = new Date(`${istDateKey(new Date())}T23:59:59.999+05:30`);
-  const [enabledFeatures, sidebarCounts] = await Promise.all([
+  const [enabledFeatures, entitledFeatures, sidebarCounts] = await Promise.all([
     getGymFeatureFlags(gym.id),
+    getEntitledFeatureMap(gym.id),
     prisma.$queryRaw<Array<{ deniedToday: number; leadsFollowUp: number }>>`
       SELECT
         (SELECT COUNT(*)::int FROM "Attendance" a
@@ -59,12 +61,12 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex min-h-screen w-full flex-col bg-background lg:flex-row">
       <div className="print:hidden">
-        <Sidebar gym={sidebarGym} user={{ name: ctx.name, role: ctx.role }} branches={branches} features={enabledFeatures} />
+        <Sidebar gym={sidebarGym} user={{ name: ctx.name, role: ctx.role }} branches={branches} features={enabledFeatures} entitled={entitledFeatures} />
       </div>
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64 print:pl-0">
         {gym.isDemo && <DemoSandboxRibbon tier={gym.planTier} />}
         {lifecycle.status === "GRACE" && shouldShowGraceBanner(ctx.role) && lifecycle.expiry && <div role="status" className="mx-4 mt-4 rounded-xl border border-[#FFC300]/40 bg-[#FFC300]/10 px-4 py-3 text-sm text-[#FFC300] md:mx-6 lg:mx-8"><strong>Renewal needed.</strong> Your subscription expired {formatIst(lifecycle.expiry, "dd MMM yyyy")} (IST). {lifecycle.graceDaysRemaining} grace {lifecycle.graceDaysRemaining === 1 ? "day" : "days"} remaining.</div>}
-        <main className="flex-1 animate-fade-in p-4 md:p-6 lg:p-8 print:p-0">{children}</main>
+        <main className="flex-1 animate-fade-in p-4 md:p-6 lg:p-8 print:p-0"><BackButton />{children}</main>
       </div>
     </div>
   );

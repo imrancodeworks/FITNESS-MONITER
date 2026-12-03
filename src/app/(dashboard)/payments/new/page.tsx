@@ -73,9 +73,9 @@ export default async function RecordPaymentPage({ searchParams }: PageProps<"/pa
       </div>
 
       {/* Member summary */}
-      <div className="card-surface grid gap-4 p-5 sm:grid-cols-[1fr_auto] sm:items-center">
+      <div className="card-surface grid gap-4 p-5 sm:grid-cols-[1fr_auto] sm:items-center [&>*]:min-w-0">
         <div className="flex items-center gap-4">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-400 ring-1 ring-cyan-500/30">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-400 ring-1 ring-cyan-500/30">
             <User className="h-6 w-6" aria-hidden="true" />
           </div>
           <div className="min-w-0">
@@ -171,9 +171,9 @@ async function PtCollectView({ ptPackageId }: { ptPackageId: string }) {
         <p className="mt-1 text-sm text-slate-400">Personal-training package · GST receipt is generated instantly.</p>
       </div>
 
-      <div className="card-surface grid gap-4 p-5 sm:grid-cols-[1fr_auto] sm:items-center">
+      <div className="card-surface grid gap-4 p-5 sm:grid-cols-[1fr_auto] sm:items-center [&>*]:min-w-0">
         <div className="flex items-center gap-4">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-violet-500/10 text-violet-300 ring-1 ring-violet-500/30">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-violet-500/10 text-violet-300 ring-1 ring-violet-500/30">
             <Award className="h-6 w-6" aria-hidden="true" />
           </div>
           <div className="min-w-0">

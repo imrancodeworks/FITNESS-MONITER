@@ -19,10 +19,12 @@ PORT=3060
 HOSTNAME=127.0.0.1
 CRON_SECRET=<random secret for cron endpoints>
 PLATFORM_ADMIN_SECRET=<separate random secret of at least 32 characters>
+SUPER_ADMIN_ALLOWED_IPS=<optional comma-separated operator egress IPs>
+SUPER_ADMIN_ACCESS_HEADER=<optional trusted proxy Header-Name:secret>
 TRUSTED_PROXY_HOPS=1
 ```
 
-Optional/configuration-dependent values: `TOKEN_ENCRYPTION_KEY` for encrypted Instagram Graph credentials; `WEBAUTHN_RP_ID` (hostname only) and `WEBAUTHN_ORIGIN` (exact HTTPS origin) for WebAuthn; WhatsApp provider secrets only if an already-configured provider is used; `DATABASE_URL`/`DIRECT_URL` must remain private. Never use demo secrets in production.
+Optional/configuration-dependent values: `SUPER_ADMIN_ALLOWED_IPS` is an exact comma-separated operator IP allowlist; `SUPER_ADMIN_ACCESS_HEADER` uses `Header-Name:secret` and is safe only when Nginx overwrites the header and direct-origin access is blocked; `TOKEN_ENCRYPTION_KEY` for encrypted Instagram Graph credentials; `WEBAUTHN_RP_ID` (hostname only) and `WEBAUTHN_ORIGIN` (exact HTTPS origin) for WebAuthn; WhatsApp provider secrets only if an already-configured provider is used; `DATABASE_URL`/`DIRECT_URL` must remain private. Never use demo secrets in production.
 
 ## Release
 
@@ -45,6 +47,8 @@ npm run build
 ### Platform operator access
 
 Set a dedicated `PLATFORM_ADMIN_SECRET`; never reuse `SESSION_SECRET`. Optionally set `SUPER_ADMIN_ALLOWED_IPS` to comma-separated operator source IPs or configure `SUPER_ADMIN_ACCESS_HEADER` with a header that Nginx overwrites from the trusted Cloudflare Access identity. The application returns 404 when a configured perimeter check fails. For Cloudflare Access, require MFA, include `/super-admin/*` (including `/super-admin/api/*`) in the protected path policy, and firewall the origin so clients cannot bypass the proxy. Bootstrap the first operator once using `npm run platform:create-admin -- --email admin@example.com --name "Platform Admin"`; securely save the printed TOTP setup URI in an authenticator, then remove any bootstrap password from the service environment.
+
+The commercial catalog is ₹299/month Starter (250 active members, 3 staff, 1 branch), ₹799/month Growth Pro (600 active members, 10 staff, 1 branch), and ₹1,799/month Enterprise (unlimited quotas/branches). Tier eligibility is checked separately from a gym's operational module setting and user capability. No customer tier or module setting grants Super-Admin access. For Demo Mode, verify the `aimrix-demo` row has `isDemo=true` before any reset; its sandbox reset is bounded and rejects every non-demo gym. Tier preview is temporary operational state, and manager role preview expires after 30 minutes. Do not place customer records in the demo tenant. Keep append-only `AuditLog` and `PlatformAuditLog` triggers enabled and include both tables in encrypted backups.
 
 Provided configs are `deploy/systemd/gym-crm-web.service` and `deploy/ecosystem.config.cjs`:
 
@@ -89,11 +93,11 @@ Do not drop the current production database as the first restore step. Test rest
 
 ## First gym tenant onboarding
 
-1. Deploy and apply all 16 migrations before opening the service.
+1. Deploy and apply all 19 migrations before opening the service.
 2. Create the gym tenant and its first owner/branch-manager using the supported staff onboarding/admin flow; assign only the capabilities that role requires. Do not share the bootstrap password; require password change.
 3. Configure gym profile, timezone/business details, plans, GST/receipt settings, UPI and front-desk policy in Settings.
 4. Verify the starter defaults: core desk, plans/day passes, renewals, payments, receipts, attendance/kiosk, leads, retention, and cash close ON. Optional `mobile_fingerprint_checkin`, `instagram_roi`, `diet_plans`, `beginner_onboarding`, `micro_pos`, `amenity_credits`, and `slot_booking` default OFF. `multi_branch_hq`, `member_app_otp`, `trainer_payroll`, and `biometric_sync` default ON; disable these for a starter single-gym tenant if not required. Other flags `leads_board`, `public_rate_card`, and `referral_program` default ON.
 5. Check direct URL and server action/API denial after disabling each optional feature, then test re-enabling. Register biometric devices only after HTTPS, serial/device token, and IP policy are configured.
 6. Make a test member/payment/receipt, check staff phone masking and role visibility, perform a test cash close, and complete a backup/restore rehearsal before launch.
 
-For the complete route and flag review, see the repository root `FINAL_RELEASE_AUDIT.md`.
+For the complete route, server-action, API, quota, and role matrix, see the repository root `THREE_LAYER_SAAS_AUDIT.md`.

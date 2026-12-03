@@ -232,5 +232,58 @@ export async function createMember(_prev: MemberFormState, formData: FormData): 
   }
   // New membership may grant or revoke gate access.
   after(() => syncMemberAccessSafely(memberDbId, { force: true }));
-  redirect(`/members/${memberDbId}`);
+  redirect(`/members/${memberDbId}?done=created`);
+}
+
+const updateProfileSchema = z.object({
+  id: z.string().min(1).max(64),
+  fullName: z.string().trim().min(2, "Enter the member's full name.").max(100),
+  phoneNumber: z.string().trim().min(6, "Enter a valid phone number.").max(20).optional(),
+  emailAddress: z.union([z.literal(""), z.email("Enter a valid email.")]).optional(),
+  address: optionalText(300),
+  notes: optionalText(1000),
+});
+
+/** Edit a member's contact details. Tenant-scoped; masked roles can never read or change the phone. */
+export async function updateMemberProfile(_prev: MemberFormState, formData: FormData): Promise<MemberFormState> {
+  let session;
+  try {
+    session = await requireCapability("desk.operate");
+  } catch (err) {
+    if (err instanceof AuthorizationError) return { error: err.message };
+    throw err;
+  }
+  const gym = await getCurrentGym();
+  const parsed = updateProfileSchema.safeParse({
+    id: str(formData, "id"),
+    fullName: str(formData, "fullName"),
+    phoneNumber: str(formData, "phoneNumber"),
+    emailAddress: str(formData, "emailAddress") ?? "",
+    address: str(formData, "address"),
+    notes: str(formData, "notes"),
+  });
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return { error: issue?.message ?? "Invalid member details.", field: issue?.path[0]?.toString() };
+  }
+  const d = parsed.data;
+  const { shouldMaskPhones } = await import("@/lib/phone-mask");
+  const masked = await shouldMaskPhones(gym.id, session.role);
+  try {
+    await prisma.$transaction(async (tx) => {
+      const before = await tx.member.findFirst({ where: { id: d.id, gymId: gym.id }, select: { id: true, fullName: true, emailAddress: true, address: true, notes: true } });
+      if (!before) throw new Error("Member not found.");
+      const data = { fullName: d.fullName, emailAddress: d.emailAddress || null, address: d.address, notes: d.notes, ...(!masked && d.phoneNumber ? { phoneNumber: d.phoneNumber } : {}) };
+      await tx.member.updateMany({ where: { id: before.id, gymId: gym.id }, data });
+      await writeAudit(tx, { gymId: gym.id, action: "MEMBER_PROFILE_UPDATED", actor: { userId: session.userId, role: session.role }, entity: "Member", entityId: before.id, memberId: before.id, before: { fullName: before.fullName, emailAddress: before.emailAddress }, after: { fullName: data.fullName, emailAddress: data.emailAddress, phoneChanged: "phoneNumber" in data } });
+    });
+  } catch (err) {
+    if (uniqueViolationOn(err, "phoneNumber")) return { error: "A member with this phone number already exists.", field: "phoneNumber" };
+    if (err instanceof Error && err.message === "Member not found.") return { error: err.message };
+    log.error("actions.member", "profile update failed", err);
+    return { error: "Could not save changes. Please try again." };
+  }
+  revalidatePath(`/members/${d.id}`);
+  revalidatePath("/members");
+  redirect(`/members/${d.id}?done=updated`);
 }

@@ -91,7 +91,7 @@ function entry(admin: { id: string; email: string }, ip: string | null, gymId: s
   return { adminId: admin.id, actorEmail: admin.email, action, targetGymId: gymId, ipAddress: ip, beforeJson, afterJson };
 }
 
-export async function mutatePlatformGym(input: { gymId: string; action: "extend"; days: 30 | 90 | 365 } | { gymId: string; action: "extend-custom"; endsOn: string } | { gymId: string; action: "tier"; planTier: PlanTier } | { gymId: string; action: "suspend" | "reactivate"; reason: string } | { gymId: string; action: "override"; featureKey: string; enabled: boolean | null }, admin: { id: string; email: string }, ip: string | null, db: Db = prisma) {
+export async function mutatePlatformGym(input: { gymId: string; action: "extend"; days: 30 | 90 | 365 } | { gymId: string; action: "extend-custom"; endsOn: string } | { gymId: string; action: "tier"; planTier: PlanTier } | { gymId: string; action: "suspend" | "reactivate"; reason: string } | { gymId: string; action: "limits"; maxActiveMembers: number; maxStaffUsers: number; note?: string } | { gymId: string; action: "override"; featureKey: string; enabled: boolean | null }, admin: { id: string; email: string }, ip: string | null, db: Db = prisma) {
   if ((input.action === "suspend" || input.action === "reactivate") && input.reason.trim().length < 4) throw new Error("A reason of at least 4 characters is required.");
   if (input.action === "extend" && ![30, 90, 365].includes(input.days)) throw new Error("Choose a supported extension period.");
   if (input.action === "tier" && !["STARTER", "GROWTH_PRO", "ENTERPRISE"].includes(input.planTier)) throw new Error("Choose a supported plan tier.");
@@ -128,6 +128,14 @@ export async function mutatePlatformGym(input: { gymId: string; action: "extend"
       }
       const after = await tx.gym.update({ where: { id: current.id }, data: { planTier: input.planTier, maxActiveMembers: PLAN_CATALOG[input.planTier].maxActiveMembers, maxStaffUsers: PLAN_CATALOG[input.planTier].maxStaffUsers }, select: { planTier: true, maxActiveMembers: true, maxStaffUsers: true } });
       await writePlatformAudit(tx, entry(admin, ip, current.id, "PLATFORM_GYM_TIER_CHANGED", { planTier: current.planTier, maxActiveMembers: current.maxActiveMembers, maxStaffUsers: current.maxStaffUsers }, after as Prisma.InputJsonValue));
+      return after;
+    }
+    if (input.action === "limits") {
+      if (!Number.isInteger(input.maxActiveMembers) || input.maxActiveMembers < 1 || input.maxActiveMembers > 100000) throw new Error("Member limit must be a whole number between 1 and 100000.");
+      if (!Number.isInteger(input.maxStaffUsers) || input.maxStaffUsers < 1 || input.maxStaffUsers > 1000) throw new Error("Staff limit must be a whole number between 1 and 1000.");
+      await lockTenantQuotaChanges(current.id, tx);
+      const after = await tx.gym.update({ where: { id: current.id }, data: { maxActiveMembers: input.maxActiveMembers, maxStaffUsers: input.maxStaffUsers }, select: { maxActiveMembers: true, maxStaffUsers: true } });
+      await writePlatformAudit(tx, entry(admin, ip, current.id, "PLATFORM_GYM_LIMITS_CHANGED", { maxActiveMembers: current.maxActiveMembers, maxStaffUsers: current.maxStaffUsers }, { ...after, ...(input.note ? { note: input.note } : {}) } as Prisma.InputJsonValue));
       return after;
     }
     if (input.action === "suspend" || input.action === "reactivate") {

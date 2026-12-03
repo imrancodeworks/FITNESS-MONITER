@@ -32,7 +32,8 @@ test.describe("Business suites: real multi-step gym workflows", () => {
       await page.locator('select[name="planId"]').selectOption(plan.id);
       await page.locator('input[name="amountPaid"]').fill("100");
       await page.locator('input[name="amountPaid"]').press("Enter");
-      await expect(page).toHaveURL(/\/members\/[0-9a-f-]+$/i);
+      await page.getByRole("alertdialog").getByRole("button", { name: "Yes, register" }).click();
+      await expect(page).toHaveURL(/\/members\/[0-9a-f-]+(\?done=created)?$/i);
       const member = await db.member.findFirstOrThrow({ where: { gymId: manager.gymId, phoneNumber: phone }, select: { id: true } });
       memberId = member.id;
       const membership = await db.membership.findFirstOrThrow({ where: { gymId: manager.gymId, memberId: member.id }, orderBy: { createdAt: "desc" }, select: { id: true, fee: true } });
@@ -48,6 +49,7 @@ test.describe("Business suites: real multi-step gym workflows", () => {
       await page.goto(`/payments/new?membershipId=${membership.id}`);
       await expect(page.getByRole("heading", { name: "Collect Fee" })).toBeVisible();
       await page.getByRole("button", { name: /^Confirm/ }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Yes, record" }).click();
       await expect(page).toHaveURL(/\/receipts\/[0-9a-f-]+/i);
       const remainingPayment = await db.payment.findFirstOrThrow({ where: { gymId: manager.gymId, memberId: member.id, isReversed: false, id: { not: firstPayment.id } }, select: { id: true } });
 
@@ -55,6 +57,7 @@ test.describe("Business suites: real multi-step gym workflows", () => {
       await page.getByText("Cancel this payment…").click();
       await page.locator('input[name="reason"]').fill("E2E receipt lifecycle reversal");
       await page.getByRole("button", { name: "Cancel payment" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Yes, cancel payment" }).click();
       await expect(page.getByRole("status")).toContainText("This payment was cancelled");
       await page.goto("/audit-log?action=PAYMENT_VOIDED");
       await expect(page.getByRole("row").filter({ hasText: "PAYMENT_VOIDED" }).first()).toBeVisible();

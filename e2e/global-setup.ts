@@ -12,8 +12,10 @@ import { DEMO_E2E_ADMIN_EMAIL, DEMO_E2E_ADMIN_PASSWORD, DEMO_E2E_TOTP_SECRET } f
 export default async function globalSetup() {
   loadEnvConfig(process.cwd());
   const dbUrl = new URL(process.env.DATABASE_URL ?? "");
-  if (!["localhost", "127.0.0.1", "::1"].includes(dbUrl.hostname) || dbUrl.pathname.replace(/^\//, "") !== "fitness_db") {
-    throw new Error("Playwright fixtures are restricted to the local fitness_db database.");
+  const database = dbUrl.pathname.replace(/^\//, "");
+  const isolated = process.env.PLAYWRIGHT_ISOLATED_DB === "1" && database === "fitness_e2e";
+  if (!["localhost", "127.0.0.1", "::1"].includes(dbUrl.hostname) || (database !== "fitness_db" && !isolated)) {
+    throw new Error("Playwright fixtures are restricted to local fitness_db, or explicitly isolated fitness_e2e.");
   }
   const prisma = new PrismaClient();
   try {

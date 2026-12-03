@@ -1,3 +1,4 @@
+import { ConfirmSubmit } from "@/components/ui/Confirm";
 import { prisma } from "@/lib/prisma";
 import { connection } from "next/server";
 import { 
@@ -95,9 +96,7 @@ export default async function SettingsPage() {
                 <label className="text-sm font-medium">Description</label>
                 <input name="admissionFeeDescription" defaultValue={settings.admissionFeeDescription || "Registration & ID Card"} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm" />
               </div>
-              <button type="submit" className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-10 px-4">
-                <Save className="mr-2 h-4 w-4" /> Save Admission Fee
-              </button>
+              <ConfirmSubmit title="Save admission fee?" editLabel="Edit" okLabel="Yes, save" className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-10 px-4"><Save className="mr-2 h-4 w-4" /> Save Admission Fee</ConfirmSubmit>
             </form>
           </section>
 
@@ -121,9 +120,7 @@ export default async function SettingsPage() {
                   <label htmlFor="bank" className="text-sm font-medium">Bank Transfer</label>
                 </div>
               </div>
-              <button type="submit" className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-10 px-4">
-                <Save className="mr-2 h-4 w-4" /> Save Payment Methods
-              </button>
+              <ConfirmSubmit title="Save payment methods?" editLabel="Edit" okLabel="Yes, save" className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-10 px-4"><Save className="mr-2 h-4 w-4" /> Save Payment Methods</ConfirmSubmit>
             </form>
           </section>
 
@@ -149,9 +146,7 @@ export default async function SettingsPage() {
                   Front Desk staff cannot grant discounts above this percentage. Managers and Owners remain unrestricted.
                 </p>
               </div>
-              <button type="submit" className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-10 px-4">
-                <Save className="mr-2 h-4 w-4" /> Save Discount Cap
-              </button>
+              <ConfirmSubmit title="Save discount cap?" editLabel="Edit" okLabel="Yes, save" className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-10 px-4"><Save className="mr-2 h-4 w-4" /> Save Discount Cap</ConfirmSubmit>
             </form>
           </section>
 
@@ -177,9 +172,7 @@ export default async function SettingsPage() {
                   </div>;
                 })}
               </fieldset>)}
-              <button type="submit" className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-10 px-4">
-                <Save className="mr-2 h-4 w-4" /> Save Module Flags
-              </button>
+              <ConfirmSubmit title="Save module switches?" editLabel="Edit" okLabel="Yes, save" className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-10 px-4"><Save className="mr-2 h-4 w-4" /> Save Module Flags</ConfirmSubmit>
             </form>
           </section>
         </div>
@@ -192,8 +185,8 @@ export default async function SettingsPage() {
         </div>
         
         <div className="p-6">
-          <div className="rounded-md border mb-6">
-            <table className="w-full text-sm text-left">
+          <div className="rounded-md border mb-6 overflow-x-auto">
+            <table className="w-full min-w-[520px] text-sm text-left">
               <thead className="text-xs text-muted-foreground uppercase bg-muted/50 border-b">
                 <tr>
                   <th className="px-4 py-3 font-medium">Name</th>
@@ -232,9 +225,7 @@ export default async function SettingsPage() {
               <input type="number" name="fee" required min="0" step="0.01" placeholder="2500" className="w-full h-9 px-3 rounded-md border border-input bg-background text-sm" />
             </div>
             <input type="hidden" name="isActive" value="true" />
-            <button type="submit" className="w-full md:w-auto inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-slate-800 text-slate-100 hover:bg-slate-700 border border-slate-700 h-9 px-4">
-              <Plus className="mr-2 h-4 w-4" /> Add Plan
-            </button>
+            <ConfirmSubmit title="Add this membership plan?" editLabel="Edit" okLabel="Yes, save" className="w-full md:w-auto inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-slate-800 text-slate-100 hover:bg-slate-700 border border-slate-700 h-9 px-4"><Plus className="mr-2 h-4 w-4" /> Add Plan</ConfirmSubmit>
           </form>
         </div>
       </section>
@@ -309,12 +300,9 @@ export default async function SettingsPage() {
             </div>
           </div>
 
-          <button
-            type="submit"
-            className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-10 px-4"
-          >
+          <ConfirmSubmit title="Save these settings?" editLabel="Edit" okLabel="Yes, save" className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-10 px-4">
             <Save className="mr-2 h-4 w-4" /> Save WhatsApp Templates
-          </button>
+          </ConfirmSubmit>
         </form>
       </section>
 
@@ -378,12 +366,9 @@ export default async function SettingsPage() {
             </div>
           </div>
 
-          <button
-            type="submit"
-            className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-10 px-4"
-          >
+          <ConfirmSubmit title="Save these settings?" editLabel="Edit" okLabel="Yes, save" className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-10 px-4">
             <Save className="mr-2 h-4 w-4" /> Save Growth Settings
-          </button>
+          </ConfirmSubmit>
         </form>
       </section>
 

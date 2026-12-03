@@ -87,6 +87,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             {error === "InvalidCredentials" && "Invalid email or password."}
             {error === "MissingCredentials" && "Please enter both email and password."}
             {error === "AccountDisabled" && "This account has been deactivated. Contact your branch manager."}
+            {error === "SessionExpired" && "Your session has expired. Please sign in again (demo previews: relaunch from Super-Admin → Demo)."}
             {error === "TooManyAttempts" && "Too many sign-in attempts. Please wait 15 minutes and try again."}
             {error === "InternalError" && "Sign-in is temporarily unavailable. Please try again; if it persists, contact your administrator."}
           </div>

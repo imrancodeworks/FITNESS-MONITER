@@ -18,5 +18,6 @@ export const PlatformGymMutationSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("tier"), planTier: z.enum(["STARTER", "GROWTH_PRO", "ENTERPRISE"]) }).strict(),
   z.object({ action: z.literal("suspend"), reason: z.string().trim().min(4).max(1000) }).strict(),
   z.object({ action: z.literal("reactivate"), reason: z.string().trim().min(4).max(1000) }).strict(),
+  z.object({ action: z.literal("limits"), maxActiveMembers: z.number().int().min(1).max(100000), maxStaffUsers: z.number().int().min(1).max(1000), note: z.string().trim().max(500).optional() }).strict(),
   z.object({ action: z.literal("override"), featureKey: z.enum(FEATURE_FLAGS), enabled: z.boolean().nullable() }).strict(),
 ]);

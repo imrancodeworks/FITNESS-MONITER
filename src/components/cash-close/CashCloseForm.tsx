@@ -1,4 +1,6 @@
 "use client";
+import { ConfirmSubmit } from "@/components/ui/Confirm";
+
 
 import { useActionState, useEffect, useState } from "react";
 import { submitCashCloseAction, type CashCloseState } from "@/app/actions/cash-close";
@@ -111,7 +113,7 @@ export default function CashCloseForm({
               <span>Shift record is cryptographically timestamped and immutable</span>
             </div>
             <div className="w-40">
-              <SubmitButton>Submit Shift Close</SubmitButton>
+              <ConfirmSubmit title="Submit shift close?" message="Your counted cash is final once submitted. You will not see the expected amount." editLabel="Edit count" okLabel="Yes, submit" className="flex h-10 w-full items-center justify-center rounded-md bg-brand-500 text-sm font-medium text-white hover:bg-brand-600" summarize={(fd) => [["Counted cash", `Rs ${fd.get("countedCash") || 0}`]]}>Submit Shift Close</ConfirmSubmit>
             </div>
           </div>
         </form>

@@ -1,4 +1,6 @@
 "use client";
+import { ConfirmSubmit } from "@/components/ui/Confirm";
+
 
 import { useActionState } from "react";
 import { Ban } from "lucide-react";
@@ -32,13 +34,9 @@ export default function VoidPaymentForm({ paymentId }: { paymentId: string }) {
             {state.error}
           </p>
         )}
-        <button
-          type="submit"
-          disabled={isPending}
-          className="inline-flex h-9 items-center gap-2 rounded-md bg-rose-600 px-4 font-medium text-white hover:bg-rose-500 disabled:opacity-60"
-        >
+        <ConfirmSubmit title="Cancel this payment?" message="This reverses the payment. Balances and reports update immediately and the action is audited." okLabel="Yes, cancel payment" cancelLabel="Keep payment" danger disabled={isPending} className="inline-flex h-9 items-center gap-2 rounded-md bg-rose-600 px-4 font-medium text-white hover:bg-rose-500 disabled:opacity-60" summarize={(fd) => [["Reason", String(fd.get("reason") ?? "")]]}>
           <Ban className="h-4 w-4" aria-hidden="true" /> {isPending ? "Cancelling…" : "Cancel payment"}
-        </button>
+        </ConfirmSubmit>
       </form>
     </details>
   );

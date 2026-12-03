@@ -2,6 +2,7 @@ import { formatIst } from "@/lib/ist-date";
 import { requirePageCapability } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
+import { CompletionBanner } from "@/components/ui/Confirm";
 import { notFound } from "next/navigation";
 import { User, Calendar, CreditCard, Clock, CheckCircle2, AlertCircle, Fingerprint, ShieldAlert } from "lucide-react";
 import { VERIFIED_STATUS_LABELS, evaluateAccess } from "@/lib/access";
@@ -26,7 +27,10 @@ import { updateMemberMetrics } from "@/app/actions/task5";
 import AmenityCreditsPanel from "@/components/member/AmenityCreditsPanel";
 import { slotAccessOptions } from "@/lib/slot-access";
 
-export default async function MemberProfilePage({ params }: PageProps<"/members/[id]">) {
+const DONE_MESSAGES: Record<string, string> = { created: "Member registered successfully.", updated: "Member details saved.", renewed: "Membership renewed successfully." };
+
+export default async function MemberProfilePage({ params, searchParams }: PageProps<"/members/[id]">) {
+  const done = (await searchParams).done;
   const ctx = await requirePageCapability("desk.operate");
   const memberId = (await params).id;
   const gym = await getCurrentGym();
@@ -112,6 +116,7 @@ export default async function MemberProfilePage({ params }: PageProps<"/members/
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
+      {typeof done === "string" && DONE_MESSAGES[done] && <CompletionBanner message={DONE_MESSAGES[done]} />}
       <div className="flex items-center justify-between border-b border-border pb-4">
         <h1 className="text-3xl font-bold tracking-tight">Member Profile</h1>
         <div className="flex flex-wrap items-center gap-3">
@@ -131,16 +136,16 @@ export default async function MemberProfilePage({ params }: PageProps<"/members/
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 [&>*]:min-w-0">
         {/* Personal Information */}
         <div className="md:col-span-1 space-y-6">
           <div className="rounded-xl border border-border bg-card p-6">
             <div className="flex items-center gap-4 mb-4">
-              <div className="h-16 w-16 rounded-full bg-brand-100 dark:bg-brand-900/30 text-brand-600 flex items-center justify-center">
+              <div className="h-16 w-16 shrink-0 rounded-full bg-brand-100 dark:bg-brand-900/30 text-brand-600 flex items-center justify-center">
                 <User size={32} />
               </div>
-              <div>
-                <h2 className="text-xl font-bold">{member.fullName}</h2>
+              <div className="min-w-0">
+                <h2 className="text-xl font-bold break-words">{member.fullName}</h2>
                 <p className="text-sm text-zinc-500">{member.memberId}</p>
               </div>
             </div>
@@ -350,7 +355,7 @@ export default async function MemberProfilePage({ params }: PageProps<"/members/
                 <Clock className="h-5 w-5 text-zinc-500" />
                 <h3 className="font-semibold text-lg">Past Memberships</h3>
               </div>
-              <div className="p-0">
+              <div className="p-0 overflow-x-auto">
                 <table className="w-full text-sm text-left whitespace-nowrap">
                   <thead className="bg-background border-b border-border text-zinc-500">
                     <tr>

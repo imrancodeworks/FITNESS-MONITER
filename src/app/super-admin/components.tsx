@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import BackButton from "@/components/BackButton";
 
 export function PlatformNav({ name, email }: { name: string; email: string }) {
   const [pending, setPending] = useState(false);
@@ -36,7 +37,7 @@ export function PlatformNav({ name, email }: { name: string; email: string }) {
 }
 
 export function Panel({ children, name, email }: { children: React.ReactNode; name: string; email: string }) {
-  return <><PlatformNav name={name} email={email} /><main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:py-10">{children}</main></>;
+  return <><PlatformNav name={name} email={email} /><main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:py-10"><BackButton hideOn="/super-admin" fallback="/super-admin" className="border-white/20 text-white/70 hover:bg-white/10" />{children}</main></>;
 }
 
 export function MetricCard({ label, value, accent = "#DAF7A6", caption }: { label: string; value: string; accent?: string; caption?: string }) {

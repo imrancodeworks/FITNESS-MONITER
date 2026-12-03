@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { formatIst } from "@/lib/ist-date";
 import { requirePageCapability } from "@/lib/auth-guard";
 import { getCurrentGym } from "@/lib/gym";
@@ -18,6 +19,10 @@ export default async function PartiallyPaidPage({ searchParams }: PageProps<"/pa
   const pageSize = Math.min(Math.max(1, requestedTake), 100); // Hard maximum 100
   const skip = (page - 1) * pageSize;
   const q = (typeof sp.q === "string" ? sp.q : "").trim();
+  const likeQ = `%${q.replace(/[\%_]/g, (c) => `\${c}`)}%`;
+  const searchClause = q
+    ? Prisma.sql`AND EXISTS (SELECT 1 FROM "Member" mb WHERE mb.id = m."memberId" AND (mb."fullName" ILIKE ${likeQ} OR mb."memberId" ILIKE ${likeQ}${isMasked ? Prisma.empty : Prisma.sql` OR mb."phoneNumber" LIKE ${likeQ}`}))`
+    : Prisma.empty;
 
   // Optimized SQL query computing totals and balances in PostgreSQL directly
   const rows = await prisma.$queryRaw<{
@@ -60,6 +65,7 @@ export default async function PartiallyPaidPage({ searchParams }: PageProps<"/pa
     ) alloc ON alloc."membershipId" = m.id
     WHERE m."gymId" = ${gym.id}
       AND (m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0)) - alloc.paid > 0
+      ${searchClause}
     ORDER BY "outstandingBalance" DESC
     LIMIT ${pageSize} OFFSET ${skip}`;
 
@@ -179,7 +185,7 @@ export default async function PartiallyPaidPage({ searchParams }: PageProps<"/pa
           {totalPages > 1 && (
             <div className="flex items-center gap-2">
               <Link
-                href={`/partially-paid?page=${page - 1}`}
+                href={`/partially-paid?page=${page - 1}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
                 className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-border text-xs ${page <= 1 ? "pointer-events-none opacity-50" : "hover:bg-muted"}`}
               >
                 <ChevronLeft className="h-3.5 w-3.5" /> Previous
@@ -188,7 +194,7 @@ export default async function PartiallyPaidPage({ searchParams }: PageProps<"/pa
                 Page {page} of {totalPages}
               </span>
               <Link
-                href={`/partially-paid?page=${page + 1}`}
+                href={`/partially-paid?page=${page + 1}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
                 className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-border text-xs ${page >= totalPages ? "pointer-events-none opacity-50" : "hover:bg-muted"}`}
               >
                 Next <ChevronRight className="h-3.5 w-3.5" />

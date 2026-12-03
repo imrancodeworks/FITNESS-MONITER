@@ -65,7 +65,7 @@ export function DemoControls({ gymId, tier, disabled = false }: { gymId: string 
       </div>
     </section>
     <section className="rounded-2xl border border-[#FFC300]/30 bg-[#FFC300]/5 p-5">
-      <h2 className="text-lg font-semibold text-[#FFC300]">30-minute role preview</h2>
+      <h2 className="text-lg font-semibold text-[#FFC300]">2-hour role preview</h2>
       <p className="mt-1 text-sm text-white/55">A separate gym session is created for the selected demo role. Your Super-Admin session stays in its isolated cookie.</p>
       <div className="mt-4 flex flex-wrap gap-3">
         <button className={button} disabled={!gymId || disabled || pending} onClick={() => void launch("BRANCH_MANAGER")}>Launch as Branch Manager</button>

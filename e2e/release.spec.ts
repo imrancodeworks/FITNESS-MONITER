@@ -39,7 +39,10 @@ test.describe('Release Verification', () => {
     try {
       await db.setting.upsert({ where: { gymId_key: { gymId: gym.id, key: 'micro_pos' } }, create: { gymId: gym.id, key: 'micro_pos', value: 'false' }, update: { value: 'false' } });
       await login(page, USERS.branchManager, '/'); await page.goto('/pos');
-      await expect(page.getByText('This page could not be found.')).toBeVisible();
+      // A switched-off module never renders; the user lands on the locked explainer instead.
+      await expect(page).toHaveURL(/\/locked\?feature=micro_pos/);
+      await expect(page.getByText('switched off for your gym')).toBeVisible();
+      await expect(page.getByRole('button', { name: /Complete Sale|Checkout/i })).toHaveCount(0);
     } finally {
       if (prior) await db.setting.update({ where: { id: prior.id }, data: { value: prior.value } }); else await db.setting.deleteMany({ where: { gymId: gym.id, key: 'micro_pos' } });
       await db.$disconnect();
@@ -129,7 +132,10 @@ test.describe('Release Verification', () => {
 
   // Task 4: Public Digital Rate-Card & QR Lead Funnel (public, unauthenticated)
   test('Task 4: Public rate card loads without login', async ({ page }) => {
-    await page.goto('/join/aimrix-thiruvanmiyur-aimrix');
+    const db = new PrismaClient();
+    const manager = await db.user.findUniqueOrThrow({ where: { email: USERS.branchManager }, select: { gym: { select: { slug: true } } } });
+    await db.$disconnect();
+    await page.goto(`/join/${manager.gym.slug}`);
     await expect(page.locator('text=Unlock Membership Plans & Rates')).toBeVisible();
     await expect(page.locator('input[name="name"]')).toBeVisible();
     await expect(page.locator('input[name="phone"]')).toBeVisible();
@@ -143,6 +149,9 @@ test.describe('Release Verification', () => {
     if (!(await igCheckbox.isChecked())) {
       await igCheckbox.check();
       await page.locator('button:has-text("Save Module Flags")').click();
+      const saved = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/settings'));
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Yes, save' }).click();
+      await saved;
       await page.waitForLoadState('load');
     }
     await page.goto('/marketing/instagram');

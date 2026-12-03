@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { cache } from "react";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { isFeatureEffectivelyEnabled } from "@/lib/entitlements";
@@ -12,7 +12,7 @@ export async function isFeatureEnabled(gymId: string, flag: FeatureFlag, db?: Pr
 }
 
 export async function requireFeatureForPage(gymId: string, flag: FeatureFlag): Promise<void> {
-  if (!(await isFeatureEnabled(gymId, flag))) notFound();
+  if (!(await isFeatureEnabled(gymId, flag))) redirect(`/locked?feature=${flag}`);
 }
 
 export async function guardFeatureForApi(gymId: string, flag: FeatureFlag, db?: PrismaClient | Prisma.TransactionClient): Promise<Response | null> {

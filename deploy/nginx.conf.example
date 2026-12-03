@@ -1,4 +1,12 @@
 # Nginx Reverse Proxy Configuration for Gym CRM
+# Platform admin perimeter: set PLATFORM_ADMIN_SECRET (32+ random chars) in the
+# private service env. Optionally set SUPER_ADMIN_ALLOWED_IPS and/or
+# SUPER_ADMIN_ACCESS_HEADER=Header-Name:secret. If using the shared header, the
+# include below must overwrite any client value; firewall the origin so users
+# cannot bypass this proxy. Bootstrap an operator once with
+# `npm run platform:create-admin -- --email admin@example.com --name "Platform Admin"`.
+# The SaaS catalog is ₹299 Starter / ₹799 Growth Pro / ₹1,799 Enterprise;
+# Demo Mode must only target the verified `aimrix-demo` sandbox gym.
 # Install:
 #   1. Copy to /etc/nginx/sites-available/gym-crm.conf
 #   2. Link to /etc/nginx/sites-enabled/gym-crm.conf

@@ -45,7 +45,7 @@ async function createScaleDb() {
 }
 
 async function migrateScaleDb() {
-  console.log("=== Fresh throwaway DB: prisma migrate deploy (17 migrations) ===");
+  console.log("=== Fresh throwaway DB: prisma migrate deploy (19 migrations) ===");
   const prismaCli = resolve("node_modules/prisma/build/index.js");
   must(existsSync(prismaCli), "Could not find the local Prisma CLI bundle.");
   const env = { ...process.env, DATABASE_URL: scaleUrl, DIRECT_URL: scaleUrl };
@@ -175,8 +175,15 @@ async function loadTest(db: PrismaClient, fixture: Awaited<ReturnType<typeof see
   let ready = false;
   while (Date.now()<deadline && spawned.exitCode===null) { try { const response=await fetch(`${origin}/api/health`); if (response.ok) { ready=true; break; } } catch {} await new Promise((r)=>setTimeout(r,500)); }
   must(ready, `Standalone server failed readiness. ${serverLog}`);
+  const routes = ["/api/health", "/", "/members?page=1", "/retention", "/reports/profit-loss", `/join/${gym.slug}`];
+  console.log("=== Warm each route once before the measured 300-request run ===");
+  for (const route of routes) {
+    const response = await fetch(`${origin}${route}`, { headers: { cookie }, redirect: "manual" });
+    await response.arrayBuffer();
+    must(response.status < 500, `Route warm-up failed for ${route}: HTTP ${response.status}`);
+  }
   const requests = Array.from({ length: 300 }, (_, i) => {
-    const route = ["/api/health", "/", "/members?page=1", "/retention", "/reports/profit-loss", `/join/${gym.slug}`][i%6]!;
+    const route = routes[i%routes.length]!;
     return { route, headers: { cookie } };
   });
   let cursor=0; const latencies: number[]=[]; const statuses: number[]=[]; const routeLatencies = new Map<string, number[]>(); let peakRss=0; let peakHeap=0; let peakActive=0;
