@@ -30,7 +30,7 @@ Optional/configuration-dependent values: `SUPER_ADMIN_ALLOWED_IPS` is an exact c
 
 ### PostgreSQL pool sizing
 
-For a single 4 GB VPS running one standalone web process and local PostgreSQL, begin with `connection_limit=20` and `pool_timeout=10`. This provides concurrency headroom for 30 active users while keeping the app pool finite. If you run multiple app processes, divide the connection budget between them (`connection_limit` is per process); leave connections available for migrations, scheduled jobs, and administration. Verify actual `pg_stat_activity` usage under representative load before increasing the setting.
+For a single 4 GB VPS with local PostgreSQL, keep `connection_limit=20&pool_timeout=10` in `DATABASE_URL`. Treat 20 as the **total** budget for the web tier: both the PM2 config and the systemd launcher split it evenly between web workers (`connection_limit` is per process), so 2 workers get 10 each and 4 get 5 each. Set `DB_POOL_TOTAL` to change the budget or `DB_POOL_MIN_PER_WORKER` (default 5) to change the floor. Leave PostgreSQL connections spare for migrations, scheduled jobs and administration, and check `pg_stat_activity` under real load before raising the budget.
 
 ```bash
 cd /srv/gym-crm
@@ -44,13 +44,19 @@ npm run build
 
 ## Process supervision
 
+The web server runs as several worker processes sharing port 3060, because one Node.js process renders pages on a single CPU core. Sessions are signed cookies and rate limits and idempotency keys are in PostgreSQL, so any worker can serve any request and Nginx needs no change.
+
+- `WEB_CONCURRENCY` sets the worker count. Unset, it is one per CPU core, capped at 4 (each worker uses about 250-300 MB).
+- **Recommended:** 2 workers on a 2 vCPU / 4 GB VPS; 3-4 on 4 vCPU / 8 GB.
+- Measured with `BENCH_WORKERS=<n> npm run test:scale` (30 concurrent users, mixed dashboard routes): 1 worker p95 629 ms (fails the 500 ms target); 2 workers p50 261 ms, p95 398 ms, p99 498 ms (pass); 4 workers p50 92 ms, p95 400 ms (pass).
+
 ### Platform operator access
 
 Set a dedicated `PLATFORM_ADMIN_SECRET`; never reuse `SESSION_SECRET`. Optionally set `SUPER_ADMIN_ALLOWED_IPS` to comma-separated operator source IPs or configure `SUPER_ADMIN_ACCESS_HEADER` with a header that Nginx overwrites from the trusted Cloudflare Access identity. The application returns 404 when a configured perimeter check fails. For Cloudflare Access, require MFA, include `/super-admin/*` (including `/super-admin/api/*`) in the protected path policy, and firewall the origin so clients cannot bypass the proxy. Bootstrap the first operator once using `npm run platform:create-admin -- --email admin@example.com --name "Platform Admin"`; securely save the printed TOTP setup URI in an authenticator, then remove any bootstrap password from the service environment.
 
-The commercial catalog is ₹299/month Starter (250 active members, 3 staff, 1 branch), ₹799/month Growth Pro (600 active members, 10 staff, 1 branch), and ₹1,799/month Enterprise (unlimited quotas/branches). Tier eligibility is checked separately from a gym's operational module setting and user capability. No customer tier or module setting grants Super-Admin access. For Demo Mode, verify the `aimrix-demo` row has `isDemo=true` before any reset; its sandbox reset is bounded and rejects every non-demo gym. Tier preview is temporary operational state, and manager role preview expires after 30 minutes. Do not place customer records in the demo tenant. Keep append-only `AuditLog` and `PlatformAuditLog` triggers enabled and include both tables in encrypted backups.
+The commercial catalog is ₹299/month Starter (50 active members, extra packs up to 100, 3 staff, 1 branch), ₹799/month Growth Pro (150 active members, packs up to 200, 10 staff, 1 branch), and ₹1,799/month Enterprise (500 active members, packs up to 1,000, 25 staff, unlimited branches). Super-Admin can set any gym's member and staff limits on the gym detail page. Tier eligibility is checked separately from a gym's operational module setting and user capability. No customer tier or module setting grants Super-Admin access. For Demo Mode, verify the `aimrix-demo` row has `isDemo=true` before any reset; its sandbox reset is bounded and rejects every non-demo gym. Tier preview is temporary operational state, and manager role preview expires after 2 hours. Do not place customer records in the demo tenant. Keep append-only `AuditLog` and `PlatformAuditLog` triggers enabled and include both tables in encrypted backups.
 
-Provided configs are `deploy/systemd/gym-crm-web.service` and `deploy/ecosystem.config.cjs`:
+Provided configs are `deploy/systemd/gym-crm-web.service` (runs `scripts/cluster-server.cjs`, a Node cluster launcher that restarts crashed workers) and `deploy/ecosystem.config.cjs` (PM2 cluster mode). Use one or the other, not both:
 
 ```bash
 sudo cp deploy/systemd/gym-crm-web.service /etc/systemd/system/
@@ -58,7 +64,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now gym-crm-web
 ```
 
-Alternatively: `pm2 start deploy/ecosystem.config.cjs --env production && pm2 save`. Configure Nginx TLS and confirm `/api/health` through the reverse proxy after restart.
+Alternatively, with PM2 (reads `/etc/gym-crm/env`, or the file named by `GYM_CRM_ENV_FILE`): `pm2 start deploy/ecosystem.config.cjs --env production && pm2 save`. After each new build, `pm2 reload gym-crm-web` restarts workers one at a time with no downtime. With systemd, use `sudo systemctl restart gym-crm-web` (a brief restart). Configure Nginx TLS and confirm `/api/health` through the reverse proxy after restart.
 
 ## Scheduled jobs
 

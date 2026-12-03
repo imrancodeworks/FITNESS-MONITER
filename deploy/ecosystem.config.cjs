@@ -1,21 +1,44 @@
-// PM2 Process Manager Configuration for Next.js Standalone
-// Usage: pm2 start deploy/ecosystem.config.cjs --env production
+// PM2 configuration for the Next.js standalone server, in cluster mode.
+//   pm2 start deploy/ecosystem.config.cjs --env production && pm2 save
+//   pm2 reload gym-crm-web        # zero-downtime restart after a new build
+//
+// Workers: WEB_CONCURRENCY, else one per CPU (max 4). All workers share PORT; Nginx needs
+// no change. The PostgreSQL pool is split between workers (connection_limit is per process),
+// so N workers together use the same budget one process did - see deploy/worker-env.cjs.
+const { readEnvFile, workerCount, perWorkerDatabaseUrl } = require("./worker-env.cjs");
+
+// Same env file systemd uses; values already exported in the shell take precedence.
+const fileEnv = readEnvFile(process.env.GYM_CRM_ENV_FILE || "/etc/gym-crm/env");
+const source = { ...fileEnv, ...process.env };
+const instances = workerCount(source);
+const pooled = {};
+if (source.DATABASE_URL) pooled.DATABASE_URL = perWorkerDatabaseUrl(source.DATABASE_URL, instances, source);
+if (source.DIRECT_URL) pooled.DIRECT_URL = perWorkerDatabaseUrl(source.DIRECT_URL, instances, source);
+
 module.exports = {
   apps: [
     {
       name: "gym-crm-web",
       script: ".next/standalone/server.js",
       cwd: "/srv/gym-crm",
-      instances: 1,
+      exec_mode: "cluster",
+      instances,
       autorestart: true,
       watch: false,
-      max_memory_restart: "900M",
+      // Per worker. 4 workers x 700M stays inside a 4 GB VPS with PostgreSQL.
+      max_memory_restart: "700M",
+      // pm2 reload: wait for each new worker to listen before stopping the old one.
+      wait_ready: false,
+      listen_timeout: 15000,
+      kill_timeout: 10000,
+      exp_backoff_restart_delay: 200,
       env_production: {
+        ...fileEnv,
+        ...pooled,
         NODE_ENV: "production",
         PORT: 3060,
         HOSTNAME: "127.0.0.1",
       },
-      // Log management & rotation friendliness
       error_file: "/var/log/gym-crm/web-error.log",
       out_file: "/var/log/gym-crm/web-out.log",
       merge_logs: true,

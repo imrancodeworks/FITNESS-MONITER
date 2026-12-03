@@ -162,8 +162,12 @@ async function loadTest(db: PrismaClient, fixture: Awaited<ReturnType<typeof see
   const hookPath = resolve("scripts/benchmark-memory-hook.cjs").replace(/\\/g, "/");
   const requireArg = `--require="${hookPath}"`;
   const env = { ...process.env, DATABASE_URL: scaleUrl, DIRECT_URL: scaleUrl, PORT: String(serverPort), HOSTNAME: "127.0.0.1", BENCH_METRICS_PATH: metricsPath, NODE_ENV: "production", NODE_OPTIONS: [process.env.NODE_OPTIONS, requireArg].filter(Boolean).join(" ") };
-  console.log(`=== Standalone HTTP load test: port ${serverPort}, connection_limit=20 ===`);
-  const spawned = spawn(process.execPath, [standalone], { env: env as NodeJS.ProcessEnv, stdio: ["ignore", "pipe", "pipe"] }); server = spawned;
+  // BENCH_WORKERS>1 runs the production cluster launcher (scripts/cluster-server.cjs), which splits connection_limit=20 between workers.
+  const benchWorkers = Math.max(1, Number.parseInt(process.env.BENCH_WORKERS ?? "1", 10) || 1);
+  const entry = benchWorkers > 1 ? resolve("scripts/cluster-server.cjs") : standalone;
+  if (benchWorkers > 1) Object.assign(env, { WEB_CONCURRENCY: String(benchWorkers) });
+  console.log(`=== Standalone HTTP load test: port ${serverPort}, workers=${benchWorkers}, connection_limit=20 total ===`);
+  const spawned = spawn(process.execPath, [entry], { env: env as NodeJS.ProcessEnv, stdio: ["ignore", "pipe", "pipe"] }); server = spawned;
   let serverLog = ""; spawned.stdout?.on("data", (b) => { serverLog += String(b); if (serverLog.length > 6000) serverLog = serverLog.slice(-6000); }); spawned.stderr?.on("data", (b) => { serverLog += String(b); if (serverLog.length > 6000) serverLog = serverLog.slice(-6000); });
   const origin = `http://127.0.0.1:${serverPort}`;
   const expires = new Date(Date.now()+60*60*1000);
@@ -176,11 +180,16 @@ async function loadTest(db: PrismaClient, fixture: Awaited<ReturnType<typeof see
   while (Date.now()<deadline && spawned.exitCode===null) { try { const response=await fetch(`${origin}/api/health`); if (response.ok) { ready=true; break; } } catch {} await new Promise((r)=>setTimeout(r,500)); }
   must(ready, `Standalone server failed readiness. ${serverLog}`);
   const routes = ["/api/health", "/", "/members?page=1", "/retention", "/reports/profit-loss", `/join/${gym.slug}`];
-  console.log("=== Warm each route once before the measured 300-request run ===");
+  console.log("=== Warm each route on every worker before the measured 300-request run ===");
+  // Warm every worker: the cluster hands connections out round-robin, so send enough parallel
+  // rounds that each long-lived worker has rendered each route before measurement starts.
+  const warmRounds = Math.max(1, Number.parseInt(process.env.BENCH_WORKERS ?? "1", 10) || 1) * 3;
   for (const route of routes) {
-    const response = await fetch(`${origin}${route}`, { headers: { cookie }, redirect: "manual" });
-    await response.arrayBuffer();
-    must(response.status < 500, `Route warm-up failed for ${route}: HTTP ${response.status}`);
+    const responses = await Promise.all(Array.from({ length: warmRounds }, () => fetch(`${origin}${route}`, { headers: { cookie }, redirect: "manual" })));
+    for (const response of responses) {
+      await response.arrayBuffer();
+      must(response.status < 500, `Route warm-up failed for ${route}: HTTP ${response.status}`);
+    }
   }
   const requests = Array.from({ length: 300 }, (_, i) => {
     const route = routes[i%routes.length]!;
@@ -200,7 +209,7 @@ async function loadTest(db: PrismaClient, fixture: Awaited<ReturnType<typeof see
   const errorRate = statuses.length ? failures / statuses.length * 100 : 100;
   console.log(`HTTP requests=${statuses.length}; 5xx=${failures}; error_rate=${errorRate.toFixed(2)}%; p50=${p50.toFixed(1)}ms; p95=${p95.toFixed(1)}ms; p99=${p99.toFixed(1)}ms; peak RSS=${(peakRss/1024/1024).toFixed(1)} MiB; peak heap=${(peakHeap/1024/1024).toFixed(1)} MiB; peak active PostgreSQL connections=${peakActive}`);
   const perRoute = [...routeLatencies].map(([route, values]) => `${route} p50=${percentile(values,.50).toFixed(1)}ms/p95=${percentile(values,.95).toFixed(1)}ms/p99=${percentile(values,.99).toFixed(1)}ms`).join("; "); console.log(`Per-route latency (p50/p95/p99): ${perRoute}`);
-  appendReport(`## Standalone server concurrency\n\n- Requests: ${statuses.length}, 30 concurrent users; 5xx: ${failures} (${errorRate.toFixed(2)}%).\n- Overall latency: p50 ${p50.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms, p99 ${p99.toFixed(1)} ms.\n- Per-route p50/p95/p99: ${perRoute}.\n- Peak server RSS: ${(peakRss/1024/1024).toFixed(1)} MiB; heap: ${(peakHeap/1024/1024).toFixed(1)} MiB.\n- Peak active PostgreSQL connections: ${peakActive} (pool limit 20).\n`);
+  appendReport(`## Standalone server concurrency\n\n- Requests: ${statuses.length}, 30 concurrent users, ${process.env.BENCH_WORKERS ?? "1"} web worker(s); 5xx: ${failures} (${errorRate.toFixed(2)}%).\n- Overall latency: p50 ${p50.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms, p99 ${p99.toFixed(1)} ms.\n- Per-route p50/p95/p99: ${perRoute}.\n- Peak server RSS: ${(peakRss/1024/1024).toFixed(1)} MiB; heap: ${(peakHeap/1024/1024).toFixed(1)} MiB.\n- Peak active PostgreSQL connections: ${peakActive} (pool limit 20).\n`);
   must(statuses.length >= 200 && failures === 0, `Load gate failed: ${failures} 5xx out of ${statuses.length} responses.`);
   must(peakRss > 0 && peakHeap > 0, "Standalone process memory sampling returned no data.");
   must(peakActive <= 22, `Connection pool bound failed: observed ${peakActive} active connections.`);

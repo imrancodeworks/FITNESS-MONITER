@@ -1,5 +1,5 @@
 [Unit]
-Description=Gym CRM Next.js Standalone Web Server
+Description=Gym CRM Next.js Standalone Web Server (clustered)
 After=network-online.target postgresql.service
 Wants=network-online.target
 
@@ -12,10 +12,15 @@ EnvironmentFile=/etc/gym-crm/env
 Environment=NODE_ENV=production
 Environment=PORT=3060
 Environment=HOSTNAME=127.0.0.1
-ExecStart=/usr/bin/node /srv/gym-crm/.next/standalone/server.js
+# Web workers sharing port 3060. Unset = one per CPU, max 4. The DB pool is split between them.
+#Environment=WEB_CONCURRENCY=2
+ExecStart=/usr/bin/node /srv/gym-crm/scripts/cluster-server.cjs
+KillSignal=SIGTERM
+TimeoutStopSec=15
 Restart=always
 RestartSec=5s
-MemoryMax=900M
+# Whole service (primary + workers). ~300 MB per worker plus headroom.
+MemoryMax=2G
 NoNewPrivileges=true
 PrivateTmp=true
 
