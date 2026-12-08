@@ -10,6 +10,9 @@ export const prisma =
   globalForPrisma.prisma ||
   new PrismaClient({
     log: logQueries ? ['query', 'warn', 'error'] : ['warn', 'error'],
+    // Serverless headroom: a cold function's first queries open TLS to the pooler, which can eat
+    // most of Prisma's 5 s default. Per-call options (e.g. demo reset) still override these.
+    transactionOptions: { maxWait: 8_000, timeout: 15_000 },
   });
 
 globalForPrisma.prisma = prisma;

@@ -26,7 +26,7 @@ function computeSubscriptionStatus(row: Pick<Snapshot, "subscriptionStatus" | "s
 }
 
 async function loadSnapshot(gymId: string, db: Db): Promise<Snapshot | null> {
-  await ensurePlanRules();
+  await ensurePlanRules(false, db);
   const [gym, settings] = await Promise.all([
     db.gym.findUnique({ where: { id: gymId }, select: { planTier: true, subscriptionStatus: true, subscriptionStartsAt: true, subscriptionEndsAt: true, graceEndsAt: true, maxActiveMembers: true, maxStaffUsers: true, featureOverridesJson: true } }),
     db.setting.findMany({ where: { gymId }, select: { key: true, value: true } }),
@@ -85,7 +85,7 @@ export class QuotaExceededError extends Error {
 async function assertQuota(gymId: string, additionalCount: number, db: Prisma.TransactionClient, kind: "members" | "staff"): Promise<void> {
   if (!Number.isInteger(additionalCount) || additionalCount < 1) throw new Error("additionalCount must be a positive integer.");
   await lockQuotaResource(gymId, db, kind);
-  await ensurePlanRules();
+  await ensurePlanRules(false, db);
   const gym = await db.gym.findUnique({ where: { id: gymId }, select: { planTier: true, maxActiveMembers: true, maxStaffUsers: true } });
   if (!gym) throw new Error("Gym not found.");
   const limit = kind === "members" ? effectiveMemberLimit(gym.planTier, gym.maxActiveMembers) : effectiveStaffLimit(gym.planTier, gym.maxStaffUsers);

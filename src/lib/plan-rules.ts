@@ -62,8 +62,10 @@ function effectiveRule(tier: PlanTier, row: PlanRuleRow | null) {
   };
 }
 
-async function load(): Promise<void> {
-  const rows = await prisma.platformPlanRule.findMany();
+type Db = PrismaClient | Prisma.TransactionClient;
+
+async function load(db: Db = prisma): Promise<void> {
+  const rows = await db.platformPlanRule.findMany();
   const byTier = new Map(rows.map((row) => [row.planTier, row]));
   for (const tier of PLAN_TIERS) {
     const row = byTier.get(tier);
@@ -80,8 +82,15 @@ function monthlyFromJson(value: Prisma.JsonValue): number | undefined {
 }
 
 /** Makes PLAN_CATALOG reflect the saved Super-Admin rules (cheap: cached for 15 s). Never throws. */
-export async function ensurePlanRules(force = false): Promise<void> {
+export async function ensurePlanRules(force = false, db?: Db): Promise<void> {
   if (!force && Date.now() - loadedAt < RULES_TTL_MS) return;
+  // Inside a caller's transaction, read through that transaction: a query on the global client
+  // would wait for a second pool connection, which never frees up with connection_limit=1
+  // (serverless) and expires the transaction.
+  if (db && db !== prisma) {
+    try { await load(db); } catch (error) { log.error("lib.plan-rules", "could not load plan rules in transaction; using last known values", error); }
+    return;
+  }
   if (!inflight) {
     inflight = load()
       .catch((error) => { log.error("lib.plan-rules", "could not load plan rules; using last known values", error); loadedAt = Date.now() - RULES_TTL_MS + 2_000; })
