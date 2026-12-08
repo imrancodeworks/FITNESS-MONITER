@@ -1,0 +1,61 @@
+# Triggers the app's scheduled jobs over HTTPS (replaces VPS cron / Render).
+# Needs repository secret CRON_SECRET = the same value as CRON_SECRET in Vercel.
+# Each job claims its IST window in the JobRun table, so a late or repeated
+# trigger (GitHub may delay schedules by several minutes) is a safe no-op.
+name: Scheduled jobs
+
+on:
+  schedule:
+    - cron: "35 18 * * *" # daily-maintenance at 00:05 IST
+    - cron: "50 * * * *" # biometric-sync hourly at :20 IST
+  workflow_dispatch:
+    inputs:
+      job:
+        description: Job to run
+        type: choice
+        options: [daily-maintenance, biometric-sync]
+        default: daily-maintenance
+      dry_run:
+        description: Dry run (report only, change nothing)
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: scheduled-jobs-${{ github.event.schedule || inputs.job }}
+  cancel-in-progress: false
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    env:
+      APP_URL: https://gms.aimrixsoftwaresolutions.com
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+      EVENT_SCHEDULE: ${{ github.event.schedule }}
+      INPUT_JOB: ${{ inputs.job }}
+      INPUT_DRY_RUN: ${{ inputs.dry_run }}
+    steps:
+      - name: Call job endpoint
+        run: |
+          set -euo pipefail
+          if [ -z "${CRON_SECRET:-}" ]; then echo "::error::Repository secret CRON_SECRET is not set"; exit 1; fi
+
+          job="${INPUT_JOB:-}"
+          if [ -z "$job" ]; then
+            if [ "$EVENT_SCHEDULE" = "35 18 * * *" ]; then job=daily-maintenance; else job=biometric-sync; fi
+          fi
+          case "$job" in
+            daily-maintenance) path=/api/cron/reminders ;;
+            biometric-sync)    path=/api/cron/access-sync ;;
+            *) echo "::error::Unknown job $job"; exit 2 ;;
+          esac
+          query=""
+          if [ "${INPUT_DRY_RUN:-false}" = "true" ]; then query="?dryRun=1"; fi
+
+          echo "Running $job ${query:+(dry run)}"
+          code=$(curl --http1.1 -sS -o response.json -w '%{http_code}' --max-time 330 \
+            -X POST -H "Authorization: Bearer ${CRON_SECRET}" "${APP_URL}${path}${query}")
+          cat response.json; echo
+          if [ "$code" != "200" ]; then echo "::error::$job returned HTTP $code"; exit 1; fi
