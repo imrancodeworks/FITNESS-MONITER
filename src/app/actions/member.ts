@@ -173,7 +173,9 @@ export async function createMember(_prev: MemberFormState, formData: FormData): 
         },
         select: { id: true },
       });
-      if (await isFeatureEnabled(gym.id, "beginner_onboarding")) await createOnboardingMilestones(tx, gym.id, member.id);
+      // Pass tx: a query on the global client would wait for a second pool connection,
+      // which never frees up when DATABASE_URL has connection_limit=1 (serverless).
+      if (await isFeatureEnabled(gym.id, "beginner_onboarding", tx)) await createOnboardingMilestones(tx, gym.id, member.id);
       await writeAudit(tx, {
         gymId: gym.id,
         action: "MEMBER_CREATED",
