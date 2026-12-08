@@ -76,6 +76,16 @@ export function requiredPlanFor(feature: FeatureFlag): PlanTier {
 /** Gym-stored limit wins (Super-Admin editable); a missing value falls back to the plan default — never "unlimited". */
 export function effectiveMemberLimit(tier: PlanTier, stored: number | null | undefined): number { return stored ?? PLAN_CATALOG[tier].maxActiveMembers; }
 export function effectiveStaffLimit(tier: PlanTier, stored: number | null | undefined): number { return stored ?? PLAN_CATALOG[tier].maxStaffUsers; }
+/**
+ * Branch cap for a gym chain. A platform-set value wins; otherwise the strictest plan among its
+ * branches applies (Enterprise = unlimited, so a chain is unlimited only when every branch is Enterprise).
+ * null = unlimited.
+ */
+export function effectiveBranchLimit(stored: number | null | undefined, tiers: readonly PlanTier[]): number | null {
+  if (stored != null) return stored;
+  const caps = tiers.map((tier) => PLAN_CATALOG[tier].maxBranches).filter((cap): cap is number => cap !== null);
+  return caps.length ? Math.min(...caps) : null;
+}
 
 export function isFeatureFlag(key: string): key is FeatureFlag {
   return (FEATURE_FLAGS as readonly string[]).includes(key);

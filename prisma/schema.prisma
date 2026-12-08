@@ -25,6 +25,8 @@ model Organization {
   name       String // e.g. "Aimrix Fitness Club"
   ownerEmail String
   logoUrl    String?
+  /// Branch cap set by the platform admin; null = plan default (Enterprise unlimited, others 1)
+  maxBranches Int?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 

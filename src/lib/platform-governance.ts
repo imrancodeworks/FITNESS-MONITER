@@ -56,7 +56,7 @@ export async function listPlatformGyms(input: { q?: string; planTier?: PlanTier;
 }
 
 export async function getPlatformGymDetail(gymId: string) {
-  const gym = await prisma.gym.findUnique({ where: { id: gymId }, select: { id: true, name: true, slug: true, email: true, planTier: true, subscriptionStatus: true, subscriptionStartsAt: true, subscriptionEndsAt: true, graceEndsAt: true, maxActiveMembers: true, maxStaffUsers: true, featureOverridesJson: true, billingNotes: true, lastRenewedAt: true, isDemo: true } });
+  const gym = await prisma.gym.findUnique({ where: { id: gymId }, select: { id: true, name: true, slug: true, email: true, planTier: true, subscriptionStatus: true, subscriptionStartsAt: true, subscriptionEndsAt: true, graceEndsAt: true, maxActiveMembers: true, maxStaffUsers: true, featureOverridesJson: true, billingNotes: true, lastRenewedAt: true, isDemo: true, branchCode: true, organization: { select: { id: true, name: true } } } });
   if (!gym) return null;
   const [activeMembers, activeStaff, liveState] = await Promise.all([
     prisma.member.count({ where: { gymId, isArchived: false } }),

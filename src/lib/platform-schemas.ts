@@ -33,3 +33,20 @@ export const PlatformPlanRuleSchema = z.union([
     applyToExistingGyms: z.boolean(),
   }).strict(),
 ]);
+
+/** null = use the plan default (Enterprise unlimited, other plans 1 branch). */
+const BranchLimit = z.number().int().min(1).max(500).nullable();
+
+export const CreateChainSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  ownerEmail: z.string().trim().email().max(254),
+  maxBranches: BranchLimit,
+}).strict();
+
+export const ChainMutationSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("update"), name: z.string().trim().min(2).max(120), maxBranches: BranchLimit }).strict(),
+  z.object({ action: z.literal("add-branch"), gymId: z.string().min(1).max(100), branchCode: z.string().trim().max(20).optional() }).strict(),
+  z.object({ action: z.literal("remove-branch"), gymId: z.string().min(1).max(100) }).strict(),
+  z.object({ action: z.literal("set-owner"), email: z.string().trim().email().max(254) }).strict(),
+  z.object({ action: z.literal("remove-owner"), userId: z.string().min(1).max(100) }).strict(),
+]);

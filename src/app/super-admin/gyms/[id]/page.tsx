@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePlatformAdminPage } from "@/lib/platform-auth";
 import { getPlatformGymDetail } from "@/lib/platform-governance";
@@ -18,7 +19,7 @@ export default async function PlatformGymDetailPage({ params }: { params: Promis
     ? Object.entries(gym.featureOverridesJson).filter(([key, value]) => isFeatureFlag(key) && typeof value === "boolean")
     : [];
   return <Panel name={admin.name} email={admin.email}>
-    <div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-sm font-semibold tracking-wide text-[#DAF7A6]">GYM CONTROL</p><h1 className="mt-2 text-3xl font-bold sm:text-4xl">{gym.name}</h1><p className="mt-2 text-white/50">{gym.slug ?? gym.id}{gym.isDemo ? " · Demo gym" : ""}</p></div><span className={`rounded-full px-3 py-1.5 text-sm font-semibold ${gym.liveState === "SUSPENDED" ? "bg-[#C70039]/20 text-[#ff8fa6]" : gym.liveState === "ACTIVE" ? "bg-[#DAF7A6]/10 text-[#DAF7A6]" : "bg-[#FFC300]/15 text-[#FFC300]"}`}>{gym.liveState}</span></div>
+    <div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-sm font-semibold tracking-wide text-[#DAF7A6]">GYM CONTROL</p><h1 className="mt-2 text-3xl font-bold sm:text-4xl">{gym.name}</h1><p className="mt-2 text-white/50">{gym.slug ?? gym.id}{gym.isDemo ? " · Demo gym" : ""}</p><p className="mt-1 text-sm text-white/60">Chain: {gym.organization ? <Link href={`/super-admin/chains/${gym.organization.id}`} className="text-[#DAF7A6] hover:underline">{gym.organization.name}{gym.branchCode ? ` · ${gym.branchCode}` : ""}</Link> : <Link href="/super-admin/chains" className="text-white/45 hover:underline">Not in a chain</Link>}</p></div><span className={`rounded-full px-3 py-1.5 text-sm font-semibold ${gym.liveState === "SUSPENDED" ? "bg-[#C70039]/20 text-[#ff8fa6]" : gym.liveState === "ACTIVE" ? "bg-[#DAF7A6]/10 text-[#DAF7A6]" : "bg-[#FFC300]/15 text-[#FFC300]"}`}>{gym.liveState}</span></div>
     <div className="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <section className="rounded-2xl border border-white/10 bg-[#2C3E50] p-5"><p className="text-sm text-white/55">Paid tier</p><p className="mt-2 text-xl font-bold">{gym.planTier.replace("_", " ")}</p></section>
       <section className="rounded-2xl border border-white/10 bg-[#2C3E50] p-5"><p className="text-sm text-white/55">Stored status</p><p className="mt-2 text-xl font-bold">{gym.subscriptionStatus}</p></section>
