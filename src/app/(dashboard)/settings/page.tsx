@@ -44,7 +44,7 @@ export default async function SettingsPage() {
         <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
         <p className="text-muted-foreground mt-2">Manage gym configuration, admission fees, and memberships.</p>
       </div>
-      {settings.slot_booking === "true" && <Link href="/settings/slots" className="inline-flex rounded-md border border-border px-4 py-2 text-sm hover:bg-zinc-800">Manage training slots</Link>}
+      {settings.slot_booking === "true" && <Link prefetch={false} href="/settings/slots" className="inline-flex rounded-md border border-border px-4 py-2 text-sm hover:bg-zinc-800">Manage training slots</Link>}
 
       <div className="grid gap-8 md:grid-cols-2">
         {/* Section 1 & 4: Gym Information & Expiry */}

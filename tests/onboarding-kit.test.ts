@@ -23,7 +23,8 @@ describe("Final Day-1 Onboarding & Launch Polish", () => {
   });
 
   it("previews CSV and XLSX, normalizes phones/dates, and blocks a phone repeated within one file", async () => {
-    const gym = await prisma.gym.findFirst({ where: { isActive: true } }); assert.ok(gym);
+    // Pick a gym that actually has an active plan; "any active gym" depended on row order and was flaky.
+    const gym = await prisma.gym.findFirst({ where: { isActive: true, membershipPlans: { some: { isActive: true } } }, orderBy: { createdAt: "asc" } }); assert.ok(gym);
     const plan = await prisma.membershipPlan.findFirst({ where: { gymId: gym.id, isActive: true } }); assert.ok(plan);
     const phone = `8${Math.floor(100000000 + Math.random() * 899999999)}`;
     const makeCsv = (number: string) => [csvRow([...MEMBER_IMPORT_HEADERS]), csvRow(["Onboarding Test", number, "Female", plan.name, "2026-11-01", "2026-12-01", "100", "50", ""])].join("\r\n");

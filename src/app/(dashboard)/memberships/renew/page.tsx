@@ -20,7 +20,7 @@ export default async function RenewMembershipPage({ searchParams }: { searchPara
       <div className="max-w-2xl mx-auto p-6 text-center border rounded-xl bg-card">
         <h2 className="text-xl font-bold mb-4">No Member Selected</h2>
         <p className="mb-6 text-zinc-500">Please select a member to renew their membership.</p>
-        <Link href="/members" className="text-brand-500 hover:underline">Go to All Members</Link>
+        <Link prefetch={false} href="/members" className="text-brand-500 hover:underline">Go to All Members</Link>
       </div>
     );
   }

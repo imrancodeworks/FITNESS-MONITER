@@ -83,7 +83,7 @@ export default async function RetentionPage({ searchParams }: PageProps) {
           </p>
         </div>
 
-        <Link
+        <Link prefetch={false}
           href="/settings"
           className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted transition-colors self-start sm:self-auto"
         >
@@ -94,7 +94,7 @@ export default async function RetentionPage({ searchParams }: PageProps) {
 
       {/* Main Tabs: 3-Day Absence Radar vs Win-Back Queue */}
       <div className="flex items-center gap-2 border-b border-border pb-px">
-        <Link
+        <Link prefetch={false}
           href="/retention?tab=absent"
           className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold border-b-2 transition-colors ${
             tab === "absent"
@@ -111,7 +111,7 @@ export default async function RetentionPage({ searchParams }: PageProps) {
           )}
         </Link>
 
-        <Link
+        <Link prefetch={false}
           href="/retention?tab=winback&bucket=30"
           className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold border-b-2 transition-colors ${
             tab === "winback"
@@ -129,7 +129,7 @@ export default async function RetentionPage({ searchParams }: PageProps) {
         </Link>
 
         {referralEnabled && (
-          <Link
+          <Link prefetch={false}
             href="/retention?tab=reviews"
             className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold border-b-2 transition-colors ${
               tab === "reviews"
@@ -160,7 +160,7 @@ export default async function RetentionPage({ searchParams }: PageProps) {
               { id: "all", label: "All Expired" },
             ] as const
           ).map((b) => (
-            <Link
+            <Link prefetch={false}
               key={b.id}
               href={`/retention?tab=winback&bucket=${b.id}`}
               className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
@@ -231,7 +231,7 @@ export default async function RetentionPage({ searchParams }: PageProps) {
                       return (
                         <tr key={m.memberId} className="hover:bg-muted/30 transition-colors">
                           <td className="px-4 py-3">
-                            <Link
+                            <Link prefetch={false}
                               href={`/members/${m.memberId}`}
                               className="font-medium text-foreground hover:text-brand-500 transition-colors block"
                             >
@@ -331,7 +331,7 @@ export default async function RetentionPage({ searchParams }: PageProps) {
                   {absentData.totalCount} members
                 </span>
                 <div className="flex items-center gap-1">
-                  <Link
+                  <Link prefetch={false}
                     href={`/retention?tab=absent&page=${absentData.page - 1}`}
                     aria-disabled={absentData.page <= 1}
                     className={`inline-flex items-center gap-1 rounded px-2.5 py-1 font-medium border border-border ${
@@ -345,7 +345,7 @@ export default async function RetentionPage({ searchParams }: PageProps) {
                   <span className="px-2 text-muted-foreground">
                     Page {absentData.page} of {absentData.totalPages}
                   </span>
-                  <Link
+                  <Link prefetch={false}
                     href={`/retention?tab=absent&page=${absentData.page + 1}`}
                     aria-disabled={absentData.page >= absentData.totalPages}
                     className={`inline-flex items-center gap-1 rounded px-2.5 py-1 font-medium border border-border ${
@@ -415,7 +415,7 @@ export default async function RetentionPage({ searchParams }: PageProps) {
                       return (
                         <tr key={m.memberId} className="hover:bg-muted/30 transition-colors">
                           <td className="px-4 py-3">
-                            <Link
+                            <Link prefetch={false}
                               href={`/members/${m.memberId}`}
                               className="font-medium text-foreground hover:text-brand-500 transition-colors block"
                             >
@@ -493,7 +493,7 @@ export default async function RetentionPage({ searchParams }: PageProps) {
                   {winbackData.totalCount} members
                 </span>
                 <div className="flex items-center gap-1">
-                  <Link
+                  <Link prefetch={false}
                     href={`/retention?tab=winback&bucket=${bucket}&page=${winbackData.page - 1}`}
                     aria-disabled={winbackData.page <= 1}
                     className={`inline-flex items-center gap-1 rounded px-2.5 py-1 font-medium border border-border ${
@@ -507,7 +507,7 @@ export default async function RetentionPage({ searchParams }: PageProps) {
                   <span className="px-2 text-muted-foreground">
                     Page {winbackData.page} of {winbackData.totalPages}
                   </span>
-                  <Link
+                  <Link prefetch={false}
                     href={`/retention?tab=winback&bucket=${bucket}&page=${winbackData.page + 1}`}
                     aria-disabled={winbackData.page >= winbackData.totalPages}
                     className={`inline-flex items-center gap-1 rounded px-2.5 py-1 font-medium border border-border ${

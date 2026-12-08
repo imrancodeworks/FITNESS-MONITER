@@ -182,7 +182,7 @@ function GymBadge({ gym, onNavigate, linkToSettings }: { gym: SidebarGym; onNavi
   );
   // Only roles that can manage settings get the shortcut to the gym profile.
   return linkToSettings ? (
-    <Link href="/settings" onClick={onNavigate} title="Gym profile & tenant settings" className={cls}>
+    <Link prefetch={false} href="/settings" onClick={onNavigate} title="Gym profile & tenant settings" className={cls}>
       {inner}
     </Link>
   ) : (
@@ -309,7 +309,7 @@ export function Sidebar({
                   const plan = requiredPlans?.[item.feature] ?? PLAN_LABELS[requiredPlanFor(item.feature)];
                   return (
                     <li key={item.href}>
-                      <Link
+                      <Link prefetch={false}
                         href={`/locked?feature=${item.feature}`}
                         onClick={close}
                         title={`Locked - included in ${plan}`}
@@ -326,7 +326,7 @@ export function Sidebar({
                 }
                 return (
                   <li key={item.href}>
-                    <Link
+                    <Link prefetch={false}
                       href={item.href}
                       onClick={close}
                       aria-current={isActive ? "page" : undefined}

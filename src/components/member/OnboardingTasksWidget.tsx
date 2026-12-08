@@ -48,7 +48,7 @@ export default function OnboardingTasksWidget({ rows, page, totalPages, trainer 
         rows.map((r) => (
           <div key={r.id} className="flex items-center justify-between gap-3 border-t border-border pt-3 text-sm">
             <span className="min-w-0">
-              <Link className="block truncate font-medium hover:underline" href={trainer ? `/trainer-portal/members/${r.member.id}` : `/members/${r.member.id}`}>{r.member.fullName}</Link>
+              <Link prefetch={false} className="block truncate font-medium hover:underline" href={trainer ? `/trainer-portal/members/${r.member.id}` : `/members/${r.member.id}`}>{r.member.fullName}</Link>
               <span className="block text-xs text-zinc-500">Day {r.dayNumber} · {r.title} · due {r.dueDate.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}</span>
             </span>
             <button type="button" disabled={pending} onClick={() => complete(r.id)} className="shrink-0 rounded bg-emerald-700 px-3 py-1.5 text-xs disabled:opacity-50">
@@ -58,8 +58,8 @@ export default function OnboardingTasksWidget({ rows, page, totalPages, trainer 
         ))
       )}
       <div className="flex justify-between text-xs">
-        <Link aria-disabled={page <= 1} href={`?onboardingPage=${Math.max(1, page - 1)}`} className={page <= 1 ? "pointer-events-none opacity-40" : ""}>← Previous</Link>
-        <Link aria-disabled={page >= totalPages} href={`?onboardingPage=${Math.min(totalPages, page + 1)}`} className={page >= totalPages ? "pointer-events-none opacity-40" : ""}>Next →</Link>
+        <Link prefetch={false} aria-disabled={page <= 1} href={`?onboardingPage=${Math.max(1, page - 1)}`} className={page <= 1 ? "pointer-events-none opacity-40" : ""}>← Previous</Link>
+        <Link prefetch={false} aria-disabled={page >= totalPages} href={`?onboardingPage=${Math.min(totalPages, page + 1)}`} className={page >= totalPages ? "pointer-events-none opacity-40" : ""}>Next →</Link>
       </div>
     </section>
   );

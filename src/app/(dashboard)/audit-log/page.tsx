@@ -147,7 +147,7 @@ export default async function AuditLogPage({ searchParams }: PageProps) {
         </div>
 
         <div className="flex items-center justify-end gap-2 pt-3 border-t border-border/60 mt-3">
-          <Link
+          <Link prefetch={false}
             href="/audit-log"
             className="inline-flex items-center gap-1 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted transition-colors"
           >
@@ -267,7 +267,7 @@ export default async function AuditLogPage({ searchParams }: PageProps) {
               {auditData.totalCount} audit events
             </span>
             <div className="flex items-center gap-1">
-              <Link
+              <Link prefetch={false}
                 href={`/audit-log?action=${encodeURIComponent(action)}&actorId=${encodeURIComponent(actorId)}&startDate=${startDate}&endDate=${endDate}&page=${auditData.page - 1}`}
                 aria-disabled={auditData.page <= 1}
                 className={`inline-flex items-center gap-1 rounded px-2.5 py-1 font-medium border border-border ${
@@ -281,7 +281,7 @@ export default async function AuditLogPage({ searchParams }: PageProps) {
               <span className="px-2 text-muted-foreground">
                 Page {auditData.page} of {auditData.totalPages}
               </span>
-              <Link
+              <Link prefetch={false}
                 href={`/audit-log?action=${encodeURIComponent(action)}&actorId=${encodeURIComponent(actorId)}&startDate=${startDate}&endDate=${endDate}&page=${auditData.page + 1}`}
                 aria-disabled={auditData.page >= auditData.totalPages}
                 className={`inline-flex items-center gap-1 rounded px-2.5 py-1 font-medium border border-border ${

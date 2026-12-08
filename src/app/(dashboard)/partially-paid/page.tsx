@@ -110,7 +110,7 @@ export default async function PartiallyPaidPage({ searchParams }: PageProps<"/pa
               className="w-full bg-background border border-border rounded-md h-9 pl-9 pr-4 text-sm focus:outline-none focus:ring-1 focus:ring-brand-500"
             />
           </form>
-          {q && <Link href="/partially-paid" className="inline-flex h-9 shrink-0 items-center rounded-md border border-border px-3 text-xs text-zinc-400 hover:bg-muted" aria-label="Clear search">Clear</Link>}
+          {q && <Link prefetch={false} href="/partially-paid" className="inline-flex h-9 shrink-0 items-center rounded-md border border-border px-3 text-xs text-zinc-400 hover:bg-muted" aria-label="Clear search">Clear</Link>}
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left whitespace-nowrap">
@@ -141,7 +141,7 @@ export default async function PartiallyPaidPage({ searchParams }: PageProps<"/pa
                     <td className="px-6 py-4">
                       {member ? (
                         <>
-                          <Link href={`/members/${member.id}`} className="font-medium hover:underline">
+                          <Link prefetch={false} href={`/members/${member.id}`} className="font-medium hover:underline">
                             {member.fullName}
                           </Link>
                           <div className="text-xs text-muted-foreground">{member.memberId}</div>
@@ -165,7 +165,7 @@ export default async function PartiallyPaidPage({ searchParams }: PageProps<"/pa
                     </td>
                     <td className="px-6 py-4 text-right space-x-3">
                       {member && (
-                        <Link 
+                        <Link prefetch={false} 
                           href={`/members/${member.id}`}
                           className="inline-flex items-center justify-center rounded-md text-xs font-medium bg-emerald-500 text-white hover:bg-emerald-600 h-8 px-3 transition-colors"
                         >
@@ -185,7 +185,7 @@ export default async function PartiallyPaidPage({ searchParams }: PageProps<"/pa
           </div>
           {totalPages > 1 && (
             <div className="flex items-center gap-2">
-              <Link
+              <Link prefetch={false}
                 href={`/partially-paid?page=${page - 1}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
                 className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-border text-xs ${page <= 1 ? "pointer-events-none opacity-50" : "hover:bg-muted"}`}
               >
@@ -194,7 +194,7 @@ export default async function PartiallyPaidPage({ searchParams }: PageProps<"/pa
               <span className="tabular font-medium text-zinc-400">
                 Page {page} of {totalPages}
               </span>
-              <Link
+              <Link prefetch={false}
                 href={`/partially-paid?page=${page + 1}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
                 className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-border text-xs ${page >= totalPages ? "pointer-events-none opacity-50" : "hover:bg-muted"}`}
               >

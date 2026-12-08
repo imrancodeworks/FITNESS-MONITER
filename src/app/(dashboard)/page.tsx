@@ -115,7 +115,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const renderCards = (stats: Array<{ name: string; value: number | string; icon: React.ElementType; color: string; href: string }>) => (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {stats.map((stat) => (
-        <Link key={stat.name} href={stat.href} className="block group">
+        <Link prefetch={false} key={stat.name} href={stat.href} className="block group">
           <div className="rounded-xl border border-border bg-card text-card-foreground shadow-sm transition-all hover:shadow-md hover:border-brand-500/50">
             <div className="p-6 flex flex-row items-center justify-between space-y-0 pb-2">
               <h3 className="tracking-tight text-sm font-medium">{stat.name}</h3>
@@ -134,7 +134,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
     <div className="space-y-8">
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold tracking-tight">Dashboard Overview</h1>
-        <Link 
+        <Link prefetch={false} 
           href="/members/new"
           className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none ring-offset-background bg-brand-500 text-white hover:bg-brand-600 h-10 py-2 px-4"
         >

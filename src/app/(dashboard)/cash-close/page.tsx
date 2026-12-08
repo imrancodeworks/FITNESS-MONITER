@@ -204,7 +204,7 @@ export default async function CashClosePage({ searchParams }: PageProps) {
                   {historyData.totalCount} records
                 </span>
                 <div className="flex items-center gap-1">
-                  <Link
+                  <Link prefetch={false}
                     href={`/cash-close?page=${historyData.page - 1}`}
                     aria-disabled={historyData.page <= 1}
                     className={`inline-flex items-center gap-1 rounded px-2.5 py-1 font-medium border border-border ${
@@ -218,7 +218,7 @@ export default async function CashClosePage({ searchParams }: PageProps) {
                   <span className="px-2 text-muted-foreground">
                     Page {historyData.page} of {historyData.totalPages}
                   </span>
-                  <Link
+                  <Link prefetch={false}
                     href={`/cash-close?page=${historyData.page + 1}`}
                     aria-disabled={historyData.page >= historyData.totalPages}
                     className={`inline-flex items-center gap-1 rounded px-2.5 py-1 font-medium border border-border ${

@@ -71,7 +71,7 @@ export default async function ReceiptPreviewPage({ params, searchParams }: PageP
     <div className="mx-auto max-w-4xl space-y-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <Link
+          <Link prefetch={false}
             href={`/members/${payment.memberId}`}
             className="mb-2 inline-flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-cyan-400"
           >

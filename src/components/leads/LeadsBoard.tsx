@@ -259,7 +259,7 @@ export default function LeadsBoard({ leads, trainers, gymName, initialView, nowI
           <WhatsAppButton href={wa} label={lead.status === "TRIAL_SCHEDULED" ? "Remind" : "Follow up"} />
         </span>
         {lead.status !== "WON" && lead.status !== "LOST" && (
-          <Link
+          <Link prefetch={false}
             href={`/members/new?leadId=${lead.id}`}
             className="inline-flex h-8 items-center gap-1 rounded-md border border-emerald-500/40 px-2.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/10"
           >
@@ -436,7 +436,7 @@ export default function LeadsBoard({ leads, trainers, gymName, initialView, nowI
                         {l.assignedTrainerName && <p className="text-[11px] text-slate-500">Trainer: {l.assignedTrainerName}</p>}
                         {l.status === "LOST" && l.lostReason && <p className="text-[11px] text-rose-300">Lost: {l.lostReason}</p>}
                         {l.status === "WON" && l.convertedMemberId ? (
-                          <Link href={`/members/${l.convertedMemberId}`} className="text-xs font-medium text-emerald-300 hover:underline">
+                          <Link prefetch={false} href={`/members/${l.convertedMemberId}`} className="text-xs font-medium text-emerald-300 hover:underline">
                             View member →
                           </Link>
                         ) : (
@@ -491,7 +491,7 @@ export default function LeadsBoard({ leads, trainers, gymName, initialView, nowI
                     <td className="px-4 py-3">
                       {l.status === "WON" && l.convertedMemberId ? (
                         <div className="text-right">
-                          <Link href={`/members/${l.convertedMemberId}`} className="text-xs font-medium text-emerald-300 hover:underline">
+                          <Link prefetch={false} href={`/members/${l.convertedMemberId}`} className="text-xs font-medium text-emerald-300 hover:underline">
                             View member →
                           </Link>
                         </div>

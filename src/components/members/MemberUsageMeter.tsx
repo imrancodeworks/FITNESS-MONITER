@@ -21,7 +21,7 @@ export default async function MemberUsageMeter({ gymId, showUpgradeHint = false 
           Ask Aimrix for a +{plan.extraMemberPackSize}-member pack (Rs {plan.extraMemberPackInr}/mo) or upgrade your plan.
         </p>
       )}
-      {!showUpgradeHint && <Link href="/members/new" className="sr-only">Add member</Link>}
+      {!showUpgradeHint && <Link prefetch={false} href="/members/new" className="sr-only">Add member</Link>}
     </div>
   );
 }

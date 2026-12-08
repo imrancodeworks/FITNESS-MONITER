@@ -33,7 +33,7 @@ export default function MoneyLostMeter({ data }: { data: MoneyLostSummary }) {
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4">
         {/* Overdue Unpaid Balances */}
-        <Link
+        <Link prefetch={false}
           href="/partially-paid"
           className="group rounded-lg border border-border/60 bg-background/50 p-3 transition-colors hover:border-rose-500/50 hover:bg-muted/50"
         >
@@ -52,7 +52,7 @@ export default function MoneyLostMeter({ data }: { data: MoneyLostSummary }) {
         </Link>
 
         {/* Expiring in 7 Days */}
-        <Link
+        <Link prefetch={false}
           href="/expiring-soon"
           className="group rounded-lg border border-border/60 bg-background/50 p-3 transition-colors hover:border-amber-500/50 hover:bg-muted/50"
         >
@@ -71,7 +71,7 @@ export default function MoneyLostMeter({ data }: { data: MoneyLostSummary }) {
         </Link>
 
         {/* 3+ Days Absent Active Members */}
-        <Link
+        <Link prefetch={false}
           href="/retention?tab=absent"
           className="group rounded-lg border border-border/60 bg-background/50 p-3 transition-colors hover:border-cyan-500/50 hover:bg-muted/50"
         >

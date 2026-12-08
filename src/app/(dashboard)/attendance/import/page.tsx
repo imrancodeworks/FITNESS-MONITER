@@ -17,7 +17,7 @@ export default async function AttendanceImportPage() {
     <div className="space-y-6 max-w-4xl mx-auto">
       {/* Breadcrumbs */}
       <nav className="flex items-center gap-1.5 text-xs text-slate-400">
-        <Link href="/attendance" className="hover:text-slate-200">
+        <Link prefetch={false} href="/attendance" className="hover:text-slate-200">
           Attendance
         </Link>
         <ChevronRight className="h-3 w-3" />

@@ -193,13 +193,13 @@ export default async function UnpaidMembersPage({ searchParams }: PageProps<"/un
                       {member && (
                         <>
                           <WhatsAppButton href={isMasked ? null : reminderLink(gym, { id: m.id, endDate: m.endDate, member }, m.outstandingBalance, now, baseUrl)} />
-                          <Link 
+                          <Link prefetch={false} 
                             href={`/payments/new?membershipId=${m.id}`}
                             className="text-emerald-500 hover:text-emerald-600 font-medium text-sm"
                           >
                             Record Payment
                           </Link>
-                          <Link 
+                          <Link prefetch={false} 
                             href={`/members/${member.id}`}
                             className="text-brand-500 hover:text-brand-600 font-medium text-sm"
                           >
@@ -220,7 +220,7 @@ export default async function UnpaidMembersPage({ searchParams }: PageProps<"/un
           </div>
           {totalPages > 1 && (
             <div className="flex items-center gap-2">
-              <Link
+              <Link prefetch={false}
                 href={`/unpaid?page=${page - 1}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
                 className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-border text-xs ${page <= 1 ? "pointer-events-none opacity-50" : "hover:bg-muted"}`}
               >
@@ -229,7 +229,7 @@ export default async function UnpaidMembersPage({ searchParams }: PageProps<"/un
               <span className="tabular font-medium text-zinc-400">
                 Page {page} of {totalPages}
               </span>
-              <Link
+              <Link prefetch={false}
                 href={`/unpaid?page=${page + 1}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
                 className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-border text-xs ${page >= totalPages ? "pointer-events-none opacity-50" : "hover:bg-muted"}`}
               >

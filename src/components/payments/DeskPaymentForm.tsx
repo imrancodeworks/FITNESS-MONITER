@@ -449,7 +449,7 @@ export default function DeskPaymentForm({
           )}
 
           <div className="flex flex-col-reverse gap-3 border-t border-slate-800 pt-5 sm:flex-row sm:justify-end">
-            <Link
+            <Link prefetch={false}
               href={`/members/${memberProfileId}`}
               className="inline-flex h-11 items-center justify-center rounded-lg border border-slate-700 px-5 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800"
             >
@@ -475,7 +475,7 @@ export default function DeskPaymentForm({
             <div className="flex w-full flex-col items-center gap-3 rounded-xl border border-dashed border-amber-500/40 bg-amber-500/5 p-6 text-sm text-amber-300">
               <QrCode className="h-10 w-10" aria-hidden="true" />
               <p>Add your gym&apos;s UPI ID to generate payment QR codes.</p>
-              <Link href="/settings" className="text-xs font-semibold text-cyan-400 hover:underline">
+              <Link prefetch={false} href="/settings" className="text-xs font-semibold text-cyan-400 hover:underline">
                 Open Gym Settings →
               </Link>
             </div>

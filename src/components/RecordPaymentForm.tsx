@@ -16,7 +16,7 @@ export default function RecordPaymentForm({
 }) {
   return (
     <div className="mt-4 border-t border-border pt-4">
-      <Link
+      <Link prefetch={false}
         href={`/payments/new?membershipId=${encodeURIComponent(membershipId)}`}
         className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 text-sm font-semibold text-slate-950 transition-colors hover:bg-emerald-400"
       >

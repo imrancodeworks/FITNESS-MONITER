@@ -105,13 +105,13 @@ export default async function AttendancePage({ searchParams }: PageProps<"/atten
           <p className="mt-1 text-sm text-slate-400">Gate traffic, denied entries and biometric devices for {gym.name}.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link
+          <Link prefetch={false}
             href="/attendance/import"
             className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-3.5 text-sm font-medium text-slate-200 hover:bg-slate-700"
           >
             <UploadCloud className="h-4 w-4" aria-hidden="true" /> Bulk Import
           </Link>
-          <Link
+          <Link prefetch={false}
             href="/kiosk"
             className="inline-flex h-10 items-center gap-2 rounded-lg bg-cyan-500 px-4 text-sm font-semibold text-slate-950 hover:bg-cyan-400"
           >
@@ -137,7 +137,7 @@ export default async function AttendancePage({ searchParams }: PageProps<"/atten
               ["devices", "Devices", Cpu],
             ] as const
           ).filter(([t]) => t !== "devices" || canManageDevices).map(([t, label, Icon]) => (
-            <Link
+            <Link prefetch={false}
               key={t}
               href={tabHref(t)}
               aria-current={tab === t ? "page" : undefined}
@@ -153,7 +153,7 @@ export default async function AttendancePage({ searchParams }: PageProps<"/atten
         {tab !== "devices" && (
           <div className="flex gap-1 rounded-lg border border-slate-800 bg-slate-900/50 p-1" role="group" aria-label="Date range">
             {RANGES.map((r) => (
-              <Link
+              <Link prefetch={false}
                 key={r}
                 href={`/attendance?tab=${tab}&days=${r}`}
                 className={cn(
@@ -306,7 +306,7 @@ async function OverviewTab({ gymId, since, days }: { gymId: string; since: Date;
                 return (
                   <tr key={r.id}>
                     <td className="px-5 py-2.5">
-                      <Link href={`/members/${r.member.id}`} className="font-medium text-slate-100 hover:text-cyan-400">
+                      <Link prefetch={false} href={`/members/${r.member.id}`} className="font-medium text-slate-100 hover:text-cyan-400">
                         {r.member.fullName}
                       </Link>
                       <span className="ml-2 font-mono text-xs text-slate-500">{r.member.memberId}</span>
@@ -392,7 +392,7 @@ async function DeniedTab({ gymId, role, since, now }: { gymId: string; role: Cap
                 <tr key={r.id} className="hover:bg-slate-800/30">
                   <td className="px-5 py-3 text-slate-300">{dateTimeFmt.format(r.checkIn)}</td>
                   <td className="px-5 py-3">
-                    <Link href={`/members/${r.member.id}`} className="font-medium text-slate-100 hover:text-cyan-400">
+                    <Link prefetch={false} href={`/members/${r.member.id}`} className="font-medium text-slate-100 hover:text-cyan-400">
                       {r.member.fullName}
                     </Link>
                     <div className="font-mono text-[11px] text-slate-500">
@@ -424,21 +424,21 @@ async function DeniedTab({ gymId, role, since, now }: { gymId: string; role: Cap
                     {decision.allowed ? (
                       <span className="text-xs text-slate-600">—</span>
                     ) : decision.status === "REJECTED_UNPAID" && decision.membership ? (
-                      <Link
+                      <Link prefetch={false}
                         href={`/payments/new?membershipId=${decision.membership.id}`}
                         className="inline-flex h-8 items-center gap-1.5 rounded-md bg-emerald-500 px-3 text-xs font-semibold text-slate-950 hover:bg-emerald-400"
                       >
                         <IndianRupee className="h-3.5 w-3.5" aria-hidden="true" /> Collect dues
                       </Link>
                     ) : decision.status === "REJECTED_EXPIRED" ? (
-                      <Link
+                      <Link prefetch={false}
                         href={`/memberships/renew?memberId=${r.member.id}`}
                         className="inline-flex h-8 items-center gap-1.5 rounded-md bg-cyan-500 px-3 text-xs font-semibold text-slate-950 hover:bg-cyan-400"
                       >
                         <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Renew
                       </Link>
                     ) : (
-                      <Link
+                      <Link prefetch={false}
                         href={`/members/${r.member.id}`}
                         className="inline-flex h-8 items-center rounded-md border border-slate-700 px-3 text-xs font-medium text-slate-300 hover:bg-slate-800"
                       >

@@ -33,7 +33,7 @@ export default async function LockedFeaturePage({ searchParams }: { searchParams
         <>
           <p className="text-sm text-zinc-400">Your plan includes this module, but it is switched off for your gym.</p>
           {can(ctx, "settings.manage") ? (
-            <Link href="/settings" className="inline-flex h-10 items-center gap-2 rounded-md bg-brand-500 px-4 text-sm font-medium text-white"><Settings className="h-4 w-4" aria-hidden="true" /> Turn it on in Settings</Link>
+            <Link prefetch={false} href="/settings" className="inline-flex h-10 items-center gap-2 rounded-md bg-brand-500 px-4 text-sm font-medium text-white"><Settings className="h-4 w-4" aria-hidden="true" /> Turn it on in Settings</Link>
           ) : <p className="text-sm text-zinc-500">Ask your branch manager to turn it on.</p>}
         </>
       ) : (

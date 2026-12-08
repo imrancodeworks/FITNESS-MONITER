@@ -128,7 +128,7 @@ export default function AttendanceImportForm() {
         </div>
 
         <div className="flex items-center justify-between pt-2">
-          <Link
+          <Link prefetch={false}
             href="/attendance"
             className="text-sm font-medium text-slate-400 hover:text-slate-200"
           >
@@ -218,7 +218,7 @@ export default function AttendanceImportForm() {
           )}
 
           <div className="pt-2 flex justify-end gap-3">
-            <Link
+            <Link prefetch={false}
               href="/attendance"
               className="inline-flex items-center rounded-lg bg-cyan-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-cyan-400"
             >

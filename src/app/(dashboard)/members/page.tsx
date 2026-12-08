@@ -105,8 +105,8 @@ export default async function AllMembersPage({ searchParams }: PageProps<"/membe
       <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
         <div className="space-y-2"><h1 className="text-3xl font-bold tracking-tight">All Members</h1><MemberUsageMeter gymId={gym.id} showUpgradeHint /></div>
         <div className="flex flex-wrap gap-2">
-          {can(ctx, "finance.view") && <><Link href="/members/import" className="inline-flex h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-medium">Import members</Link>{/* Plain <a>, never <Link>: prefetching this route would run a full export and write an audit row on every visit. */}<a href="/api/export/members" download className="inline-flex h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-medium">Export CSV</a></>}
-          <Link href="/members/new" className="inline-flex h-10 items-center justify-center rounded-md bg-brand-500 px-4 text-sm font-medium text-white transition-colors hover:bg-brand-600"><Plus className="mr-2 h-4 w-4" />Add New Member</Link>
+          {can(ctx, "finance.view") && <><Link prefetch={false} href="/members/import" className="inline-flex h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-medium">Import members</Link>{/* Plain <a>, never <Link>: prefetching this route would run a full export and write an audit row on every visit. */}<a href="/api/export/members" download className="inline-flex h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-medium">Export CSV</a></>}
+          <Link prefetch={false} href="/members/new" className="inline-flex h-10 items-center justify-center rounded-md bg-brand-500 px-4 text-sm font-medium text-white transition-colors hover:bg-brand-600"><Plus className="mr-2 h-4 w-4" />Add New Member</Link>
         </div>
       </div>
 
@@ -130,7 +130,7 @@ export default async function AllMembersPage({ searchParams }: PageProps<"/membe
             {pageSize !== 25 && <input type="hidden" name="take" value={pageSize} />}
             <button type="submit" className="h-9 rounded-md border border-border px-3 text-sm font-medium hover:bg-muted">Apply</button>
           </form>
-          {(q || status !== "all") && <Link href={pageSize !== 25 ? `/members?take=${pageSize}` : "/members"} className="inline-flex h-9 shrink-0 items-center rounded-md border border-border px-3 text-xs text-zinc-400 hover:bg-muted" aria-label="Clear filters">Clear</Link>}
+          {(q || status !== "all") && <Link prefetch={false} href={pageSize !== 25 ? `/members?take=${pageSize}` : "/members"} className="inline-flex h-9 shrink-0 items-center rounded-md border border-border px-3 text-xs text-zinc-400 hover:bg-muted" aria-label="Clear filters">Clear</Link>}
           <div className="text-sm text-muted-foreground">
             Total {totalCount} members
           </div>
@@ -217,7 +217,7 @@ export default async function AllMembersPage({ searchParams }: PageProps<"/membe
                       />
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <Link 
+                      <Link prefetch={false} 
                         href={`/members/${member.id}?back=${backParam}`}
                         className="text-brand-500 hover:text-brand-600 font-medium text-sm"
                       >
@@ -236,7 +236,7 @@ export default async function AllMembersPage({ searchParams }: PageProps<"/membe
           </div>
           {totalPages > 1 && (
             <div className="flex items-center gap-2">
-              <Link
+              <Link prefetch={false}
                 href={listHref({ page: Math.max(1, page - 1) })}
                 aria-disabled={page <= 1}
                 className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-border text-xs ${page <= 1 ? "pointer-events-none opacity-50" : "hover:bg-muted"}`}
@@ -246,7 +246,7 @@ export default async function AllMembersPage({ searchParams }: PageProps<"/membe
               <span className="tabular font-medium text-zinc-400">
                 Page {page} of {totalPages}
               </span>
-              <Link
+              <Link prefetch={false}
                 href={listHref({ page: Math.min(totalPages, page + 1) })}
                 aria-disabled={page >= totalPages}
                 className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-border text-xs ${page >= totalPages ? "pointer-events-none opacity-50" : "hover:bg-muted"}`}

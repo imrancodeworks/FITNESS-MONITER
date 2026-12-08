@@ -65,7 +65,7 @@ export default async function TrainersPage() {
           <p className="mt-1 text-sm text-slate-400">Personal-training packages, session punch-off and trainer performance · {month.label}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {canPayroll && <Link
+          {canPayroll && <Link prefetch={false}
             href="/reports/trainers"
             className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-700 px-4 text-sm font-medium text-slate-200 hover:bg-slate-800"
           >
@@ -178,7 +178,7 @@ export default async function TrainersPage() {
                   return (
                     <tr key={p.id} className="hover:bg-slate-800/30">
                       <td className="px-5 py-3">
-                        <Link href={`/members/${p.member.id}`} className="font-medium text-slate-100 hover:text-cyan-400">
+                        <Link prefetch={false} href={`/members/${p.member.id}`} className="font-medium text-slate-100 hover:text-cyan-400">
                           {p.member.fullName}
                         </Link>
                         <div className="font-mono text-[11px] text-slate-500">{p.member.memberId}</div>
@@ -197,7 +197,7 @@ export default async function TrainersPage() {
                       <td className="px-5 py-3 text-xs">
                         <div className="text-slate-300 tabular">{formatINR(paid)} / {formatINR(p.packageFee)}</div>
                         {balance > 0.009 ? (
-                          <Link
+                          <Link prefetch={false}
                             href={`/payments/new?ptPackageId=${p.id}`}
                             className="mt-1 inline-flex items-center rounded bg-amber-500/15 px-1.5 py-0.5 font-semibold text-amber-300 hover:bg-amber-500/25"
                           >

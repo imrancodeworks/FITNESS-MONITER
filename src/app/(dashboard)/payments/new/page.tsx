@@ -27,7 +27,7 @@ export default async function RecordPaymentPage({ searchParams }: PageProps<"/pa
         <IndianRupee className="mx-auto mb-4 h-10 w-10 text-cyan-400" aria-hidden="true" />
         <h2 className="mb-2 text-xl font-bold">No membership selected</h2>
         <p className="mb-6 text-sm text-slate-400">Pick a member with pending dues to collect a payment.</p>
-        <Link href="/unpaid" className="font-medium text-cyan-400 hover:underline">
+        <Link prefetch={false} href="/unpaid" className="font-medium text-cyan-400 hover:underline">
           Go to Unpaid Members →
         </Link>
       </div>
@@ -61,7 +61,7 @@ export default async function RecordPaymentPage({ searchParams }: PageProps<"/pa
     <div className="mx-auto max-w-6xl space-y-6">
       <div className="flex flex-col gap-3 border-b border-slate-800 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <Link
+          <Link prefetch={false}
             href={`/members/${membership.memberId}`}
             className="mb-2 inline-flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-cyan-400"
           >
@@ -120,7 +120,7 @@ export default async function RecordPaymentPage({ searchParams }: PageProps<"/pa
       {balance <= 0 ? (
         <div className="card-surface p-8 text-center">
           <p className="font-semibold text-emerald-400">This membership is fully paid.</p>
-          <Link href={`/members/${membership.memberId}`} className="mt-3 inline-block text-sm text-cyan-400 hover:underline">
+          <Link prefetch={false} href={`/members/${membership.memberId}`} className="mt-3 inline-block text-sm text-cyan-400 hover:underline">
             Back to member profile
           </Link>
         </div>
@@ -164,7 +164,7 @@ async function PtCollectView({ ptPackageId }: { ptPackageId: string }) {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <div className="border-b border-slate-800 pb-5">
-        <Link href="/trainers" className="mb-2 inline-flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-cyan-400">
+        <Link prefetch={false} href="/trainers" className="mb-2 inline-flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-cyan-400">
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Back to Trainers &amp; PT
         </Link>
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Collect PT Fee</h1>
@@ -212,7 +212,7 @@ async function PtCollectView({ ptPackageId }: { ptPackageId: string }) {
       ) : balance <= 0 ? (
         <div className="card-surface p-8 text-center">
           <p className="font-semibold text-emerald-400">This PT package is fully paid.</p>
-          <Link href="/trainers" className="mt-3 inline-block text-sm text-cyan-400 hover:underline">
+          <Link prefetch={false} href="/trainers" className="mt-3 inline-block text-sm text-cyan-400 hover:underline">
             Back to Trainers &amp; PT
           </Link>
         </div>

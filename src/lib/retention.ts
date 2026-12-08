@@ -118,7 +118,8 @@ export async function getMoneyLostSummary(gymId: string): Promise<MoneyLostSumma
       WITH active_members AS (
         SELECT DISTINCT ON (m."memberId")
           m."memberId",
-          m.fee
+          m.fee,
+          m."startDate"
         FROM "Membership" m
         JOIN "Member" mem ON mem.id = m."memberId"
         WHERE m."gymId" = ${gymId}
@@ -149,7 +150,8 @@ export async function getMoneyLostSummary(gymId: string): Promise<MoneyLostSumma
         COUNT(*)::int AS "absentCount"
       FROM active_members am
       LEFT JOIN last_punches lp ON lp."memberId" = am."memberId"
-      WHERE lp."lastCheckIn" IS NULL OR lp."lastCheckIn" < ${threeDaysAgo}`,
+      -- A member who has never checked in only counts once their membership has run 3+ days.
+      WHERE COALESCE(lp."lastCheckIn", am."startDate") < ${threeDaysAgo}`,
   ]);
 
   const unpaidTotal = unpaidResult[0]?.unpaidTotal ?? 0;
@@ -276,7 +278,8 @@ export async function getAbsentActiveMembers(
     FROM active_members am
     LEFT JOIN last_punches lp ON lp."memberId" = am."memberId"
     LEFT JOIN last_followups lf ON lf."memberId" = am."memberId"
-    WHERE lp."lastCheckIn" IS NULL OR lp."lastCheckIn" < ${threeDaysAgo}
+    -- A member who has never checked in only counts once their membership has run 3+ days.
+    WHERE COALESCE(lp."lastCheckIn", am."startDate") < ${threeDaysAgo}
     ORDER BY lp."lastCheckIn" ASC NULLS FIRST
     LIMIT ${pageSize} OFFSET ${skip}`;
 
@@ -288,7 +291,7 @@ export async function getAbsentActiveMembers(
     if (r.lastCheckIn) {
       daysAbsent = Math.max(0, Math.floor((now.getTime() - r.lastCheckIn.getTime()) / (1000 * 60 * 60 * 24)));
     } else {
-      daysAbsent = Math.max(0, Math.floor((now.getTime() - r.joinedAt.getTime()) / (1000 * 60 * 60 * 24)));
+      daysAbsent = Math.max(0, Math.floor((now.getTime() - r.startDate.getTime()) / (1000 * 60 * 60 * 24)));
     }
 
     return {

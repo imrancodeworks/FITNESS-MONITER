@@ -174,7 +174,7 @@ export default function RenewMembershipForm({
       </div>
 
       <div className="flex justify-end pt-4 border-t border-border gap-4">
-        <Link href={`/members/${member.id}`} className="px-4 py-2 text-sm font-medium border border-border rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">
+        <Link prefetch={false} href={`/members/${member.id}`} className="px-4 py-2 text-sm font-medium border border-border rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">
           Cancel
         </Link>
         <ConfirmSubmit title="Confirm renewal?" message="The membership will be extended and the payment recorded." editLabel="Edit" okLabel="Yes, renew" disabled={isPending} className="px-4 py-2 text-sm font-medium bg-brand-500 text-white rounded-md hover:bg-brand-600 transition-colors disabled:cursor-not-allowed disabled:opacity-60" summarize={(fd) => [["Paid now", `Rs ${fd.get("amountPaid") || 0}`], ["Starts", ({ immediate: "Today", "after-current": "After current expiry", custom: String(fd.get("customStartDate") ?? "") } as Record<string, string>)[String(fd.get("renewalOption") ?? "")] ?? ""]]}>{isPending ? "Saving…" : "Confirm Renewal"}</ConfirmSubmit>

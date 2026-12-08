@@ -123,18 +123,18 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
       {typeof done === "string" && DONE_MESSAGES[done] && <CompletionBanner message={DONE_MESSAGES[done]} />}
       <div className="flex items-center justify-between border-b border-border pb-4">
         <div>
-          <Link href={back} className="text-sm text-zinc-400 hover:text-zinc-200">← Back to members</Link>
+          <Link prefetch={false} href={back} className="text-sm text-zinc-400 hover:text-zinc-200">← Back to members</Link>
           <h1 className="text-3xl font-bold tracking-tight">Member Profile</h1>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Link 
+          <Link prefetch={false} 
             href={`/members/${member.id}/edit`}
             className="inline-flex items-center justify-center rounded-md text-sm font-medium border border-border bg-background hover:bg-zinc-100 dark:hover:bg-zinc-800 h-9 px-4 transition-colors"
           >
             Edit Member
           </Link>
           <WhatsAppButton href={appInvite} label="Send app link" size="md" />
-          <Link 
+          <Link prefetch={false} 
             href={`/memberships/renew?memberId=${member.id}`}
             className="inline-flex items-center justify-center rounded-md text-sm font-medium bg-brand-500 text-white hover:bg-brand-600 h-9 px-4 transition-colors"
           >
@@ -276,7 +276,7 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
             <div className="rounded-xl border border-border bg-card overflow-hidden">
               <div className="bg-zinc-50/50 dark:bg-zinc-900/50 px-6 py-4 border-b border-border flex items-center justify-between">
                 <h3 className="font-semibold text-lg">Personal Training</h3>
-                <Link href="/trainers" className="text-xs text-cyan-400 hover:underline">Trainers &amp; PT →</Link>
+                <Link prefetch={false} href="/trainers" className="text-xs text-cyan-400 hover:underline">Trainers &amp; PT →</Link>
               </div>
               <ul className="divide-y divide-border">
                 {ptPackages.map((p) => {
@@ -295,7 +295,7 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
                       <div className="text-right text-sm">
                         <p className="tabular">{formatRupees(paid)} / {formatRupees(p.packageFee)}</p>
                         {balance > 0.009 && p.status !== "CANCELLED" ? (
-                          <Link
+                          <Link prefetch={false}
                             href={`/payments/new?ptPackageId=${p.id}`}
                             className="mt-1 inline-flex h-8 items-center rounded-md bg-emerald-500 px-3 text-xs font-semibold text-slate-950 hover:bg-emerald-400"
                           >

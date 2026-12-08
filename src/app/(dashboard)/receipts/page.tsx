@@ -109,7 +109,7 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/receipt
             className="h-10 w-full rounded-lg border border-slate-700 bg-slate-950/60 pr-3 pl-9 text-sm text-slate-100 focus:ring-2 focus:ring-cyan-500/40 focus:outline-none"
           />
         </form>
-        {q && <Link href="/receipts" className="inline-flex h-10 shrink-0 items-center rounded-md border border-border px-3 text-xs text-zinc-400 hover:bg-muted" aria-label="Clear search">Clear</Link>}
+        {q && <Link prefetch={false} href="/receipts" className="inline-flex h-10 shrink-0 items-center rounded-md border border-border px-3 text-xs text-zinc-400 hover:bg-muted" aria-label="Clear search">Clear</Link>}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
@@ -166,7 +166,7 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/receipt
                     </td>
                     <td className="px-5 py-3 text-slate-400">{formatIst(p.date, "dd MMM yyyy")}</td>
                     <td className="px-5 py-3">
-                      <Link href={`/members/${p.memberId}`} className="font-medium text-slate-100 hover:text-cyan-400">
+                      <Link prefetch={false} href={`/members/${p.memberId}`} className="font-medium text-slate-100 hover:text-cyan-400">
                         {p.member.fullName}
                       </Link>
                       <div className="font-mono text-[11px] text-slate-500">{p.member.memberId}</div>
@@ -193,7 +193,7 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/receipt
                     <td className="px-5 py-3 text-right">
                       <div className="flex items-center justify-end gap-2">
                       {!p.isReversed && <WhatsAppButton href={isMasked ? null : shareLink(baseUrl, gym.name, p)} label="Share" />}
-                      <Link
+                      <Link prefetch={false}
                         href={`/receipts/${p.id}`}
                         className="inline-flex h-8 items-center rounded-md border border-slate-700 px-3 text-xs font-medium text-slate-300 hover:border-cyan-500/50 hover:text-cyan-300"
                       >
@@ -213,7 +213,7 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/receipt
               Showing {payments.length > 0 ? skip + 1 : 0}–{Math.min(skip + payments.length, totalCount)} of {totalCount} receipts
             </div>
             <div className="flex items-center gap-2">
-              <Link
+              <Link prefetch={false}
                 href={`/receipts?page=${page - 1}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
                 className={`inline-flex items-center rounded-md border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:border-slate-600 ${page <= 1 ? "pointer-events-none opacity-50" : ""}`}
               >
@@ -222,7 +222,7 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/receipt
               <span className="tabular font-medium text-slate-400">
                 Page {page} of {Math.ceil(totalCount / PAGE_SIZE)}
               </span>
-              <Link
+              <Link prefetch={false}
                 href={`/receipts?page=${page + 1}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
                 className={`inline-flex items-center rounded-md border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:border-slate-600 ${page >= Math.ceil(totalCount / PAGE_SIZE) ? "pointer-events-none opacity-50" : ""}`}
               >

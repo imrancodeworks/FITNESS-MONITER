@@ -355,7 +355,7 @@ export default function KioskScreen({ gymName, gymInitials, initialFeed }: { gym
         </div>
       )}
 
-      <Link
+      <Link prefetch={false}
         href="/attendance"
         className="absolute top-5 left-1/2 hidden -translate-x-1/2 items-center gap-1.5 rounded-full border border-slate-800 px-3 py-1.5 text-xs text-slate-500 opacity-40 transition-opacity hover:opacity-100 sm:inline-flex"
       >
@@ -382,7 +382,7 @@ export default function KioskScreen({ gymName, gymInitials, initialFeed }: { gym
           <p className="inline-flex items-center gap-1.5 text-xs text-slate-500">
             <Volume2 className="h-3.5 w-3.5" aria-hidden="true" /> Enables sound feedback and full screen
           </p>
-          <Link href="/attendance" className="text-sm text-slate-500 hover:text-slate-300">
+          <Link prefetch={false} href="/attendance" className="text-sm text-slate-500 hover:text-slate-300">
             Back to dashboard
           </Link>
         </div>

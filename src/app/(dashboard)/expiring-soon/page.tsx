@@ -181,14 +181,14 @@ export default async function ExpiringSoonPage({ searchParams }: PageProps<"/exp
                           <WhatsAppButton
                             href={isMasked ? null : reminderLink(gym, m, balance > 0 ? balance : (m.plan?.fee ?? m.fee), now, baseUrl)}
                           />
-                          <Link 
+                          <Link prefetch={false} 
                             href={`/members/${m.memberId}`}
                             className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors hover:bg-muted h-8 w-8 text-muted-foreground"
                             title="View Member"
                           >
                             <Eye className="h-4 w-4" />
                           </Link>
-                          <Link 
+                          <Link prefetch={false} 
                             href={`/memberships/renew?memberId=${m.memberId}`}
                             className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-8 px-3"
                             title="Renew Membership"
@@ -211,7 +211,7 @@ export default async function ExpiringSoonPage({ searchParams }: PageProps<"/exp
           </div>
           {totalPages > 1 && (
             <div className="flex items-center gap-2">
-              <Link
+              <Link prefetch={false}
                 href={`/expiring-soon?page=${page - 1}`}
                 className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-border text-xs ${page <= 1 ? "pointer-events-none opacity-50" : "hover:bg-muted"}`}
               >
@@ -220,7 +220,7 @@ export default async function ExpiringSoonPage({ searchParams }: PageProps<"/exp
               <span className="tabular font-medium text-zinc-400">
                 Page {page} of {totalPages}
               </span>
-              <Link
+              <Link prefetch={false}
                 href={`/expiring-soon?page=${page + 1}`}
                 className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-border text-xs ${page >= totalPages ? "pointer-events-none opacity-50" : "hover:bg-muted"}`}
               >

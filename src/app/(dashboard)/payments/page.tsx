@@ -100,7 +100,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
               return (
                 <li key={c.id} className="flex flex-col gap-3 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0">
-                    <Link href={`/members/${c.member.id}`} className="font-medium text-slate-100 hover:text-cyan-400">{c.member.fullName}</Link>
+                    <Link prefetch={false} href={`/members/${c.member.id}`} className="font-medium text-slate-100 hover:text-cyan-400">{c.member.fullName}</Link>
                     <span className="ml-2 font-mono text-xs text-slate-500">{c.member.memberId}</span>
                     <p className="text-xs text-slate-400">
                       UTR <span className="font-mono text-slate-200">{c.utr}</span> · {formatINR(c.amount)} · {formatIst(c.createdAt, "dd MMM, hh:mm a")}
@@ -108,7 +108,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
                     </p>
                   </div>
                   <div className="flex gap-2">
-                    <Link href={href} className="inline-flex h-8 items-center rounded-md bg-emerald-500 px-3 text-xs font-semibold text-slate-950 hover:bg-emerald-400">
+                    <Link prefetch={false} href={href} className="inline-flex h-8 items-center rounded-md bg-emerald-500 px-3 text-xs font-semibold text-slate-950 hover:bg-emerald-400">
                       {due > 0 ? "Verify & record" : "Renew & record"}
                     </Link>
                     <form action={rejectPaymentClaim.bind(null, c.id)}>
@@ -148,7 +148,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
                   <td className="px-6 py-4">{formatIst(p.date, 'MMM dd, yyyy')}</td>
                   <td className="px-6 py-4 font-mono text-xs">{p.id.split('-')[0]!.toUpperCase()}</td>
                   <td className="px-6 py-4">
-                    <Link href={`/members/${p.member.id}`} className="font-medium hover:underline">
+                    <Link prefetch={false} href={`/members/${p.member.id}`} className="font-medium hover:underline">
                       {p.member.fullName}
                     </Link>
                     <div className="text-xs text-muted-foreground">{p.member.memberId}</div>
@@ -180,7 +180,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
           </div>
           {totalPages > 1 && (
             <div className="flex items-center gap-2">
-              <Link
+              <Link prefetch={false}
                 href={`/payments?page=${page - 1}`}
                 className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-border text-xs ${page <= 1 ? "pointer-events-none opacity-50" : "hover:bg-muted"}`}
               >
@@ -189,7 +189,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
               <span className="tabular font-medium text-zinc-400">
                 Page {page} of {totalPages}
               </span>
-              <Link
+              <Link prefetch={false}
                 href={`/payments?page=${page + 1}`}
                 className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-border text-xs ${page >= totalPages ? "pointer-events-none opacity-50" : "hover:bg-muted"}`}
               >

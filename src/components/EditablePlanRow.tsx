@@ -38,12 +38,14 @@ export default function EditablePlanRow({ plan }: { plan: Plan }) {
           <button 
             type="button" 
             onClick={() => setIsEditing(true)} 
+            aria-label={`Edit ${plan.name} plan`}
+            title="Edit plan"
             className="inline-flex items-center text-muted-foreground hover:text-brand-500"
           >
             <Edit2 className="h-4 w-4" />
           </button>
           <form action={toggleMembershipPlan.bind(null, plan.id, !plan.isActive)} className="inline-block">
-            <button type="submit" className="text-muted-foreground hover:text-brand-500 ml-2 align-middle">
+            <button type="submit" aria-label={`${plan.isActive ? "Disable" : "Enable"} ${plan.name} plan`} title={plan.isActive ? "Disable plan" : "Enable plan"} className="text-muted-foreground hover:text-brand-500 ml-2 align-middle">
               {plan.isActive ? <ToggleRight className="h-6 w-6 text-brand-500" /> : <ToggleLeft className="h-6 w-6" />}
             </button>
           </form>
@@ -113,6 +115,7 @@ export default function EditablePlanRow({ plan }: { plan: Plan }) {
             <button 
               type="submit" 
               disabled={isPending}
+              aria-label="Save plan"
               className="p-1.5 rounded-md text-emerald-600 hover:bg-emerald-50 transition-colors"
             >
               <Save className="h-4 w-4" />
@@ -120,6 +123,7 @@ export default function EditablePlanRow({ plan }: { plan: Plan }) {
             <button 
               type="button" 
               onClick={() => { setError(null); setIsEditing(false); }}
+              aria-label="Cancel editing"
               className="p-1.5 rounded-md text-muted-foreground hover:bg-muted transition-colors"
             >
               <X className="h-4 w-4" />

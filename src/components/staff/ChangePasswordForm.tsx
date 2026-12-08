@@ -29,7 +29,7 @@ export default function ChangePasswordForm({ cancelHref }: { cancelHref: string 
         {pending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />} Save password
       </button>
       {cancelHref && (
-        <Link href={cancelHref} className="block text-center text-sm text-slate-400 hover:text-slate-200">
+        <Link prefetch={false} href={cancelHref} className="block text-center text-sm text-slate-400 hover:text-slate-200">
           Cancel
         </Link>
       )}
