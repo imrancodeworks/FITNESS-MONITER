@@ -36,7 +36,7 @@ export default async function CashClosePage({ searchParams }: PageProps) {
   const gym = await getCurrentGym();
   await requireFeatureForPage(gym.id, "cash_drawer_close");
 
-  const isManager = can(ctx.role, "finance.view");
+  const isManager = can(ctx, "finance.view");
   const sp = await searchParams;
   const page = Math.max(1, parseInt(sp.page || "1", 10) || 1);
 

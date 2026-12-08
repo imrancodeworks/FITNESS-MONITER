@@ -39,20 +39,24 @@ async function housekeeping(ctx: JobContext) {
   return { deleted: { rateLimits: rateLimits.count, expiredOtps: otps.count, expiredWebAuthnChallenges: webAuthnChallenges.count, oldJobRuns: jobRuns.count } };
 }
 
-/** Idempotent, bounded subscription lifecycle sweep with a platform audit record per transition. */
-async function subscriptionLifecycle(ctx: JobContext) {
+/**
+ * Idempotent, bounded subscription lifecycle sweep with a platform audit record per transition.
+ * `onlyGymIds` narrows the sweep (tests); the scheduled job always sweeps every gym.
+ */
+export async function subscriptionLifecycle(ctx: Pick<JobContext, "now" | "dryRun">, onlyGymIds?: string[]) {
+  const scope = onlyGymIds ? { id: { in: onlyGymIds } } : {};
   let graceCount = 0;
   let suspendedCount = 0;
   if (ctx.dryRun) {
     const [enteringGrace, expiringGrace] = await Promise.all([
-      prisma.gym.count({ where: { subscriptionStatus: { in: ["ACTIVE", "TRIAL"] }, subscriptionEndsAt: { lte: ctx.now } } }),
-      prisma.gym.count({ where: { subscriptionStatus: "GRACE", graceEndsAt: { lte: ctx.now } } }),
+      prisma.gym.count({ where: { ...scope, subscriptionStatus: { in: ["ACTIVE", "TRIAL"] }, subscriptionEndsAt: { lte: ctx.now } } }),
+      prisma.gym.count({ where: { ...scope, subscriptionStatus: "GRACE", graceEndsAt: { lte: ctx.now } } }),
     ]);
     return { wouldEnterGrace: enteringGrace, wouldSuspend: expiringGrace, dryRun: true };
   }
   const batchSize = 100;
   while (true) {
-    const rows = await prisma.gym.findMany({ where: { subscriptionStatus: { in: ["ACTIVE", "TRIAL"] }, subscriptionEndsAt: { lte: ctx.now } }, orderBy: { id: "asc" }, take: batchSize, select: { id: true, subscriptionEndsAt: true } });
+    const rows = await prisma.gym.findMany({ where: { ...scope, subscriptionStatus: { in: ["ACTIVE", "TRIAL"] }, subscriptionEndsAt: { lte: ctx.now } }, orderBy: { id: "asc" }, take: batchSize, select: { id: true, subscriptionEndsAt: true } });
     if (!rows.length) break;
     if (!ctx.dryRun) await prisma.$transaction(async (tx) => {
       const audit: { actorEmail: string; action: string; targetGymId: string; beforeJson: object; afterJson: object }[] = [];
@@ -66,7 +70,7 @@ async function subscriptionLifecycle(ctx: JobContext) {
     if (rows.length < batchSize) break;
   }
   while (true) {
-    const rows = await prisma.gym.findMany({ where: { subscriptionStatus: "GRACE", graceEndsAt: { lte: ctx.now } }, orderBy: { id: "asc" }, take: batchSize, select: { id: true } });
+    const rows = await prisma.gym.findMany({ where: { ...scope, subscriptionStatus: "GRACE", graceEndsAt: { lte: ctx.now } }, orderBy: { id: "asc" }, take: batchSize, select: { id: true } });
     if (!rows.length) break;
     if (!ctx.dryRun) await prisma.$transaction(async (tx) => {
       const audit: { actorEmail: string; action: string; targetGymId: string; beforeJson: object; afterJson: object }[] = [];

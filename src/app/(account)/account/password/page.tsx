@@ -14,7 +14,7 @@ export default async function ChangePasswordPage() {
   if (!ctx) redirect("/logout");
 
   return (
-    <div className="mx-auto mt-16 w-full max-w-md space-y-6 px-4">
+    <main className="mx-auto mt-16 w-full max-w-md space-y-6 px-4">
       <div className="text-center">
         <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-cyan-500/10 ring-1 ring-cyan-500/30">
           <KeyRound className="h-7 w-7 text-cyan-400" aria-hidden="true" />
@@ -27,6 +27,6 @@ export default async function ChangePasswordPage() {
         </p>
       </div>
       <ChangePasswordForm cancelHref={ctx.mustChangePassword ? null : homePathFor(ctx.role)} />
-    </div>
+    </main>
   );
 }

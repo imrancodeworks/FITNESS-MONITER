@@ -1,6 +1,6 @@
 import { log } from "@/lib/logger";
 import { after, NextResponse, type NextRequest } from "next/server";
-import { z } from "zod";
+import { KioskScanBody, readJsonRequest } from "@/lib/route-schemas";
 import { prisma } from "@/lib/prisma";
 import { VERIFIED_STATUS_LABELS } from "@/lib/access";
 import { requestIp, syncMemberAccessSafely } from "@/lib/devices";
@@ -10,6 +10,7 @@ import { accessMemberInclude } from "@/lib/devices";
 import { verifyScanSession } from "@/lib/kiosk";
 import { recordGatePunch } from "@/lib/punch";
 import { hitRateLimit } from "@/lib/rate-limit";
+import { hitPlanRateLimit } from "@/lib/plan-rules";
 import { getGymSubscriptionLifecycle } from "@/lib/entitlements";
 
 export const dynamic = "force-dynamic";
@@ -20,14 +21,7 @@ export const dynamic = "force-dynamic";
  * Member ID or mobile number.
  */
 
-const bodySchema = z
-  .object({
-    session: z.string().min(10).max(300),
-    identifier: z.string().trim().min(2).max(40).optional(),
-    /** One-tap check-in as the member signed in to the member app on this phone. */
-    asMember: z.boolean().optional(),
-  })
-  .refine((b) => b.identifier || b.asMember, "Enter your Member ID or mobile number.");
+const bodySchema = KioskScanBody;
 
 const TOO_MANY = () => NextResponse.json({ ok: false, error: "Too many attempts. Please wait a minute." }, { status: 429 });
 
@@ -35,17 +29,15 @@ export async function POST(req: NextRequest) {
   // Shared (Postgres) throttle against member enumeration, keyed on the
   // trusted-proxy client IP — a forged X-Forwarded-For cannot reset it.
   const ip = requestIp(req.headers);
-  if (ip && (await hitRateLimit(`kiosk:ip:${ip}`, 10, 60_000)).limited) return TOO_MANY();
+  // Coarse flood guard only: members at one gym share its Wi-Fi IP, so the real
+  // per-network limit is the gym's plan rule (checked once the session names the gym).
+  if (ip && (await hitRateLimit(`kiosk:ip:${ip}`, 600, 60_000)).limited) return TOO_MANY();
 
-  let json: unknown;
-  try {
-    json = await req.json();
-  } catch {
-    return NextResponse.json({ ok: false, error: "Invalid request" }, { status: 400 });
-  }
-  const parsed = bodySchema.safeParse(json);
+  const body = await readJsonRequest(req, 4_096);
+  if (!body.ok) return NextResponse.json({ ok: false, error: body.error }, { status: body.status });
+  const parsed = bodySchema.safeParse(body.value);
   if (!parsed.success) {
-    return NextResponse.json({ ok: false, error: "Enter your Member ID or mobile number." }, { status: 422 });
+    return NextResponse.json({ ok: false, error: "Enter your Member ID or mobile number." }, { status: 400 });
   }
 
   const gymId = verifyScanSession(parsed.data.session);
@@ -57,8 +49,7 @@ export async function POST(req: NextRequest) {
   }
   const lifecycle = await getGymSubscriptionLifecycle(gymId);
   if (lifecycle.status === "SUSPENDED" || lifecycle.status === "NOT_FOUND") return NextResponse.json({ ok: false, error: "SUBSCRIPTION_SUSPENDED" }, { status: 403, headers: { "Cache-Control": "no-store" } });
-  // Each 3-minute scan session may only try a handful of identifiers.
-  if ((await hitRateLimit(`kiosk:session:${parsed.data.session.slice(-43)}`, 5, 5 * 60_000)).limited) return TOO_MANY();
+  if ((await hitPlanRateLimit(gymId, "kioskScansPerMinute", ip ?? "unknown")).limited) return TOO_MANY();
 
   try {
     let member: Awaited<ReturnType<typeof findMemberForCheckin>>;
@@ -76,6 +67,17 @@ export async function POST(req: NextRequest) {
     }
     if (!member) {
       return NextResponse.json({ ok: false, error: "No member found. Check your Member ID or mobile number." }, { status: 404 });
+    }
+
+    // Each 3-minute scan session admits exactly one gate event, claimed atomically in PostgreSQL.
+    // Claimed only now: a typo, a shared number or a signed-out member pass gets an answer the
+    // member can act on, and retrying on the same link must still work.
+    const sessionClaim = await hitRateLimit(`kiosk:session:${parsed.data.session.slice(-43)}`, 1, 5 * 60_000);
+    if (sessionClaim.limited) {
+      return NextResponse.json(
+        { ok: false, error: "This check-in link has already been used. Scan the QR at the reception screen again." },
+        { status: 401 },
+      );
     }
 
     const result = await recordGatePunch({

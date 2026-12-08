@@ -1,0 +1,21 @@
+# Shift-right monitor: liveness + /api/health/deep (jobs, notifications, UI errors, schema).
+# Install with the timer:  cp deploy/systemd/gym-crm-monitor.* /etc/systemd/system/
+#                          systemctl daemon-reload && systemctl enable --now gym-crm-monitor.timer
+# Alerts: set OPS_ALERT_WEBHOOK (Slack / Google Chat / Teams incoming webhook) in /etc/gym-crm/env.
+# Logs:   journalctl -u gym-crm-monitor -o cat
+[Unit]
+Description=Gym CRM health monitor
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=gymcrm
+WorkingDirectory=/srv/gym-crm
+EnvironmentFile=/etc/gym-crm/env
+Environment=NODE_ENV=production
+Environment=TZ=Asia/Kolkata
+ExecStart=/usr/bin/npm run -s ops:monitor
+# Exit 1 (degraded) / 2 (down) mark the unit failed, so `systemctl --failed` shows it too.
+NoNewPrivileges=true
+PrivateTmp=true

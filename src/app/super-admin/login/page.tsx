@@ -12,9 +12,9 @@ export default function PlatformLoginPage() {
           <div><p className="text-sm font-semibold tracking-wide text-[#DAF7A6]">AIMRIX PLATFORM</p><p className="text-xs text-white/60">Restricted operator access</p></div>
         </div>
         <h1 className="text-2xl font-bold sm:text-3xl">Sign in securely</h1>
-        <p className="mt-2 text-sm text-white/65">Use your platform administrator account and authenticator code.</p>
+        <p className="mt-2 text-sm text-white/65">Password plus your passkey — Face ID on iPhone, fingerprint on Android.</p>
         <PlatformLoginForm />
-        <p className="mt-6 text-center text-xs text-white/40">Protected with isolated sessions and two-factor authentication</p>
+        <p className="mt-6 text-center text-xs text-white/40">Protected with isolated sessions and phishing-resistant two-step verification</p>
       </section>
     </main>
   );

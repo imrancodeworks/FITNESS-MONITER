@@ -24,6 +24,14 @@ export function accessGroups(): { active: number; locked: number } {
 
 /** Prisma include giving evaluateAccess everything it needs. */
 export const accessMemberInclude = {
+  assignedSlot: {
+    select: {
+      startMinuteIst: true,
+      endMinuteIst: true,
+      ladiesOnly: true,
+      isActive: true,
+    },
+  },
   memberships: {
     orderBy: { endDate: "desc" },
     take: 5,

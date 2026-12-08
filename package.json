@@ -17,8 +17,15 @@
     "tenant:create": "tsx scripts/onboard-gym.ts",
     "platform:create-admin": "tsx scripts/create-platform-admin.ts",
     "test:e2e": "playwright test",
-    "test:security": "tsx --test tests/**/*.test.ts",
-    "test:scale": "tsx scripts/benchmark-scale.ts"
+    "test:security": "tsx --test \"tests/**/*.test.ts\"",
+    "test:scale": "tsx scripts/benchmark-scale.ts",
+    "test:contracts": "tsx --test tests/contract-strict-schemas.test.ts",
+    "test:e2e:matrix": "playwright test --project=\"Role matrix desktop\" --project=\"Role matrix mobile 390\" --project=\"API contracts\"",
+    "ci:verify-migrations": "node scripts/ci/verify-migrations.cjs",
+    "ops:monitor": "tsx scripts/ops/monitor.ts",
+    "ops:verify-db": "tsx scripts/ops/verify-db-privileges.ts",
+    "ops:fresh-start": "tsx scripts/ops/fresh-start.ts",
+    "staging:parity": "tsx scripts/ops/staging-parity.ts"
   },
   "prisma": {
     "seed": "node prisma/seed.js"

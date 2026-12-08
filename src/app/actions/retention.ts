@@ -8,7 +8,7 @@ import { requireCapability } from "@/lib/auth-guard";
 import { assertFeatureForAction } from "@/lib/feature-flags";
 import { writeAudit } from "@/lib/audit";
 
-const followUpSchema = z.object({
+const followUpSchema = z.strictObject({
   memberId: z.string().uuid("Invalid member ID"),
   type: z.enum(["ABSENCE", "WINBACK_30", "WINBACK_60", "WINBACK_90", "GOOGLE_REVIEW"]),
   channel: z.enum(["WHATSAPP", "PHONE_CALL", "IN_PERSON"]).default("WHATSAPP"),
@@ -110,7 +110,15 @@ export async function markGoogleReviewAskedAction(memberId: string): Promise<{ o
     return { ok: false, error: "Member not found" };
   }
 
-  await prisma.$transaction(async (tx) => {
+  const asked = await prisma.$transaction(async (tx) => {
+    // Serialise asks for this member: two taps at once would both read "not asked yet" and both insert.
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`google-review:${gym.id}:${member.id}`}, 0)) IS NULL AS locked`;
+    const existing = await tx.retentionFollowUp.findFirst({
+      where: { gymId: gym.id, memberId: member.id, type: "GOOGLE_REVIEW" },
+      select: { id: true },
+    });
+    if (existing) return false;
+
     const followUp = await tx.retentionFollowUp.create({
       data: {
         gymId: gym.id,
@@ -135,7 +143,12 @@ export async function markGoogleReviewAskedAction(memberId: string): Promise<{ o
         memberName: member.fullName,
       },
     });
+    return true;
   });
+
+  if (!asked) {
+    return { ok: false, error: "Google review has already been requested from this member." };
+  }
 
   revalidatePath("/retention");
   return { ok: true };

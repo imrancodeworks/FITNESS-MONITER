@@ -45,7 +45,7 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/receipts/[id
     }
 
     const footer = await getGymSetting(gym.id, "receiptFooter");
-    const maskMemberPhone = await shouldMaskPhones(gym.id, auth.ctx.role);
+    const maskMemberPhone = await shouldMaskPhones(gym.id, auth.ctx);
     const html = renderReceiptHtml({
       gym,
       payment,

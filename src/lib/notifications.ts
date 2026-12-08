@@ -77,7 +77,7 @@ export async function sendAutomatedNotification(args: {
       providerMessageId: result.messageId ?? null,
       error: result.error ?? null,
       dedupeKey: result.ok ? undefined : null,
-      sentAt: new Date(),
+      // sentAt stays the claim time (`now`): the 24 h window above is measured on the same clock.
     },
   });
 

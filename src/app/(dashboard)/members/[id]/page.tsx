@@ -23,19 +23,23 @@ import { calculateBmi } from "@/lib/diet-engine";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import OnboardingChecklist from "@/components/member/OnboardingChecklist";
 import DietPlanBuilder from "@/components/member/DietPlanBuilder";
-import { updateMemberMetrics } from "@/app/actions/task5";
+import MemberMetricsForm from "@/components/member/MemberMetricsForm";
 import AmenityCreditsPanel from "@/components/member/AmenityCreditsPanel";
 import { slotAccessOptions } from "@/lib/slot-access";
 
 const DONE_MESSAGES: Record<string, string> = { created: "Member registered successfully.", updated: "Member details saved.", renewed: "Membership renewed successfully." };
 
 export default async function MemberProfilePage({ params, searchParams }: PageProps<"/members/[id]">) {
-  const done = (await searchParams).done;
+  const sp = await searchParams;
+  const done = sp.done;
+  // Back to the exact list the member was opened from (search, status, page). Only a
+  // /members list URL is accepted, so the parameter can never send staff off-site.
+  const back = typeof sp.back === "string" && /^\/members(\?[\w%=&.+-]*)?$/.test(sp.back) ? sp.back : "/members";
   const ctx = await requirePageCapability("desk.operate");
   const memberId = (await params).id;
   const gym = await getCurrentGym();
   const [isMasked, dietEnabled, onboardingEnabled, amenityEnabled] = await Promise.all([
-    shouldMaskPhones(gym.id, ctx.role), isFeatureEnabled(gym.id, "diet_plans"),
+    shouldMaskPhones(gym.id, ctx), isFeatureEnabled(gym.id, "diet_plans"),
     isFeatureEnabled(gym.id, "beginner_onboarding"), isFeatureEnabled(gym.id, "amenity_credits"),
   ]);
 
@@ -118,7 +122,10 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
     <div className="space-y-6 max-w-5xl mx-auto">
       {typeof done === "string" && DONE_MESSAGES[done] && <CompletionBanner message={DONE_MESSAGES[done]} />}
       <div className="flex items-center justify-between border-b border-border pb-4">
-        <h1 className="text-3xl font-bold tracking-tight">Member Profile</h1>
+        <div>
+          <Link href={back} className="text-sm text-zinc-400 hover:text-zinc-200">← Back to members</Link>
+          <h1 className="text-3xl font-bold tracking-tight">Member Profile</h1>
+        </div>
         <div className="flex flex-wrap items-center gap-3">
           <Link 
             href={`/members/${member.id}/edit`}
@@ -167,7 +174,7 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
               </div>
               <div><dt className="text-zinc-500 font-medium">Body metrics · BMI {calculateBmi(member.heightCm, member.weightKg) ?? "—"}</dt><dd className="font-medium mt-1">{member.heightCm ?? "—"} cm · {member.weightKg ?? "—"} kg</dd><dd className="text-xs text-zinc-500">{member.fitnessGoal?.replaceAll("_", " ") ?? "Goal not set"} · {member.dietPreference ?? "Diet not set"}</dd></div>
             </dl>
-            <details className="mt-4"><summary className="cursor-pointer text-sm text-cyan-400">Edit body metrics</summary><form action={async (fd: FormData)=>{ "use server"; await updateMemberMetrics(member.id,{heightCm:fd.get("heightCm")?Number(fd.get("heightCm")):null,weightKg:fd.get("weightKg")?Number(fd.get("weightKg")):null,fitnessGoal:String(fd.get("fitnessGoal")||""),dietPreference:String(fd.get("dietPreference")||"")}) }} className="mt-3 space-y-2"><input aria-label="Height in centimeters" name="heightCm" type="number" min="50" max="260" step="0.1" defaultValue={member.heightCm ?? ""} placeholder="Height (cm)" className="h-9 w-full rounded border border-border bg-background px-2"/><input aria-label="Weight in kilograms" name="weightKg" type="number" min="20" max="350" step="0.1" defaultValue={member.weightKg ?? ""} placeholder="Weight (kg)" className="h-9 w-full rounded border border-border bg-background px-2"/><button className="rounded bg-brand-500 px-3 py-2 text-xs text-white">Save metrics</button></form></details>
+            <details className="mt-4"><summary className="cursor-pointer text-sm text-cyan-400">Edit body metrics</summary><MemberMetricsForm memberId={member.id} heightCm={member.heightCm} weightKg={member.weightKg} fitnessGoal={member.fitnessGoal} dietPreference={member.dietPreference}/></details>
           </div>
 
           {/* Gate access */}
@@ -202,8 +209,8 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
         {/* Memberships & Payments */}
         <div className="md:col-span-2 space-y-6">
           {onboardingEnabled && milestones.length > 0 && <OnboardingChecklist rows={milestones} />}
-          {amenityEnabled && <AmenityCreditsPanel memberId={member.id} balances={amenityBalances} manager={can(ctx.role,"settings.manage")} />}
-          {dietEnabled && (can(ctx.role, "desk.operate") || assignedTrainerCanViewDiet) && <DietPlanBuilder memberId={member.id} initial={dietPlan ? {dailyCalories:dietPlan.dailyCalories,proteinGrams:dietPlan.proteinGrams,carbsGrams:dietPlan.carbsGrams,fatGrams:dietPlan.fatGrams,mealsJson:dietPlan.mealsJson,notes:dietPlan.notes} : undefined} />}
+          {amenityEnabled && <AmenityCreditsPanel memberId={member.id} balances={amenityBalances} manager={can(ctx,"settings.manage")} />}
+          {dietEnabled && (can(ctx, "desk.operate") || assignedTrainerCanViewDiet) && <DietPlanBuilder memberId={member.id} initial={dietPlan ? {dailyCalories:dietPlan.dailyCalories,proteinGrams:dietPlan.proteinGrams,carbsGrams:dietPlan.carbsGrams,fatGrams:dietPlan.fatGrams,mealsJson:dietPlan.mealsJson,notes:dietPlan.notes} : undefined} />}
           
           {/* Current Membership */}
           <div className="rounded-xl border border-border bg-card overflow-hidden">
@@ -255,7 +262,7 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
                     memberId={member.id}
                     membershipEndDate={currentMembership.endDate}
                     activeFreeze={currentMembership.freezes?.find((f) => f.status === "ACTIVE") ?? null}
-                    canManage={can(ctx.role, "finance.view")}
+                    canManage={can(ctx, "finance.view")}
                   />
                 </div>
               );

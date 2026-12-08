@@ -1,6 +1,6 @@
 import { log } from "@/lib/logger";
 import { after, NextResponse, type NextRequest } from "next/server";
-import { z } from "zod";
+import { KioskPassBody, readJsonRequest } from "@/lib/route-schemas";
 import { prisma } from "@/lib/prisma";
 import { staffForRoute } from "@/lib/auth-guard";
 import { getCurrentGym } from "@/lib/gym";
@@ -12,7 +12,7 @@ import { canCheckInAt } from "@/lib/roaming";
 
 export const dynamic = "force-dynamic";
 
-const bodySchema = z.object({ pass: z.string().min(10).max(300) });
+const bodySchema = KioskPassBody;
 
 /**
  * Reception kiosk scans a member's rotating app pass (camera) → check-in at
@@ -22,8 +22,10 @@ export async function POST(req: NextRequest) {
   const auth = await staffForRoute("desk.operate");
   if (!auth.ok) return auth.response;
 
-  const parsed = bodySchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ ok: false, error: "Invalid pass" }, { status: 422 });
+  const body = await readJsonRequest(req, 4_096);
+  if (!body.ok) return NextResponse.json({ ok: false, error: body.error }, { status: body.status });
+  const parsed = bodySchema.safeParse(body.value);
+  if (!parsed.success) return NextResponse.json({ ok: false, error: "Invalid pass" }, { status: 400 });
 
   let memberId: string | null;
   try {

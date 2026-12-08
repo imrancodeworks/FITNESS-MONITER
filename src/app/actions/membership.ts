@@ -27,7 +27,7 @@ const moneyField = z
   .transform((v) => (v ? Number(v) : 0))
   .refine((n) => Number.isFinite(n) && n >= 0, "Amounts cannot be negative.");
 
-const renewSchema = z.object({
+const renewSchema = z.strictObject({
   memberId: z.string().min(1).max(64),
   planId: z.string().min(1, "Select a plan.").max(64),
   renewalOption: z.enum(["immediate", "after-current", "custom"]).catch("immediate"),
@@ -36,6 +36,8 @@ const renewSchema = z.object({
   amountPaid: moneyField,
   paymentMethod: z.string().max(20).optional(),
   idempotencyKey: z.string().regex(IDEMPOTENCY_KEY_RE).optional(),
+  /** Renewal paid by a member's tap-to-pay UPI claim: recorded as UPI with the claim's UTR. */
+  claimId: z.string().uuid().optional(),
 });
 
 function str(fd: FormData, key: string): string | undefined {
@@ -67,6 +69,7 @@ export async function renewMembership(_prev: MembershipFormState, formData: Form
     amountPaid: str(formData, "amountPaid"),
     paymentMethod: str(formData, "paymentMethod"),
     idempotencyKey: str(formData, "idempotencyKey") || undefined,
+    claimId: str(formData, "claimId") || undefined,
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid renewal details." };
   const d = parsed.data;
@@ -95,12 +98,13 @@ export async function renewMembership(_prev: MembershipFormState, formData: Form
           d.amountPaid > 0
             ? {
                 amount: d.amountPaid,
-                mode: modeFromLegacyMethod(d.paymentMethod),
+                mode: d.claimId ? "UPI_QR" : modeFromLegacyMethod(d.paymentMethod),
                 isSplitPayment: false,
                 splitCashAmount: null,
                 splitUpiAmount: null,
                 referenceNumber: "",
                 notes: "",
+                claimId: d.claimId ?? null,
               }
             : null,
       }),

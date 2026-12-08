@@ -11,7 +11,7 @@ import { setGymSetting } from "../src/lib/gym-settings";
 
 describe("Financial Integrity & Audit Immutability", () => {
   it("Overpayment beyond outstanding balance is strictly rejected", async () => {
-    const gym = await prisma.gym.findFirst();
+    const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
     assert.ok(gym, "Expected at least one gym");
     const user = await prisma.user.findFirst({ where: { gymId: gym.id } });
     assert.ok(user, "Expected a user in gym");
@@ -71,7 +71,7 @@ describe("Financial Integrity & Audit Immutability", () => {
   });
 
   it("Double-submit renewal idempotency creates exactly 1 membership and 1 payment", async () => {
-    const gym = await prisma.gym.findFirst();
+    const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
     assert.ok(gym, "Expected at least one gym");
     const user = await prisma.user.findFirst({ where: { gymId: gym.id } });
     assert.ok(user, "Expected a user in gym");
@@ -135,7 +135,7 @@ describe("Financial Integrity & Audit Immutability", () => {
   });
 
   it("Duplicate UTR within the same gym is strictly rejected", async () => {
-    const gym = await prisma.gym.findFirst();
+    const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
     assert.ok(gym, "Expected a gym");
     const user = await prisma.user.findFirst({ where: { gymId: gym.id } });
     assert.ok(user, "Expected a user");
@@ -203,7 +203,7 @@ describe("Financial Integrity & Audit Immutability", () => {
   });
 
   it("Front Desk discount above maxFrontDeskDiscountPercent is rejected while Manager succeeds", async () => {
-    const gym = await prisma.gym.findFirst();
+    const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
     assert.ok(gym);
     const member = await prisma.member.findFirst({ where: { gymId: gym.id } });
     assert.ok(member);
@@ -256,7 +256,7 @@ describe("Financial Integrity & Audit Immutability", () => {
   });
 
   it("Manager void marks payment reversed, clears utrKey, and writes append-only AuditLog row", async () => {
-    const gym = await prisma.gym.findFirst();
+    const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
     assert.ok(gym);
     const member = await prisma.member.findFirst({ where: { gymId: gym.id } });
     assert.ok(member);

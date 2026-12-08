@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useClientValue } from "@/lib/use-client-value";
 import { newIdempotencyKey } from "@/lib/idempotency";
 
 /**
@@ -10,7 +10,6 @@ import { newIdempotencyKey } from "@/lib/idempotency";
  * avoid an SSR/hydration mismatch.
  */
 export default function IdempotencyKeyInput() {
-  const [key, setKey] = useState("");
-  useEffect(() => setKey(newIdempotencyKey()), []);
+  const key = useClientValue(newIdempotencyKey, "");
   return <input type="hidden" name="idempotencyKey" value={key} />;
 }

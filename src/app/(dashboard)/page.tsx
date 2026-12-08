@@ -27,7 +27,7 @@ import OnboardingTasksWidget from "@/components/member/OnboardingTasksWidget";
 export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   await connection();
   const ctx = await requirePageCapability("desk.operate");
-  const showFinance = can(ctx.role, "finance.view");
+  const showFinance = can(ctx, "finance.view");
   const gym = await getCurrentGym();
   const now = new Date();
   const [onboardingEnabled, warningDays, retentionEnabled, params] = await Promise.all([
@@ -132,7 +132,6 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
 
   return (
     <div className="space-y-8">
-      {onboardingEnabled && <OnboardingTasksWidget rows={onboardingRows} page={Math.min(taskPage, taskPages)} totalPages={taskPages} />}
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold tracking-tight">Dashboard Overview</h1>
         <Link 
@@ -164,6 +163,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
         <h2 className="text-xl font-semibold mb-4">Membership Status</h2>
         {renderCards(membershipStats)}
       </section>
+      {onboardingEnabled && <OnboardingTasksWidget rows={onboardingRows} page={Math.min(taskPage, taskPages)} totalPages={taskPages} />}
     </div>
   );
 }

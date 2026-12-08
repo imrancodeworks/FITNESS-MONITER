@@ -22,14 +22,18 @@ describe("Final Day-1 Onboarding & Launch Polish", () => {
     for (const prefix of ["=", "+", "-", "@", "\t", "\r"]) assert.ok(sanitizeSpreadsheetCell(`${prefix}CMD|payload`).startsWith("'"));
   });
 
-  it("previews CSV and XLSX, normalizes phones/dates, and marks duplicate phones to skip", async () => {
+  it("previews CSV and XLSX, normalizes phones/dates, and blocks a phone repeated within one file", async () => {
     const gym = await prisma.gym.findFirst({ where: { isActive: true } }); assert.ok(gym);
     const plan = await prisma.membershipPlan.findFirst({ where: { gymId: gym.id, isActive: true } }); assert.ok(plan);
     const phone = `8${Math.floor(100000000 + Math.random() * 899999999)}`;
     const makeCsv = (number: string) => [csvRow([...MEMBER_IMPORT_HEADERS]), csvRow(["Onboarding Test", number, "Female", plan.name, "2026-11-01", "2026-12-01", "100", "50", ""])].join("\r\n");
     const repeated = makeCsv(phone) + "\r\n" + csvRow(["Duplicate Test", `+91${phone}`, "Male", plan.name, "2026-11-01", "2026-12-01", "100", "50", ""]);
-    const result = await previewMemberImport(gym.id, Buffer.from(repeated), "members.csv");
-    assert.equal(result.validCount, 1); assert.equal(result.duplicateCount, 1); assert.equal(result.errorCount, 0);
+    // The same phone twice in one file (also as +91…) is ambiguous: both rows are errors and the import is blocked.
+    const repeatedPreview = await previewMemberImport(gym.id, Buffer.from(repeated), "members.csv");
+    assert.equal(repeatedPreview.validCount, 0); assert.equal(repeatedPreview.errorCount, 2);
+    assert.ok(repeatedPreview.rows.every((row) => /more than once in this file/.test(row.message)));
+    const result = await previewMemberImport(gym.id, Buffer.from(makeCsv(`+91 ${phone}`)), "members.csv");
+    assert.equal(result.validCount, 1); assert.equal(result.errorCount, 0);
     assert.equal(result.valid[0].phoneNumber, phone); assert.equal(istDateKey(result.valid[0].startDate), "2026-11-01");
 
     const workbook = new ExcelJS.Workbook(); const sheet = workbook.addWorksheet("Members");
@@ -40,7 +44,7 @@ describe("Final Day-1 Onboarding & Launch Polish", () => {
   });
 
   it("rejects files over 2 MB and CSV files over 2,000 data rows", async () => {
-    const gym = await prisma.gym.findFirst(); assert.ok(gym);
+    const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } }); assert.ok(gym);
     await assert.rejects(() => previewMemberImport(gym.id, Buffer.alloc(2 * 1024 * 1024 + 1), "too-large.csv"), /2 MB/);
     const body = [csvRow([...MEMBER_IMPORT_HEADERS]), ...Array.from({ length: 2_001 }, () => csvRow(["Row Member", "9876543210", "", "", "", "", "", "", ""]))].join("\n");
     await assert.rejects(() => previewMemberImport(gym.id, Buffer.from(body), "too-many.csv"), /2,000/);
@@ -75,9 +79,12 @@ describe("Final Day-1 Onboarding & Launch Polish", () => {
   it("dry-run provisions nothing; real provisioning is idempotent, tiered, and tenant-isolated", async () => {
     const unique = suffix();
     const input: TenantInput = { name: `Onboard ${unique}`, slug: `onboard-${unique}`.slice(0, 62), ownerEmail: `owner-${unique}@example.test`, ownerName: "Test Owner", tier: "starter", password: "test-only-initial-password" };
-    const gymCount = await prisma.gym.count(); const userCount = await prisma.user.count(); const settingCount = await prisma.setting.count();
+    // Scoped to this tenant's slug/email: other test files create gyms in parallel, so global counts are not stable.
     const dryRun = await provisionTenant(input, { dryRun: true });
-    assert.equal(dryRun.dryRun, true); assert.equal(await prisma.gym.count(), gymCount); assert.equal(await prisma.user.count(), userCount); assert.equal(await prisma.setting.count(), settingCount);
+    assert.equal(dryRun.dryRun, true);
+    assert.equal(await prisma.gym.findUnique({ where: { slug: input.slug } }), null);
+    assert.equal(await prisma.user.findUnique({ where: { email: input.ownerEmail } }), null);
+    assert.equal(await prisma.platformAuditLog.count({ where: { action: "GYM_PROVISIONED", afterJson: { path: ["slug"], equals: input.slug } } }), 0);
     assert.equal(featureDefaultsForTier("starter").cash_drawer_close, false); assert.equal(featureDefaultsForTier("starter").leads_board, true); assert.equal(featureDefaultsForTier("starter").micro_pos, false);
     await assert.rejects(prisma.$transaction(async (tx) => {
       const result = await provisionTenantInTransaction(tx, input, "bcrypt-hash-test");
@@ -110,8 +117,9 @@ describe("Final Day-1 Onboarding & Launch Polish", () => {
       assert.ok(own.some((m) => m.memberId === `OWN-${unique}`)); assert.ok(!own.some((m) => m.memberId === `OTHER-${unique}`));
       const line = memberExportLine({ ...own.find((m) => m.memberId === `OWN-${unique}`)!, fullName: "=CMD|payload" });
       assert.match(line, /"'=CMD\|payload"/); assert.match(line, /"800\.00"/);
+      const exportsBefore = await tx.auditLog.count({ where: { gymId: gym.id, action: "MEMBERS_EXPORTED" } });
       await recordMemberExportAudit(tx, gym.id, { userId: actor.id, role: "BRANCH_MANAGER" });
-      assert.equal(await tx.auditLog.count({ where: { gymId: gym.id, action: "MEMBERS_EXPORTED" } }), 1);
+      assert.equal(await tx.auditLog.count({ where: { gymId: gym.id, action: "MEMBERS_EXPORTED" } }), exportsBefore + 1);
       throw new Error(rollback);
     }), new RegExp(rollback));
   });

@@ -43,7 +43,7 @@ export default async function ProfitLossPage({ searchParams }: { searchParams: P
   const { start, end } = istMonthRange(month);
   const [summary, trend, expenses, count] = await Promise.all([
     getProfitLoss(gym.id, month), getProfitLossTrend(gym.id, month, trendCount),
-    prisma.gymExpense.findMany({ where: { gymId: gym.id, expenseDate: { gte: start, lt: end } }, orderBy: [{ expenseDate: "desc" }, { id: "desc" }], skip: (page-1)*25, take: 25,
+    prisma.gymExpense.findMany({ where: { gymId: gym.id, expenseDate: { gte: start, lt: end } }, orderBy: [{ expenseDate: "desc" }, { createdAt: "desc" }, { id: "desc" }], skip: (page-1)*25, take: 25,
       select: { id: true, category: true, title: true, amount: true, paymentMode: true, expenseDate: true, isRecurringMonthly: true, isReversed: true, notes: true } }),
     prisma.gymExpense.count({ where: { gymId: gym.id, expenseDate: { gte: start, lt: end } } }),
   ]);

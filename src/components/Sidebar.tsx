@@ -206,6 +206,8 @@ function Brand() {
 export interface SidebarUser {
   name: string;
   role: RoleValue;
+  /** Effective capabilities (role defaults + the gym's employee-access settings). */
+  capabilities?: Capability[];
 }
 
 export interface SidebarBranches {
@@ -220,6 +222,7 @@ export function Sidebar({
   branches,
   features,
   entitled,
+  requiredPlans,
 }: {
   gym: SidebarGym;
   user: SidebarUser;
@@ -227,6 +230,8 @@ export function Sidebar({
   features?: Record<FeatureFlag, boolean>;
   /** Layer-1 plan entitlement. Not entitled => shown as a locked entry (no access), never hidden. */
   entitled?: Record<FeatureFlag, boolean>;
+  /** Live (Super-Admin edited) cheapest plan per module, for "included in ..." hints. */
+  requiredPlans?: Partial<Record<FeatureFlag, string>>;
 }) {
   const pathname = usePathname();
   // Role & feature flag masking: drop links (and then empty sections).
@@ -234,7 +239,7 @@ export function Sidebar({
     .map((section) => ({
       ...section,
       links: section.links.filter((l) => {
-        if (l.cap && !can(user.role, l.cap)) return false;
+        if (l.cap && !can(user, l.cap)) return false;
         if (l.feature && entitled && entitled[l.feature] === false) return true; // locked: still listed, with a lock
         if (l.feature && features && features[l.feature] === false) return false;
         return true;
@@ -287,7 +292,7 @@ export function Sidebar({
       {showBranches && branches ? (
         <BranchSwitcher branches={branches.options} activeGymId={branches.activeGymId} organizationName={branches.organizationName} />
       ) : (
-        <GymBadge gym={gym} onNavigate={close} linkToSettings={can(user.role, "settings.manage")} />
+        <GymBadge gym={gym} onNavigate={close} linkToSettings={can(user, "settings.manage")} />
       )}
 
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-5" aria-label="Main navigation">
@@ -301,7 +306,7 @@ export function Sidebar({
                 const isActive = current === item.href;
                 const Icon = item.icon;
                 if (item.feature && entitled && entitled[item.feature] === false) {
-                  const plan = PLAN_LABELS[requiredPlanFor(item.feature)];
+                  const plan = requiredPlans?.[item.feature] ?? PLAN_LABELS[requiredPlanFor(item.feature)];
                   return (
                     <li key={item.href}>
                       <Link

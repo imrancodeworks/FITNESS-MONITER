@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifySession } from "@/lib/session";
-import { can, homePathFor, rolesWith, type Capability, type RoleValue } from "@/lib/permissions";
+import { can, homePathFor, parseRolePermissionOverrides, resolveCapabilities, type Capability, type CapabilitySubject, type RoleValue } from "@/lib/permissions";
 import { getGymSubscriptionLifecycle } from "@/lib/entitlements";
 import { requireFeatureForPage } from "@/lib/feature-flags";
 import type { FeatureFlag } from "@/lib/plan-catalog";
@@ -51,6 +51,17 @@ export interface StaffContext {
   /** New account / admin reset: must choose a new password before using the app. */
   mustChangePassword: boolean;
   isDemoPreview: boolean;
+  /** Effective capabilities: role defaults plus the gym admin's employee-access settings. */
+  capabilities: Capability[];
+}
+
+/** Settings key holding a gym's employee-access overrides (JSON, see permissions.ts). */
+export const ROLE_PERMISSIONS_SETTING = "role_permissions";
+
+async function loadCapabilities(role: RoleValue, gymId: string): Promise<Capability[]> {
+  if (role !== "FRONT_DESK" && role !== "TRAINER") return resolveCapabilities(role, null);
+  const row = await prisma.setting.findUnique({ where: { gymId_key: { gymId, key: ROLE_PERMISSIONS_SETTING } }, select: { value: true } });
+  return resolveCapabilities(role, parseRolePermissionOverrides(row?.value));
 }
 
 /**
@@ -108,6 +119,7 @@ export const getStaffContext = cache(async (): Promise<StaffContext | null> => {
     trainerId: user.trainerId,
     mustChangePassword: user.mustChangePassword,
     isDemoPreview: session.isDemoPreview === true,
+    capabilities: await loadCapabilities(user.role, activeGymId),
   };
 });
 
@@ -132,12 +144,14 @@ export async function requireRole(allowedRoles: readonly RoleValue[]): Promise<S
 
 /** Server actions: capability-based variant of requireRole. */
 export async function requireCapability(capability: Capability): Promise<StaffContext> {
-  return requireRole(rolesWith(capability));
+  const ctx = await requireStaff();
+  if (!can(ctx, capability)) throw new AuthorizationError();
+  return ctx;
 }
 
 /** Shared route-boundary response used by finance-only CSV/import handlers. */
-export function capabilityDeniedResponse(role: RoleValue, capability: Capability): NextResponse | null {
-  return can(role, capability) ? null : NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
+export function capabilityDeniedResponse(subject: CapabilitySubject, capability: Capability): NextResponse | null {
+  return can(subject, capability) ? null : NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
 }
 
 /** True when the user may read/write data of `gymId`. */
@@ -167,11 +181,12 @@ export async function requirePageCapability(capability?: Capability): Promise<St
   if (!ctx) redirect("/logout");
   const subscription = await getGymSubscriptionLifecycle(ctx.activeGymId);
   if (subscription.status === "SUSPENDED" || subscription.status === "NOT_FOUND") redirect("/subscription-paused");
+  // A temporary password is dealt with first: nothing else (not even an upgrade prompt) until it is changed.
+  if (ctx.mustChangePassword) redirect("/account/password");
   const pathname = (await headers()).get("x-app-pathname") ?? "";
   const pathFeature = PAGE_FEATURES.find(({ prefix }) => pathname === prefix || pathname.startsWith(`${prefix}/`));
   if (pathFeature) await requireFeatureForPage(ctx.activeGymId, pathFeature.feature);
-  if (ctx.mustChangePassword) redirect("/account/password");
-  if (capability && !can(ctx.role, capability)) redirect(homePathFor(ctx.role));
+  if (capability && !can(ctx, capability)) redirect(homePathFor(ctx.role));
   return ctx;
 }
 
@@ -189,7 +204,7 @@ export async function staffForRoute(
   if (ctx.mustChangePassword) {
     return { ok: false, response: NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 }) };
   }
-  const denied = capabilityDeniedResponse(ctx.role, capability);
+  const denied = capabilityDeniedResponse(ctx, capability);
   if (denied) return { ok: false, response: denied };
   return { ok: true, ctx };
 }

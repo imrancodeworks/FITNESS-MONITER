@@ -1,6 +1,6 @@
 import { log } from "@/lib/logger";
 import { after, NextResponse, type NextRequest } from "next/server";
-import { z } from "zod";
+import { HardwarePunchBody, readJsonRequest } from "@/lib/route-schemas";
 import { requestIp, resolveDevice, syncMemberAccessSafely } from "@/lib/devices";
 import { processDevicePunches, type DevicePunch } from "@/lib/punch";
 import { parseIstTimestamp } from "@/lib/time";
@@ -23,17 +23,7 @@ export const maxDuration = 60;
  * turnstile relay can open the gate only for permitted members.
  */
 
-const punchSchema = z
-  .object({
-    pin: z.string().trim().regex(/^[A-Za-z0-9_-]{1,24}$/).optional(),
-    card: z.string().trim().regex(/^[A-Za-z0-9]{1,24}$/).optional(),
-    timestamp: z.string().trim().min(10).max(40),
-    direction: z.enum(["IN", "OUT", "AUTO"]).optional(),
-    status: z.number().int().min(0).max(255).optional(),
-  })
-  .refine((p) => p.pin || p.card, "Each punch needs a pin or card");
-
-const bodySchema = z.object({ punches: z.array(punchSchema).min(1).max(500) });
+const bodySchema = HardwarePunchBody;
 
 function parseTimestamp(value: string): Date | null {
   const ist = parseIstTimestamp(value);
@@ -56,15 +46,12 @@ export async function POST(req: NextRequest) {
   }
   if (!(await isFeatureEnabled(lookup.device.gymId, "biometric_sync"))) return NextResponse.json({ ok: false, error: "FEATURE_DISABLED" }, { status: 403, headers: { "Cache-Control": "no-store" } });
 
-  let json: unknown;
-  try {
-    json = await req.json();
-  } catch {
-    return NextResponse.json({ ok: false, error: "Body must be JSON" }, { status: 400 });
-  }
-  const parsed = bodySchema.safeParse(json);
+  // 500 punches of ~150 bytes each fit well inside 128 KB.
+  const body = await readJsonRequest(req, 131_072);
+  if (!body.ok) return NextResponse.json({ ok: false, error: body.status === 413 ? body.error : "Body must be JSON" }, { status: body.status });
+  const parsed = bodySchema.safeParse(body.value);
   if (!parsed.success) {
-    return NextResponse.json({ ok: false, error: parsed.error.issues[0]?.message ?? "Invalid body" }, { status: 422 });
+    return NextResponse.json({ ok: false, error: parsed.error.issues[0]?.message ?? "Invalid body" }, { status: 400 });
   }
 
   const punches: DevicePunch[] = [];

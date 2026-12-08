@@ -24,7 +24,7 @@ describe("Task 4: Growth Modules Test Suite", () => {
   // ─── PART 1: Public Rate-Card QR & Walk-In Capture ──────────────────────────
   describe("Part 1: Public Rate-Card QR & Walk-In Capture (/join/[gymSlug])", () => {
     it("gym has a unique slug and allows lead capture when feature enabled", async () => {
-      const gym = await prisma.gym.findFirst();
+      const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
       assert.ok(gym, "Expected gym");
       assert.ok(gym.slug, "Expected gym to have a slug");
 
@@ -62,7 +62,7 @@ describe("Task 4: Growth Modules Test Suite", () => {
     });
 
     it("honeypot anti-spam blocks bot submissions", async () => {
-      const gym = await prisma.gym.findFirst();
+      const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
       assert.ok(gym?.slug);
 
       const fd = new FormData();
@@ -76,7 +76,7 @@ describe("Task 4: Growth Modules Test Suite", () => {
     });
 
     it("blocks submission when public_rate_card feature flag is disabled", async () => {
-      const gym = await prisma.gym.findFirst();
+      const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
       assert.ok(gym?.slug);
 
       await setGymSetting(prisma, gym.id, "public_rate_card", "false");
@@ -135,7 +135,7 @@ describe("Task 4: Growth Modules Test Suite", () => {
     });
 
     it("converting a lead creates member, links convertedMemberId, sets WON, and logs LEAD_CONVERTED", async () => {
-      const gym = await prisma.gym.findFirst();
+      const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
       assert.ok(gym);
 
       const uniquePhone = `98${Math.floor(10000000 + Math.random() * 90000000)}`;
@@ -194,7 +194,7 @@ describe("Task 4: Growth Modules Test Suite", () => {
   // ─── PART 3: Referral Tracker & Google Review Booster ───────────────────────
   describe("Part 3: Referral Tracker & Google Review Booster", () => {
     it("links referring member in same gym and initializes referralRewardStatus PENDING", async () => {
-      const gym = await prisma.gym.findFirst();
+      const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
       assert.ok(gym);
 
       const referrer = await prisma.member.create({
@@ -231,7 +231,7 @@ describe("Task 4: Growth Modules Test Suite", () => {
     });
 
     it("identifies active members with 30+ days active or renewals, not yet asked for review", async () => {
-      const gym = await prisma.gym.findFirst();
+      const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
       assert.ok(gym);
 
       // Create member with active membership older than 30 days
@@ -297,7 +297,7 @@ describe("Task 4: Growth Modules Test Suite", () => {
     });
 
     it("computes Views -> Leads -> Converted -> Revenue in SQL without duplication", async () => {
-      const gym = await prisma.gym.findFirst();
+      const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
       assert.ok(gym);
 
       const post = await prisma.instagramPost.create({
@@ -383,7 +383,7 @@ describe("Task 4: Growth Modules Test Suite", () => {
     });
 
     it("Graph API sync degrades cleanly to UNCONFIGURED when credentials are not set", async () => {
-      const gym = await prisma.gym.findFirst();
+      const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
       assert.ok(gym);
 
       // Clear tokens

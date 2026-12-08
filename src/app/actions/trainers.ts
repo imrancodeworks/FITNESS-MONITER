@@ -43,7 +43,7 @@ class PtError extends Error {}
 
 // ─── Trainers ───────────────────────────────────────────────
 
-const trainerSchema = z.object({
+const trainerSchema = z.strictObject({
   name: z.string().min(2, "Enter the trainer's name").max(80),
   email: z.union([z.literal(""), z.email("Enter a valid email")]),
   specialization: z.string().max(80),
@@ -111,7 +111,7 @@ export async function toggleTrainerActive(trainerId: string): Promise<void> {
 
 // ─── PT packages ────────────────────────────────────────────
 
-const packageSchema = z.object({
+const packageSchema = z.strictObject({
   memberId: z.string().min(1, "Select a member"),
   trainerId: z.string().min(1, "Select a trainer"),
   totalSessions: z.coerce.number().int().min(1, "At least 1 session").max(200, "At most 200 sessions"),

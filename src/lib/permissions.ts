@@ -23,7 +23,8 @@ export type Capability =
   | "devices.manage" // biometric devices, device keys
   | "branch.switch" // change active branch context
   | "hq.view" // chain-wide HQ dashboard
-  | "staff.manage"; // create staff logins, assign roles, reset passwords
+  | "staff.manage" // create staff logins, assign roles, reset passwords
+  | "phones.view"; // see full member phone numbers even when anti-poaching masking is on
 
 const MANAGER: Capability[] = [
   "desk.operate",
@@ -35,6 +36,7 @@ const MANAGER: Capability[] = [
   "settings.manage",
   "devices.manage",
   "staff.manage",
+  "phones.view",
 ];
 
 const CAPABILITIES: Record<RoleValue, ReadonlySet<Capability>> = {
@@ -49,7 +51,70 @@ export function isRole(v: unknown): v is RoleValue {
   return typeof v === "string" && (ROLES as readonly string[]).includes(v);
 }
 
-export function can(role: RoleValue, capability: Capability): boolean {
+/** A role, or a signed-in staff context whose gym may have customised the role's access. */
+export type CapabilitySubject = RoleValue | { role: RoleValue; capabilities?: readonly Capability[] };
+
+export function can(subject: CapabilitySubject, capability: Capability): boolean {
+  if (typeof subject === "string") return CAPABILITIES[subject].has(capability);
+  if (subject.capabilities) return subject.capabilities.includes(capability);
+  return CAPABILITIES[subject.role].has(capability);
+}
+
+/**
+ * Employee access a gym admin (staff.manage) may switch on or off per role.
+ * Anything that could escalate privilege (settings, staff, branches, HQ) is never listed.
+ */
+export const CONFIGURABLE_ROLE_CAPABILITIES: Partial<Record<RoleValue, ReadonlyArray<{ capability: Capability; label: string; help: string }>>> = {
+  FRONT_DESK: [
+    { capability: "pt.sell", label: "Sell PT packages", help: "Assign personal-training packages to members." },
+    { capability: "pt.punch", label: "Log PT sessions", help: "Mark personal-training sessions as done." },
+    { capability: "finance.view", label: "Money & reports", help: "Revenue totals, reports, voiding payments, freezing memberships, member import/export." },
+    { capability: "pt.manage", label: "Manage trainers", help: "Add or deactivate trainers and cancel PT packages." },
+    { capability: "payroll.view", label: "Trainer payroll", help: "See the trainer salary sheet." },
+    { capability: "devices.manage", label: "Biometric devices", help: "Add devices and rotate device keys." },
+    { capability: "phones.view", label: "See full phone numbers", help: "Bypass anti-poaching phone masking." },
+  ],
+  TRAINER: [
+    { capability: "phones.view", label: "See full phone numbers", help: "Bypass anti-poaching phone masking in the trainer portal." },
+  ],
+};
+
+export type RolePermissionOverrides = Partial<Record<RoleValue, Partial<Record<Capability, boolean>>>>;
+
+/** Pure: default role capabilities with the gym's allowed overrides applied. */
+export function resolveCapabilities(role: RoleValue, overrides: RolePermissionOverrides | null | undefined): Capability[] {
+  const result = new Set(CAPABILITIES[role]);
+  const configurable = CONFIGURABLE_ROLE_CAPABILITIES[role] ?? [];
+  const forRole = overrides?.[role] ?? {};
+  for (const { capability } of configurable) {
+    const value = forRole[capability];
+    if (value === true) result.add(capability);
+    else if (value === false) result.delete(capability);
+  }
+  return [...result];
+}
+
+/** Parses the stored JSON, dropping anything that is not a configurable capability of that role. */
+export function parseRolePermissionOverrides(raw: string | null | undefined): RolePermissionOverrides {
+  if (!raw) return {};
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { return {}; }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+  const out: RolePermissionOverrides = {};
+  for (const [role, entries] of Object.entries(CONFIGURABLE_ROLE_CAPABILITIES) as Array<[RoleValue, ReadonlyArray<{ capability: Capability }>]>) {
+    const value = (parsed as Record<string, unknown>)[role];
+    if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+    const roleOut: Partial<Record<Capability, boolean>> = {};
+    for (const { capability } of entries) {
+      const flag = (value as Record<string, unknown>)[capability];
+      if (typeof flag === "boolean") roleOut[capability] = flag;
+    }
+    out[role] = roleOut;
+  }
+  return out;
+}
+
+export function defaultRoleHas(role: RoleValue, capability: Capability): boolean {
   return CAPABILITIES[role].has(capability);
 }
 

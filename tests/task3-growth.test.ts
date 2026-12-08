@@ -29,7 +29,7 @@ describe("Task 3: Growth Modules Test Suite", () => {
   // ─── PART 1: Freeze / Pause Ledger ──────────────────────────────────────────
   describe("Part 1: Membership Freeze / Pause Ledger", () => {
     it("freezes an active membership, extends endDate, prevents duplicates & logs audit", async () => {
-      const gym = await prisma.gym.findFirst();
+      const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
       assert.ok(gym, "Expected a gym");
 
       const user = await prisma.user.findFirst({ where: { gymId: gym.id } });
@@ -145,7 +145,7 @@ describe("Task 3: Growth Modules Test Suite", () => {
     });
 
     it("rejects retroactive start date or invalid date range", async () => {
-      const gym = await prisma.gym.findFirst();
+      const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
       assert.ok(gym);
       const user = await prisma.user.findFirst({ where: { gymId: gym.id } });
       assert.ok(user);
@@ -178,7 +178,7 @@ describe("Task 3: Growth Modules Test Suite", () => {
     });
 
     it("serializes overlapping freezes so the end date extends only once", async () => {
-      const gym = await prisma.gym.findFirst();
+      const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
       assert.ok(gym);
       const user = await prisma.user.findFirst({ where: { gymId: gym.id } });
       assert.ok(user);
@@ -209,7 +209,7 @@ describe("Task 3: Growth Modules Test Suite", () => {
   // ─── PART 2: Short-Term Day Passes ──────────────────────────────────────────
   describe("Part 2: Short-Term Day Passes", () => {
     it("creates day-pass plans and calculates expiry using exact IST days", async () => {
-      const gym = await prisma.gym.findFirst();
+      const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
       assert.ok(gym);
       const user = await prisma.user.findFirst({ where: { gymId: gym.id } });
       assert.ok(user);
@@ -306,7 +306,7 @@ describe("Task 3: Growth Modules Test Suite", () => {
     });
 
     it("parses CSV punch files and auto-pairs IN/OUT attendance punches", async () => {
-      const gym = await prisma.gym.findFirst();
+      const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
       assert.ok(gym);
       const user = await prisma.user.findFirst({ where: { gymId: gym.id } });
       assert.ok(user);
@@ -383,7 +383,7 @@ describe("Task 3: Growth Modules Test Suite", () => {
   // ─── PART 4: Mobile Fingerprint Check-In (WebAuthn) ─────────────────────────
   describe("Part 4: Mobile Fingerprint Check-In (WebAuthn)", () => {
     it("feature flag mobile_fingerprint_checkin defaults to false and blocks API when disabled", async () => {
-      const gym = await prisma.gym.findFirst();
+      const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
       assert.ok(gym);
 
       // Ensure disabled
@@ -397,7 +397,7 @@ describe("Task 3: Growth Modules Test Suite", () => {
     });
 
     it("creates challenges with 5-minute TTL and consumes them atomically", async () => {
-      const gym = await prisma.gym.findFirst();
+      const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
       assert.ok(gym);
 
       const challengeStr = `ch_${Date.now()}_${Math.random()}`;
@@ -431,7 +431,7 @@ describe("Task 3: Growth Modules Test Suite", () => {
     });
 
     it("generates authentication options when feature flag is enabled", async () => {
-      const gym = await prisma.gym.findFirst();
+      const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
       assert.ok(gym);
 
       // Enable feature flag for this gym

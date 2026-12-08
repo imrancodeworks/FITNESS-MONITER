@@ -20,7 +20,8 @@ export default function AttendanceButton({ memberId, activeAttendance, lastAtten
       if (activeAttendance) {
         await checkOut(activeAttendance.id);
       } else {
-        await checkIn(memberId);
+        const result = await checkIn(memberId);
+        if (!result.ok) alert(result.error);
       }
     } catch (error) {
       console.error(error);

@@ -8,7 +8,7 @@ import { Calendar } from "lucide-react";
 import { connection } from "next/server";
 import RenewMembershipForm from "@/components/RenewMembershipForm";
 
-export default async function RenewMembershipPage({ searchParams }: { searchParams: Promise<{ memberId?: string }> }) {
+export default async function RenewMembershipPage({ searchParams }: { searchParams: Promise<{ memberId?: string; claim?: string }> }) {
   await connection();
   // Role check on the page itself: the layout is not a security boundary.
   await requirePageCapability("desk.operate");
@@ -47,6 +47,10 @@ export default async function RenewMembershipPage({ searchParams }: { searchPara
   });
 
   const currentMembership = member.memberships[0];
+  // "Renew & record" from a member's tap-to-pay UPI claim: prefill the amount, carry the claim.
+  const claim = typeof sp.claim === "string" && /^[0-9a-f-]{36}$/i.test(sp.claim)
+    ? await prisma.paymentClaim.findFirst({ where: { id: sp.claim, gymId: gym.id, memberId: member.id, status: "PENDING" }, select: { id: true, utr: true, amount: true } })
+    : null;
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
@@ -68,7 +72,12 @@ export default async function RenewMembershipPage({ searchParams }: { searchPara
           )}
         </div>
 
-        <RenewMembershipForm member={member} plans={plans} />
+        {claim && (
+          <p role="note" className="mb-4 rounded-lg border border-cyan-500/30 bg-cyan-500/10 p-3 text-sm text-cyan-200">
+            Renewing with the member&apos;s UPI payment, UTR <span className="font-mono font-semibold">{claim.utr}</span>. Confirm it appears in your UPI/bank statement before saving.
+          </p>
+        )}
+        <RenewMembershipForm member={member} plans={plans} claim={claim ?? undefined} />
       </div>
     </div>
   );

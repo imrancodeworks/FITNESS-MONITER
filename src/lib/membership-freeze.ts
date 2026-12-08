@@ -1,10 +1,10 @@
 import { prisma } from "@/lib/prisma";
-import { istStartOfDay, istEndOfDay, istDayDiff, istAddDays } from "@/lib/ist-date";
+import { istStartOfDay, istEndOfDay, istDayDiff, istAddDays, parseIstDay } from "@/lib/ist-date";
 import { writeAudit } from "@/lib/audit";
-import { can, type RoleValue } from "@/lib/permissions";
+import { can, type RoleValue, type CapabilitySubject } from "@/lib/permissions";
 import { z } from "zod";
 
-export const freezeInputSchema = z.object({
+export const freezeInputSchema = z.strictObject({
   membershipId: z.string().uuid("Invalid membership ID"),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Start date must be YYYY-MM-DD"),
   endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "End date must be YYYY-MM-DD"),
@@ -31,7 +31,7 @@ export interface FreezeResult {
 export async function freezeMembership(
   gymId: string,
   userId: string,
-  role: RoleValue,
+  role: CapabilitySubject,
   input: FreezeInput
 ): Promise<FreezeResult> {
   if (!can(role, "finance.view")) {
@@ -42,8 +42,12 @@ export async function freezeMembership(
   const now = new Date();
   const today = istStartOfDay(now);
 
-  const start = istStartOfDay(new Date(`${validated.startDate}T00:00:00+05:30`));
-  const end = istEndOfDay(new Date(`${validated.endDate}T00:00:00+05:30`));
+  // Real IST calendar days only: "2026-02-30" is refused instead of becoming NaN days.
+  const startDay = parseIstDay(validated.startDate);
+  const endDay = parseIstDay(validated.endDate);
+  if (!startDay || !endDay) throw new Error("Pick real calendar dates for the freeze.");
+  const start = istStartOfDay(startDay);
+  const end = istEndOfDay(endDay);
 
   if (start < today) {
     throw new Error("Retroactive freezes are not permitted. Start date must be today or a future date.");
@@ -105,6 +109,13 @@ export async function freezeMembership(
     if (membership.endDate < today) {
       throw new Error("Cannot freeze an expired membership.");
     }
+    // A pause must begin while the plan is still running; otherwise it would only add free days.
+    if (start > membership.endDate) {
+      throw new Error("The freeze must start on or before the membership's last day.");
+    }
+    if (freezeDays > 365) {
+      throw new Error("A single freeze can be at most 365 days.");
+    }
 
     // 3. Reject overlapping active freezes
     const overlapping = await tx.membershipFreeze.findFirst({
@@ -151,7 +162,7 @@ export async function freezeMembership(
     await writeAudit(tx, {
       gymId,
       action: "MEMBERSHIP_FROZEN",
-      actor: { userId, role },
+      actor: { userId, role: typeof role === "string" ? role : role.role },
       memberId: membership.memberId,
       entity: "MembershipFreeze",
       entityId: freeze.id,
@@ -197,13 +208,20 @@ export async function unfreezeMembership(
   gymId: string,
   freezeId: string,
   userId: string,
-  role: RoleValue
+  role: CapabilitySubject
 ): Promise<UnfreezeResult> {
   if (!can(role, "finance.view")) {
     throw new Error("Only Managers and Owners are authorized to unfreeze memberships.");
   }
 
+  if (typeof freezeId !== "string" || !/^[0-9a-f-]{36}$/i.test(freezeId)) throw new Error("Active freeze record not found.");
   return await prisma.$transaction(async (tx) => {
+    // Lock the freeze, then its membership: a double-clicked "Unfreeze" waits here and then
+    // finds the freeze already completed, so unused days are never subtracted twice.
+    const lockedFreeze = await tx.$queryRaw<{ membershipId: string }[]>`
+      SELECT "membershipId" FROM "MembershipFreeze" WHERE "id" = ${freezeId} AND "gymId" = ${gymId} FOR UPDATE`;
+    if (lockedFreeze.length === 0) throw new Error("Active freeze record not found.");
+    await tx.$queryRaw`SELECT "id" FROM "Membership" WHERE "id" = ${lockedFreeze[0]!.membershipId} AND "gymId" = ${gymId} FOR UPDATE`;
     const freeze = await tx.membershipFreeze.findFirst({
       where: { id: freezeId, gymId, status: "ACTIVE" },
       include: {
@@ -255,7 +273,7 @@ export async function unfreezeMembership(
     await writeAudit(tx, {
       gymId,
       action: "MEMBERSHIP_UNFROZEN",
-      actor: { userId, role },
+      actor: { userId, role: typeof role === "string" ? role : role.role },
       memberId: freeze.membership.memberId,
       entity: "MembershipFreeze",
       entityId: freeze.id,

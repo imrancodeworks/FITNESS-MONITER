@@ -21,15 +21,18 @@ type Membership = { endDate: Date; planId: string | null };
 export default function RenewMembershipForm({
   member,
   plans,
+  claim,
 }: {
   member: { id: string; fullName: string; memberId: string; memberships: Membership[] };
   plans: Plan[];
+  /** A member's pending tap-to-pay UPI claim being used to pay for this renewal. */
+  claim?: { id: string; utr: string; amount: number };
 }) {
   const [state, formAction, isPending] = useActionState<MembershipFormState, FormData>(renewMembership, {});
   const currentMembership = member.memberships[0];
   const [selectedPlanId, setSelectedPlanId] = useState(currentMembership?.planId || "");
   const [discount, setDiscount] = useState<number>(0);
-  const [amountPaid, setAmountPaid] = useState<number | "">("");
+  const [amountPaid, setAmountPaid] = useState<number | "">(claim ? claim.amount : "");
 
   const selectedPlan = useMemo(() => plans.find(p => p.id === selectedPlanId), [selectedPlanId, plans]);
   
@@ -40,13 +43,16 @@ export default function RenewMembershipForm({
   const today = istTodayKey();
   let nextDayAfterCurrent = today;
   if (currentMembership) {
-    nextDayAfterCurrent = istDateKey(istAddDays(new Date(currentMembership.endDate), 1));
+    // Same rule as the server: never earlier than today.
+    const afterCurrent = istDateKey(istAddDays(new Date(currentMembership.endDate), 1));
+    nextDayAfterCurrent = afterCurrent > today ? afterCurrent : today;
   }
 
   return (
     <form action={formAction} className="space-y-6">
       <input type="hidden" name="memberId" value={member.id} />
       <IdempotencyKeyInput />
+      {claim && <input type="hidden" name="claimId" value={claim.id} />}
       {state.error && (
         <div role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-300">
           {state.error}
@@ -93,7 +99,7 @@ export default function RenewMembershipForm({
                 <input type="radio" name="renewalOption" value="after-current" defaultChecked className="text-brand-500 focus:ring-brand-500" />
                 <div>
                   <p className="font-medium text-sm">After Current Expiry</p>
-                  <p className="text-xs text-zinc-500">Starts on {formatIst(istAddDays(new Date(currentMembership.endDate), 1), 'dd MMM yyyy')}</p>
+                  <p className="text-xs text-zinc-500">Starts on {formatIst(new Date(`${nextDayAfterCurrent}T00:00:00+05:30`), 'dd MMM yyyy')}</p>
                 </div>
               </label>
             )}
@@ -151,7 +157,7 @@ export default function RenewMembershipForm({
         <div className="space-y-2">
           <label htmlFor="paymentMethod" className="text-sm font-medium">Payment Method</label>
           <select 
-            id="paymentMethod" name="paymentMethod"
+            id="paymentMethod" name="paymentMethod" defaultValue={claim ? "UPI" : "CASH"} disabled={Boolean(claim)}
             className="w-full bg-background border border-border rounded-md h-10 px-3 text-sm focus:outline-none focus:ring-1 focus:ring-brand-500" 
           >
             <option value="CASH">Cash</option>
@@ -168,10 +174,10 @@ export default function RenewMembershipForm({
       </div>
 
       <div className="flex justify-end pt-4 border-t border-border gap-4">
-        <Link href={`/members/${member.memberId}`} className="px-4 py-2 text-sm font-medium border border-border rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">
+        <Link href={`/members/${member.id}`} className="px-4 py-2 text-sm font-medium border border-border rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">
           Cancel
         </Link>
-        <ConfirmSubmit title="Confirm renewal?" message="The membership will be extended and the payment recorded." editLabel="Edit" okLabel="Yes, renew" disabled={isPending} className="px-4 py-2 text-sm font-medium bg-brand-500 text-white rounded-md hover:bg-brand-600 transition-colors disabled:cursor-not-allowed disabled:opacity-60" summarize={(fd) => [["Paid now", `Rs ${fd.get("amountPaid") || 0}`], ["Start date", String(fd.get("startDate") ?? "")]]}>{isPending ? "Saving…" : "Confirm Renewal"}</ConfirmSubmit>
+        <ConfirmSubmit title="Confirm renewal?" message="The membership will be extended and the payment recorded." editLabel="Edit" okLabel="Yes, renew" disabled={isPending} className="px-4 py-2 text-sm font-medium bg-brand-500 text-white rounded-md hover:bg-brand-600 transition-colors disabled:cursor-not-allowed disabled:opacity-60" summarize={(fd) => [["Paid now", `Rs ${fd.get("amountPaid") || 0}`], ["Starts", ({ immediate: "Today", "after-current": "After current expiry", custom: String(fd.get("customStartDate") ?? "") } as Record<string, string>)[String(fd.get("renewalOption") ?? "")] ?? ""]]}>{isPending ? "Saving…" : "Confirm Renewal"}</ConfirmSubmit>
       </div>
     </form>
   );

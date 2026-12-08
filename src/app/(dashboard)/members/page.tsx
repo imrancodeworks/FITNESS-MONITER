@@ -1,4 +1,4 @@
-import { istTodayKey } from "@/lib/ist-date";
+import { istAddDays, istToday, istTodayKey } from "@/lib/ist-date";
 import { requirePageCapability } from "@/lib/auth-guard";
 import { getCurrentGym } from "@/lib/gym";
 import { prisma } from "@/lib/prisma";
@@ -20,10 +20,25 @@ export default async function AllMembersPage({ searchParams }: PageProps<"/membe
   const requestedTake = parseInt(typeof sp.take === "string" ? sp.take : "25", 10) || 25;
   const pageSize = Math.min(Math.max(1, requestedTake), 100); // Hard limit 100
   const skip = (page - 1) * pageSize;
-  const q = (typeof sp.q === "string" ? sp.q : "").trim();
+  const q = (typeof sp.q === "string" ? sp.q : "").trim().slice(0, 100);
+  const status: MemberStatusFilter = isStatusFilter(sp.status) ? sp.status : "all";
+  const today = istToday();
+  // The list's whole state lives in the URL: search, status, page size and page survive
+  // pagination, a visit to a member and the way back (browser Back or the profile's Back link).
+  const listHref = (overrides: { page?: number } = {}) => {
+    const params = new URLSearchParams();
+    if (q) params.set("q", q);
+    if (status !== "all") params.set("status", status);
+    if (pageSize !== 25) params.set("take", String(pageSize));
+    const target = overrides.page ?? page;
+    if (target > 1) params.set("page", String(target));
+    const query = params.toString();
+    return query ? `/members?${query}` : "/members";
+  };
+  const backParam = encodeURIComponent(listHref());
 
   // Masked roles must not be able to probe hidden digits through the search box.
-  const isMasked = await shouldMaskPhones(gym.id, ctx.role);
+  const isMasked = await shouldMaskPhones(gym.id, ctx);
   const where: Prisma.MemberWhereInput = {
     gymId: gym.id,
     isArchived: false,
@@ -36,6 +51,7 @@ export default async function AllMembersPage({ searchParams }: PageProps<"/membe
           ],
         }
       : {}),
+    ...statusWhere(status, today),
   };
 
   const [totalCount, members] = await Promise.all([
@@ -89,23 +105,32 @@ export default async function AllMembersPage({ searchParams }: PageProps<"/membe
       <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
         <div className="space-y-2"><h1 className="text-3xl font-bold tracking-tight">All Members</h1><MemberUsageMeter gymId={gym.id} showUpgradeHint /></div>
         <div className="flex flex-wrap gap-2">
-          {can(ctx.role, "finance.view") && <><Link href="/members/import" className="inline-flex h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-medium">Import members</Link><Link href="/api/export/members" className="inline-flex h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-medium">Export CSV</Link></>}
+          {can(ctx, "finance.view") && <><Link href="/members/import" className="inline-flex h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-medium">Import members</Link>{/* Plain <a>, never <Link>: prefetching this route would run a full export and write an audit row on every visit. */}<a href="/api/export/members" download className="inline-flex h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-medium">Export CSV</a></>}
           <Link href="/members/new" className="inline-flex h-10 items-center justify-center rounded-md bg-brand-500 px-4 text-sm font-medium text-white transition-colors hover:bg-brand-600"><Plus className="mr-2 h-4 w-4" />Add New Member</Link>
         </div>
       </div>
 
       <div className="rounded-xl border border-border bg-card">
         <div className="p-4 border-b border-border flex items-center justify-between gap-4">
-          <form method="get" className="relative flex-1 max-w-sm">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-zinc-500" />
-            <input 
-              type="text"
-              name="q"
-              defaultValue={q}
-              placeholder="Search members..."
-              className="w-full bg-background border border-border rounded-md h-9 pl-9 pr-4 text-sm focus:outline-none focus:ring-1 focus:ring-brand-500"
-            />
+          <form method="get" role="search" aria-label="Filter members" className="flex flex-1 flex-wrap items-center gap-2">
+            <div className="relative min-w-48 flex-1 max-w-sm">
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-zinc-500" aria-hidden="true" />
+              <input
+                type="text"
+                name="q"
+                aria-label="Search members"
+                defaultValue={q}
+                placeholder="Search members..."
+                className="w-full bg-background border border-border rounded-md h-9 pl-9 pr-4 text-sm focus:outline-none focus:ring-1 focus:ring-brand-500"
+              />
+            </div>
+            <select name="status" aria-label="Membership status" defaultValue={status} className="h-9 rounded-md border border-border bg-background px-2 text-sm">
+              {MEMBER_STATUS_FILTERS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </select>
+            {pageSize !== 25 && <input type="hidden" name="take" value={pageSize} />}
+            <button type="submit" className="h-9 rounded-md border border-border px-3 text-sm font-medium hover:bg-muted">Apply</button>
           </form>
+          {(q || status !== "all") && <Link href={pageSize !== 25 ? `/members?take=${pageSize}` : "/members"} className="inline-flex h-9 shrink-0 items-center rounded-md border border-border px-3 text-xs text-zinc-400 hover:bg-muted" aria-label="Clear filters">Clear</Link>}
           <div className="text-sm text-muted-foreground">
             Total {totalCount} members
           </div>
@@ -139,7 +164,8 @@ export default async function AllMembersPage({ searchParams }: PageProps<"/membe
                 let paymentColor = "bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-300";
 
                 if (currentMembership) {
-                  const now = new Date();
+                  // Calendar days in IST: a plan ending today is still active today.
+                  const now = today;
                   if (currentMembership.endDate < now) {
                     status = "Expired";
                     statusColor = "bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-300";
@@ -192,7 +218,7 @@ export default async function AllMembersPage({ searchParams }: PageProps<"/membe
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Link 
-                        href={`/members/${member.id}`}
+                        href={`/members/${member.id}?back=${backParam}`}
                         className="text-brand-500 hover:text-brand-600 font-medium text-sm"
                       >
                         View Details
@@ -211,7 +237,8 @@ export default async function AllMembersPage({ searchParams }: PageProps<"/membe
           {totalPages > 1 && (
             <div className="flex items-center gap-2">
               <Link
-                href={`/members?page=${page - 1}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
+                href={listHref({ page: Math.max(1, page - 1) })}
+                aria-disabled={page <= 1}
                 className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-border text-xs ${page <= 1 ? "pointer-events-none opacity-50" : "hover:bg-muted"}`}
               >
                 <ChevronLeft className="h-3.5 w-3.5" /> Previous
@@ -220,7 +247,8 @@ export default async function AllMembersPage({ searchParams }: PageProps<"/membe
                 Page {page} of {totalPages}
               </span>
               <Link
-                href={`/members?page=${page + 1}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
+                href={listHref({ page: Math.min(totalPages, page + 1) })}
+                aria-disabled={page >= totalPages}
                 className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-border text-xs ${page >= totalPages ? "pointer-events-none opacity-50" : "hover:bg-muted"}`}
               >
                 Next <ChevronRight className="h-3.5 w-3.5" />
@@ -231,4 +259,37 @@ export default async function AllMembersPage({ searchParams }: PageProps<"/membe
       </div>
     </div>
   );
+}
+
+const MEMBER_STATUS_FILTERS = [
+  { value: "all", label: "All statuses" },
+  { value: "active", label: "Active" },
+  { value: "expiring", label: "Expiring in 7 days" },
+  { value: "expired", label: "Expired" },
+  { value: "upcoming", label: "Upcoming" },
+  { value: "none", label: "No plan" },
+] as const;
+type MemberStatusFilter = (typeof MEMBER_STATUS_FILTERS)[number]["value"];
+
+function isStatusFilter(value: unknown): value is MemberStatusFilter {
+  return typeof value === "string" && MEMBER_STATUS_FILTERS.some((option) => option.value === value);
+}
+
+/** Status of a member's memberships on the IST calendar day `today` (end dates are inclusive). */
+function statusWhere(status: MemberStatusFilter, today: Date): Prisma.MemberWhereInput {
+  const current = { startDate: { lte: today }, endDate: { gte: today } };
+  switch (status) {
+    case "active":
+      return { memberships: { some: current } };
+    case "expiring":
+      return { memberships: { some: { ...current, endDate: { gte: today, lte: istAddDays(today, 7) } }, none: { startDate: { gt: today } } } };
+    case "expired":
+      return { memberships: { some: {}, every: { endDate: { lt: today } } } };
+    case "upcoming":
+      return { AND: [{ memberships: { some: { startDate: { gt: today } } } }, { memberships: { none: current } }] };
+    case "none":
+      return { memberships: { none: {} } };
+    default:
+      return {};
+  }
 }

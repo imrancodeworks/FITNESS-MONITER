@@ -10,6 +10,8 @@ Group=gymcrm
 WorkingDirectory=/srv/gym-crm
 EnvironmentFile=/etc/gym-crm/env
 Environment=NODE_ENV=production
+# Business dates are IST; the process clock is pinned too so logs, cron and staging match.
+Environment=TZ=Asia/Kolkata
 Environment=PORT=3060
 Environment=HOSTNAME=127.0.0.1
 # Web workers sharing port 3060. Unset = one per CPU, max 4. The DB pool is split between them.

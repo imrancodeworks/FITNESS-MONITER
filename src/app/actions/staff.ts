@@ -14,9 +14,10 @@ import {
   getStaffContext,
   hasBranchAccess,
   requireCapability,
+  ROLE_PERMISSIONS_SETTING,
   type StaffContext,
 } from "@/lib/auth-guard";
-import { assignableRoles, canManageRole, homePathFor, isRole } from "@/lib/permissions";
+import { assignableRoles, can, canManageRole, CONFIGURABLE_ROLE_CAPABILITIES, homePathFor, isRole, parseRolePermissionOverrides, type Capability } from "@/lib/permissions";
 import { writeAudit } from "@/lib/audit";
 import { createSession } from "@/lib/session";
 import { getGymSubscriptionLifecycle, QuotaExceededError } from "@/lib/entitlements";
@@ -57,18 +58,53 @@ async function audit(ctx: StaffContext, gymId: string, action: string, details: 
 }
 
 /**
+ * Every refused attempt to widen access (a role above the actor's, someone at or above
+ * them, another branch, a capability that is not grantable) is recorded in the acting
+ * branch's audit trail under the same action the Settings feature gate uses.
+ * Logging must never turn a refusal into a success, so its own failure is only logged.
+ */
+async function recordEscalationAttempt(ctx: StaffContext, details: Record<string, unknown>) {
+  try {
+    await writeAudit(prisma, {
+      gymId: ctx.activeGymId,
+      action: "UNAUTHORIZED_FEATURE_TOGGLE_ATTEMPT",
+      actor: { userId: ctx.userId, role: ctx.role },
+      entity: "User",
+      entityId: typeof details.targetUserId === "string" ? details.targetUserId : ctx.userId,
+      details,
+    });
+  } catch (err) {
+    log.error("actions.staff", "could not record escalation attempt", err);
+  }
+}
+
+/** Short, bounded copy of untrusted input for the audit details. */
+function clip(value: unknown): string {
+  return String(value ?? "").slice(0, 60);
+}
+
+/**
  * Loads a staff member the actor is allowed to manage: not themselves, a role
  * strictly below their own, and within a branch they can access.
  */
-async function manageableTarget(ctx: StaffContext, userId: string) {
+async function manageableTarget(ctx: StaffContext, userId: string, operation: string) {
   const target = await prisma.user.findUnique({
-    where: { id: userId },
+    where: { id: clip(userId) },
     select: { id: true, name: true, email: true, role: true, gymId: true, trainerId: true, isActive: true },
   });
   if (!target) throw new AuthorizationError("Staff member not found.");
-  if (target.id === ctx.userId) throw new AuthorizationError("You cannot change your own account here.");
-  if (!canManageRole(ctx.role, target.role)) throw new AuthorizationError("You cannot manage a user with this role.");
-  if (!(await hasBranchAccess(ctx, target.gymId))) throw new AuthorizationError("That staff member belongs to another branch.");
+  // Another branch first, answered exactly like an unknown id: nothing about a foreign
+  // user (role, branch, existence) reaches the caller or this branch's audit trail.
+  if (!(await hasBranchAccess(ctx, target.gymId))) {
+    await recordEscalationAttempt(ctx, { kind: "staff_target", operation, reason: "other_branch" });
+    throw new AuthorizationError("Staff member not found.");
+  }
+  const refuse = async (reason: string, message: string): Promise<never> => {
+    await recordEscalationAttempt(ctx, { kind: "staff_target", operation, reason, targetUserId: target.id, targetRole: target.role });
+    throw new AuthorizationError(message);
+  };
+  if (target.id === ctx.userId) return refuse("self", "You cannot change your own account here.");
+  if (!canManageRole(ctx.role, target.role)) return refuse("role_not_below_actor", "You cannot manage a user with this role.");
   return target;
 }
 
@@ -98,7 +134,7 @@ function revalidateStaff() {
 
 // ─── Create ─────────────────────────────────────────────────
 
-const createSchema = z.object({
+const createSchema = z.strictObject({
   name: z.string().min(2, "Enter the staff member's name").max(80),
   email: z.email("Enter a valid email").max(120),
   role: z.string(),
@@ -119,6 +155,7 @@ export async function createStaff(_prev: StaffFormState, fd: FormData): Promise<
     const { name, email, role, trainerId } = parsed.data;
 
     if (!isRole(role) || !assignableRoles(ctx.role).includes(role)) {
+      await recordEscalationAttempt(ctx, { kind: "grant_role", operation: "createStaff", attemptedRole: clip(role) });
       return { error: "You cannot grant that role." };
     }
     if (role === "CHAIN_OWNER" && !gym.organizationId) {
@@ -152,10 +189,13 @@ export async function createStaff(_prev: StaffFormState, fd: FormData): Promise<
 export async function updateStaff(userId: string, _prev: StaffFormState, fd: FormData): Promise<StaffFormState> {
   try {
     const ctx = await requireCapability("staff.manage");
-    const target = await manageableTarget(ctx, userId);
+    const target = await manageableTarget(ctx, userId, "updateStaff");
     const role = text(fd, "role");
     const trainerId = text(fd, "trainerId");
-    if (!isRole(role) || !assignableRoles(ctx.role).includes(role)) return { error: "You cannot grant that role." };
+    if (!isRole(role) || !assignableRoles(ctx.role).includes(role)) {
+      await recordEscalationAttempt(ctx, { kind: "grant_role", operation: "updateStaff", targetUserId: target.id, attemptedRole: clip(role) });
+      return { error: "You cannot grant that role." };
+    }
 
     let nextTrainerId: string | null = null;
     if (role === "TRAINER" && trainerId) {
@@ -186,7 +226,7 @@ export async function updateStaff(userId: string, _prev: StaffFormState, fd: For
 export async function resetStaffPassword(userId: string): Promise<StaffFormState> {
   try {
     const ctx = await requireCapability("staff.manage");
-    const target = await manageableTarget(ctx, userId);
+    const target = await manageableTarget(ctx, userId, "resetStaffPassword");
     const password = tempPassword();
     await prisma.user.update({
       where: { id: target.id },
@@ -204,7 +244,8 @@ export async function resetStaffPassword(userId: string): Promise<StaffFormState
 export async function setStaffActive(userId: string, active: boolean): Promise<StaffFormState> {
   try {
     const ctx = await requireCapability("staff.manage");
-    const target = await manageableTarget(ctx, userId);
+    if (typeof active !== "boolean") return { error: "Invalid request." };
+    const target = await manageableTarget(ctx, userId, active ? "reactivateStaff" : "deactivateStaff");
     await prisma.$transaction(async (tx) => {
       await assertStaffChangeWithinQuota(tx, { gymId: target.gymId, role: target.role, wasActive: target.isActive, willBeActive: active });
       await tx.user.update({ where: { id: target.id }, data: { isActive: active, sessionVersion: { increment: 1 } } });
@@ -249,4 +290,52 @@ export async function changeOwnPassword(_prev: PasswordChangeState, fd: FormData
   await createSession(ctx.userId, updated.role, updated.sessionVersion);
   await audit(ctx, ctx.homeGymId, "STAFF_PASSWORD_CHANGED", { staffId: ctx.userId });
   redirect(homePathFor(ctx.role));
+}
+
+/**
+ * Gym admin (staff.manage) decides what employees may do. Only capabilities listed in
+ * CONFIGURABLE_ROLE_CAPABILITIES can change, and only for roles below the admin, so this
+ * can never grant settings, staff, branch or HQ access. Effective immediately (the
+ * staff context re-reads it on every request).
+ */
+export async function saveRolePermissions(role: string, values: Record<string, boolean>): Promise<StaffFormState> {
+  try {
+    const ctx = await requireCapability("staff.manage");
+    // A forged call can send anything here; every way of reaching past the switch list
+    // (a role at or above the admin, an admin-only capability, one the admin lacks) is refused and logged.
+    const refuse = async (reason: string, attempted?: string[]): Promise<never> => {
+      await recordEscalationAttempt(ctx, { kind: "role_permissions", reason, role: clip(role), ...(attempted ? { attempted } : {}) });
+      throw new AuthorizationError();
+    };
+    if (!isRole(role) || !CONFIGURABLE_ROLE_CAPABILITIES[role] || !canManageRole(ctx.role, role)) return await refuse("role_not_configurable");
+    const allowed = CONFIGURABLE_ROLE_CAPABILITIES[role]!;
+    if (!values || typeof values !== "object" || Array.isArray(values)) throw new AuthorizationError("Choose on or off for every permission.");
+    const configurable = new Set<string>(allowed.map(({ capability }) => capability));
+    const outside = Object.keys(values).filter((key) => !configurable.has(key));
+    if (outside.length) await refuse("capability_not_configurable", outside.slice(0, 20).map(clip));
+    const next: Partial<Record<Capability, boolean>> = {};
+    for (const { capability } of allowed) {
+      const value = values[capability];
+      if (typeof value !== "boolean") throw new AuthorizationError("Choose on or off for every permission.");
+      // An admin can only hand out access they hold themselves.
+      if (value && !can(ctx, capability)) await refuse("capability_not_held", [capability]);
+      next[capability] = value;
+    }
+    const gymId = ctx.activeGymId;
+    await prisma.$transaction(async (tx) => {
+      const row = await tx.setting.findUnique({ where: { gymId_key: { gymId, key: ROLE_PERMISSIONS_SETTING } }, select: { value: true } });
+      const before = parseRolePermissionOverrides(row?.value);
+      const after = { ...before, [role]: next };
+      await tx.setting.upsert({
+        where: { gymId_key: { gymId, key: ROLE_PERMISSIONS_SETTING } },
+        create: { gymId, key: ROLE_PERMISSIONS_SETTING, value: JSON.stringify(after), description: "Employee access chosen by the gym admin" },
+        update: { value: JSON.stringify(after) },
+      });
+      await writeAudit(tx, { gymId, action: "STAFF_ROLE_PERMISSIONS_CHANGED", actor: { userId: ctx.userId, role: ctx.role }, entity: "Setting", entityId: ROLE_PERMISSIONS_SETTING, before: before[role] ?? {}, after: { role, ...next } });
+    });
+    revalidateStaff();
+    return { ok: true, message: "Employee access saved. It applies on their next click." };
+  } catch (err) {
+    return failure(err);
+  }
 }

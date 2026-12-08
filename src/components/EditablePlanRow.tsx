@@ -17,6 +17,7 @@ type Plan = {
 export default function EditablePlanRow({ plan }: { plan: Plan }) {
   const [isEditing, setIsEditing] = useState(false);
   const [isPending, setIsPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const isDayPlan = plan.durationUnit === "DAYS" || (!plan.durationMonths && Boolean(plan.durationDays));
   const [unit, setUnit] = useState(isDayPlan ? "DAYS" : "MONTHS");
 
@@ -60,7 +61,7 @@ export default function EditablePlanRow({ plan }: { plan: Plan }) {
   return (
     <tr className="bg-muted/10 border-l-2 border-l-brand-500">
       <td colSpan={5} className="p-0">
-        <form action={editMembershipPlan} onSubmit={handleEdit} className="flex flex-wrap items-center w-full px-4 py-2 gap-3">
+        <form action={async (fd) => { const res = await editMembershipPlan(fd); setIsPending(false); if (res.ok) { setError(null); setIsEditing(false); } else setError(res.error ?? "Could not save the plan."); }} onSubmit={handleEdit} className="flex flex-wrap items-center w-full px-4 py-2 gap-3">
           <input type="hidden" name="id" value={plan.id} />
           
           <div className="flex-1 min-w-[140px]">
@@ -118,12 +119,13 @@ export default function EditablePlanRow({ plan }: { plan: Plan }) {
             </button>
             <button 
               type="button" 
-              onClick={() => setIsEditing(false)}
+              onClick={() => { setError(null); setIsEditing(false); }}
               className="p-1.5 rounded-md text-muted-foreground hover:bg-muted transition-colors"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
+          {error && <p role="alert" className="w-full text-xs text-rose-500">{error}</p>}
         </form>
       </td>
     </tr>

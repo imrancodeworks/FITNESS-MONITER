@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { istDateKey } from "@/lib/time";
 import { writeAudit } from "@/lib/audit";
 import type { RoleValue } from "@/lib/permissions";
+import { DUPLICATE_WINDOW_MS } from "@/lib/punch";
 
 export const MAX_IMPORT_BYTES = 2 * 1024 * 1024; // 2 MB
 export const MAX_IMPORT_ROWS = 5000;
@@ -42,48 +43,52 @@ export function sanitizeCellValue(val: unknown): string {
   return str.trim();
 }
 
-/** Robust date parsing for various machine timestamp representations */
+/** IST wall-clock components → instant; null when a component is out of range (31/02, 25:00). */
+function istWallClock(year: number, month: number, day: number, hour: number, minute: number, second: number): Date | null {
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) return null;
+  const utc = Date.UTC(year, month - 1, day, hour, minute, second);
+  const check = new Date(utc);
+  // Rejects a day that does not exist in that month instead of rolling it into the next one.
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) return null;
+  return new Date(utc - 330 * 60_000);
+}
+
+/**
+ * An .xlsx date cell carries the wall-clock time the machine printed, which exceljs returns labelled
+ * as UTC (Excel has no time zone). Biometric exports are IST, so read those components as IST.
+ */
+export function excelCellToIst(value: Date): Date | null {
+  return istWallClock(value.getUTCFullYear(), value.getUTCMonth() + 1, value.getUTCDate(), value.getUTCHours(), value.getUTCMinutes(), value.getUTCSeconds());
+}
+
+/** Robust date parsing for machine timestamps. Times without an explicit offset are IST, on any server. */
 export function parseMachineTimestamp(dateStr: string, timeStr?: string): Date | null {
   if (!dateStr) return null;
 
-  // If dateStr is already an ISO or parsable standard string
   let combined = dateStr.trim();
   if (timeStr && timeStr.trim()) {
     combined = `${combined} ${timeStr.trim()}`;
   }
 
-  // Handle DD/MM/YYYY or DD-MM-YYYY
-  const dmyMatch = combined.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+  // DD/MM/YYYY or DD-MM-YYYY [HH:mm[:ss]] in IST (+05:30)
+  const dmyMatch = combined.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})(?:[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
   if (dmyMatch) {
-    const day = parseInt(dmyMatch[1]!, 10);
-    const month = parseInt(dmyMatch[2]!, 10) - 1;
-    const year = parseInt(dmyMatch[3]!, 10);
-    const hour = dmyMatch[4] ? parseInt(dmyMatch[4], 10) : 0;
-    const minute = dmyMatch[5] ? parseInt(dmyMatch[5], 10) : 0;
-    const second = dmyMatch[6] ? parseInt(dmyMatch[6], 10) : 0;
-    const d = new Date(year, month, day, hour, minute, second);
-    if (!isNaN(d.getTime())) return d;
+    return istWallClock(Number(dmyMatch[3]), Number(dmyMatch[2]), Number(dmyMatch[1]), Number(dmyMatch[4] ?? 0), Number(dmyMatch[5] ?? 0), Number(dmyMatch[6] ?? 0));
   }
 
-  // Handle YYYY-MM-DD or YYYY/MM/DD
-  const ymdMatch = combined.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+  // YYYY-MM-DD or YYYY/MM/DD [HH:mm[:ss]] (space or ISO "T") in IST (+05:30)
+  const ymdMatch = combined.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})(?:[T\s]+(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?)?$/);
   if (ymdMatch) {
-    const year = parseInt(ymdMatch[1]!, 10);
-    const month = parseInt(ymdMatch[2]!, 10) - 1;
-    const day = parseInt(ymdMatch[3]!, 10);
-    const hour = ymdMatch[4] ? parseInt(ymdMatch[4], 10) : 0;
-    const minute = ymdMatch[5] ? parseInt(ymdMatch[5], 10) : 0;
-    const second = ymdMatch[6] ? parseInt(ymdMatch[6], 10) : 0;
-    const d = new Date(year, month, day, hour, minute, second);
-    if (!isNaN(d.getTime())) return d;
+    return istWallClock(Number(ymdMatch[1]), Number(ymdMatch[2]), Number(ymdMatch[3]), Number(ymdMatch[4] ?? 0), Number(ymdMatch[5] ?? 0), Number(ymdMatch[6] ?? 0));
   }
 
   const standard = new Date(combined);
-  if (!isNaN(standard.getTime())) {
-    return standard;
-  }
-
-  return null;
+  if (isNaN(standard.getTime())) return null;
+  // An explicit offset ("Z", "+05:30", "GMT") is an exact instant.
+  if (/\d:\d{2}(?::\d{2}(?:\.\d+)?)?\s*(?:Z|[+-]\d{2}:?\d{2})$/i.test(combined) || /\b(?:GMT|UTC)\b/i.test(combined)) return standard;
+  // Anything else ("Dec 5 2026 7:00 AM") was read in the server's time zone: re-read its
+  // wall-clock as IST so the result does not depend on where the server runs.
+  return istWallClock(standard.getFullYear(), standard.getMonth() + 1, standard.getDate(), standard.getHours(), standard.getMinutes(), standard.getSeconds());
 }
 
 interface NormalizedPunch {
@@ -111,9 +116,13 @@ export async function parseAttendanceFile(
 
   if (isCsv) {
     const stream = Readable.from(buffer);
-    await workbook.csv.read(stream);
+    // Keep date text as text: exceljs would turn it into a Date in the server's local time zone.
+    // Numbers still become numbers, as before.
+    await workbook.csv.read(stream, {
+      map: (datum: string) => (datum === "" ? null : datum.trim() !== "" && Number.isFinite(Number(datum)) ? Number(datum) : datum),
+    });
   } else {
-    await workbook.xlsx.load(buffer as any);
+    await workbook.xlsx.load(buffer as unknown as Parameters<typeof workbook.xlsx.load>[0]);
   }
 
   const worksheet = workbook.worksheets[0];
@@ -201,11 +210,11 @@ export async function parseAttendanceFile(
     const idVal = sanitizeCellValue(row.getCell(idCol).value);
     if (!idVal) continue; // skip blank rows
 
-    let rawTime = row.getCell(timeCol).value;
+    const rawTime = row.getCell(timeCol).value;
     let parsedDate: Date | null = null;
 
     if (rawTime instanceof Date) {
-      parsedDate = rawTime;
+      parsedDate = excelCellToIst(rawTime);
     } else {
       const timeStr = sanitizeCellValue(rawTime);
       const dateStr = dateCol !== -1 && dateCol !== timeCol ? sanitizeCellValue(row.getCell(dateCol).value) : "";
@@ -325,8 +334,25 @@ export async function importAttendancePunches(
 
   // 5. Commit punches transactionally
   await prisma.$transaction(async (tx) => {
-    for (const [_, dayPunches] of grouped) {
-      const member = dayPunches[0]!.member;
+    for (const [_, rawDayPunches] of grouped) {
+      const member = rawDayPunches[0]!.member;
+
+      // Collapse repeat AUTO taps (a double press on the reader is seconds apart, rarely identical)
+      // before IN/OUT pairing, with the same window the live gate uses.
+      const dayPunches: typeof rawDayPunches = [];
+      for (const item of rawDayPunches) {
+        const prev = dayPunches[dayPunches.length - 1];
+        if (
+          prev &&
+          item.punch.direction === "AUTO" &&
+          prev.punch.direction === "AUTO" &&
+          item.punch.timestamp.getTime() - prev.punch.timestamp.getTime() < DUPLICATE_WINDOW_MS
+        ) {
+          result.skippedDuplicateCount++;
+          continue;
+        }
+        dayPunches.push(item);
+      }
 
       // If explicit directions exist or need auto-pairing
       for (let i = 0; i < dayPunches.length; i++) {

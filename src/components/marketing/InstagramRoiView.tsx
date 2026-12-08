@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition, useActionState, useEffect } from "react";
+import { useClientValue } from "@/lib/use-client-value";
 import {
   Camera,
   Plus,
@@ -26,6 +27,7 @@ import {
 } from "@/app/actions/instagram";
 import type { InstagramPostRoiRow, InstagramSyncResult } from "@/lib/instagram";
 import { formatINR } from "@/lib/payments";
+import { istTodayKey } from "@/lib/ist-date";
 
 interface InstagramRoiViewProps {
   posts: InstagramPostRoiRow[];
@@ -49,12 +51,7 @@ export default function InstagramRoiView({
   const [isSyncing, startSyncTransition] = useTransition();
   const [syncStatus, setSyncStatus] = useState<InstagramSyncResult | null>(null);
 
-  const [origin, setOrigin] = useState("");
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      setOrigin(window.location.origin);
-    }
-  }, []);
+  const origin = useClientValue(() => window.location.origin, "");
 
   const handleCopyLink = async (postId: string) => {
     const url = origin
@@ -343,7 +340,7 @@ function AddPostForm({ onDone }: { onDone: () => void }) {
           id="postedAt"
           name="postedAt"
           type="date"
-          defaultValue={new Date().toISOString().slice(0, 10)}
+          defaultValue={istTodayKey()}
           className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500"
         />
       </div>

@@ -8,6 +8,9 @@ import { decryptSecret } from "@/lib/crypto";
 import { clientIp } from "@/lib/client-ip";
 import { prisma } from "@/lib/prisma";
 import { verifyTotp } from "@/lib/totp";
+import { ensurePlanRules } from "@/lib/plan-rules";
+import type { AuthenticationResponseJSON } from "@simplewebauthn/server";
+import { claimPasskeyChallenge, totpFallbackAllowed, verifyAdminAssertion } from "@/lib/platform-passkey";
 import { PLATFORM_ADMIN_COOKIE, createPlatformToken, platformCookieOptions, verifyPlatformToken } from "@/lib/platform-session";
 
 export { PLATFORM_ADMIN_COOKIE, createPlatformToken, platformCookieOptions, verifyPlatformToken };
@@ -42,6 +45,7 @@ export async function requirePlatformAdmin(): Promise<PlatformPrincipal | null> 
 export async function requirePlatformAdminPage(): Promise<PlatformPrincipal> {
   const admin = await requirePlatformAdmin();
   if (!admin) redirect("/super-admin/login");
+  await ensurePlanRules();
   return admin;
 }
 
@@ -83,10 +87,11 @@ async function recordFailedLogin(email: string, ip: string, adminId: string | nu
 }
 
 /** Generic response for every invalid, unknown, inactive, locked, or replayed login. */
-export async function platformAdminLogin(input: { email: string; password: string; code: string; headers: Headers }, now = new Date()): Promise<{ ok: true; token: string; admin: PlatformPrincipal } | { ok: false }> {
+export async function platformAdminLogin(input: { email: string; password: string; code: string; headers: Headers; assertion?: AuthenticationResponseJSON | null; expectedChallenge?: string | null }, now = new Date()): Promise<{ ok: true; token: string; admin: PlatformPrincipal; method: "passkey" | "totp" } | { ok: false }> {
   const email = String(input.email ?? "").trim().toLowerCase().slice(0, 254);
   const password = String(input.password ?? "").slice(0, 512);
   const code = String(input.code ?? "");
+  const usePasskey = Boolean(input.assertion && input.expectedChallenge);
   const ip = clientIp(input.headers) ?? "unknown";
   const safeEmail = email || "unknown";
   const keys = [accountRateKey(safeEmail), ipRateKey(ip)];
@@ -98,14 +103,21 @@ export async function platformAdminLogin(input: { email: string; password: strin
       dummyPasswordHash,
     ]);
     const passwordValid = await bcrypt.compare(password, admin?.passwordHash ?? fallbackHash);
-    const totpCounter = verifyTotp(admin?.totpSecretEncrypted && admin.totpEnabled ? decryptSecret(admin.totpSecretEncrypted) ?? DUMMY_TOTP_SECRET : DUMMY_TOTP_SECRET, code, now);
+    const totpCounter = usePasskey ? null : verifyTotp(admin?.totpSecretEncrypted && admin.totpEnabled ? decryptSecret(admin.totpSecretEncrypted) ?? DUMMY_TOTP_SECRET : DUMMY_TOTP_SECRET, code, now);
     const locked = await hasReachedFailureLimit(tx, keys, now);
-    if (!admin || !admin.isActive || !admin.totpEnabled || !admin.totpSecretEncrypted || !passwordValid || totpCounter === null || locked) {
+    const passkeyCount = admin ? await tx.platformAdminPasskey.count({ where: { adminId: admin.id } }) : 0;
+    // Second factor: a verified passkey (Face ID / fingerprint), or a TOTP code only while no passkey is enrolled (or break-glass fallback is on).
+    let secondFactorOk = false;
+    if (admin && passwordValid && !locked) {
+      if (usePasskey) secondFactorOk = (await claimPasskeyChallenge(tx, input.expectedChallenge!, now)) && (await verifyAdminAssertion(tx, admin.id, input.expectedChallenge!, input.assertion!, now));
+      else secondFactorOk = totpCounter !== null && (passkeyCount === 0 || totpFallbackAllowed());
+    }
+    if (!admin || !admin.isActive || !admin.totpEnabled || !admin.totpSecretEncrypted || !passwordValid || !secondFactorOk || locked) {
       if (!locked) { await incrementWindowCounter(tx, keys[0]!, now); await incrementWindowCounter(tx, keys[1]!, now); }
       await tx.platformAuditLog.create({ data: { adminId: admin?.id ?? null, actorEmail: safeEmail, action: "PLATFORM_ADMIN_LOGIN_FAILED", ipAddress: ip === "unknown" ? null : ip } });
       return null;
     }
-    const claimed = await claimTotpStepOnce(tx, admin.id, totpCounter, now);
+    const claimed = usePasskey ? true : await claimTotpStepOnce(tx, admin.id, totpCounter!, now);
     const update = claimed ? await tx.platformAdmin.updateMany({ where: { id: admin.id, sessionVersion: admin.sessionVersion, isActive: true, totpEnabled: true }, data: { lastLoginAt: now } }) : { count: 0 };
     if (!update.count) {
       await incrementWindowCounter(tx, keys[0]!, now); await incrementWindowCounter(tx, keys[1]!, now);
@@ -113,12 +125,12 @@ export async function platformAdminLogin(input: { email: string; password: strin
       return null;
     }
     await tx.rateLimit.deleteMany({ where: { key: { in: keys } } });
-    await tx.platformAuditLog.create({ data: { adminId: admin.id, actorEmail: admin.email, action: "PLATFORM_ADMIN_LOGIN_SUCCESS", ipAddress: ip === "unknown" ? null : ip } });
+    await tx.platformAuditLog.create({ data: { adminId: admin.id, actorEmail: admin.email, action: "PLATFORM_ADMIN_LOGIN_SUCCESS", ipAddress: ip === "unknown" ? null : ip, afterJson: { method: usePasskey ? "passkey" : "totp" } } });
     return { id: admin.id, email: admin.email, name: admin.name, sessionVersion: admin.sessionVersion };
   });
   if (!principal) return { ok: false };
   const token = await createPlatformToken(principal.id, principal.sessionVersion, now);
-  return { ok: true, token, admin: principal };
+  return { ok: true, token, admin: principal, method: usePasskey ? "passkey" : "totp" };
 }
 
 export async function recordPlatformLogout(admin: PlatformPrincipal, ip: string | null): Promise<void> {

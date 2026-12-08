@@ -24,7 +24,7 @@ import { setGymSetting } from "../src/lib/gym-settings";
 
 describe("Blind Cash Drawer Shift Close (Task 2)", () => {
   it("Shift close computes exact variance in SQL, enforces idempotency, and records to AuditLog", async () => {
-    const gym = await prisma.gym.findFirst();
+    const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
     assert.ok(gym, "Expected a gym");
     const user = await prisma.user.findFirst({ where: { gymId: gym.id } });
     assert.ok(user, "Expected a user");
@@ -96,7 +96,7 @@ describe("Blind Cash Drawer Shift Close (Task 2)", () => {
   });
 
   it("serializes concurrent closes with different keys into consecutive shift windows", async () => {
-    const gym = await prisma.gym.findFirst();
+    const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
     assert.ok(gym);
     const user = await prisma.user.findFirst({ where: { gymId: gym.id } });
     assert.ok(user);
@@ -116,7 +116,7 @@ describe("Blind Cash Drawer Shift Close (Task 2)", () => {
   });
 
   it("Feature flag cash_drawer_close guards Server Actions when disabled", async () => {
-    const gym = await prisma.gym.findFirst();
+    const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
     assert.ok(gym);
 
     // Disable cash_drawer_close
@@ -151,7 +151,7 @@ describe("Anti-Poaching Staff Phone Masking (Task 2)", () => {
   });
 
   it("shouldMaskPhones enforces role boundaries and setting toggle", async () => {
-    const gym = await prisma.gym.findFirst();
+    const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
     assert.ok(gym);
 
     // By default (setting false / unset), nobody is masked
@@ -198,7 +198,7 @@ describe("Manager Audit Log Viewer (Task 2)", () => {
   });
 
   it("getAuditLogs returns paginated, tenant-scoped audit records", async () => {
-    const gym = await prisma.gym.findFirst();
+    const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
     assert.ok(gym);
 
     const result = await getAuditLogs(gym.id, { page: 1, pageSize: 15 });

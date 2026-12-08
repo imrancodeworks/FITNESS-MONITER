@@ -9,7 +9,8 @@ import { writeAudit } from "@/lib/audit";
 import { slotAccessOptions } from "@/lib/slot-access";
 
 /** A second IN within this window is treated as a duplicate tap, not a toggle. */
-const DUPLICATE_WINDOW_MS = 10 * 60 * 1000;
+/** Repeat AUTO taps within this window are one gate event (live punches and bulk imports alike). */
+export const DUPLICATE_WINDOW_MS = 10 * 60 * 1000;
 /** Open sessions older than this are not closed by a later punch. */
 const MAX_SESSION_MS = 20 * 60 * 60 * 1000;
 /** Punches older than this are historical backfill: recorded, but never used to deny/lock. */

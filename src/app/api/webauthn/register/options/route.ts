@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { readJsonRequest, WebAuthnRegisterOptionsBody } from "@/lib/route-schemas";
 import { guardFeatureForApi } from "@/lib/feature-flags";
 import { hitRateLimit } from "@/lib/rate-limit";
 import { clientIp } from "@/lib/client-ip";
+import { publicWebAuthnError } from "@/lib/webauthn-errors";
 import { getMemberRegistrationOptions } from "@/lib/webauthn";
 import { getStaffContext, hasBranchAccess } from "@/lib/auth-guard";
 import { getGymSubscriptionLifecycle } from "@/lib/entitlements";
@@ -11,11 +13,14 @@ export async function POST(req: NextRequest) {
   try {
     const staff = await getStaffContext();
     const memberSessionId = await getMemberSessionId();
-    const body = await req.json();
-    const memberId = String(body.memberId || "").trim();
-    const gymId = staff?.activeGymId || String(body.gymId || "").trim();
+    const body = await readJsonRequest(req, 32_768);
+    if (!body.ok) return NextResponse.json({ error: body.error }, { status: body.status });
+    const parsed = WebAuthnRegisterOptionsBody.safeParse(body.value);
+    if (!parsed.success) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+    const memberId = parsed.data.memberId;
+    const gymId = staff?.activeGymId || parsed.data.gymId || "";
 
-    if (!gymId || !memberId) {
+    if (!gymId) {
       return NextResponse.json({ error: "gymId and memberId are required." }, { status: 400 });
     }
     const lifecycle = await getGymSubscriptionLifecycle(gymId);
@@ -24,7 +29,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Verify authorization: must be either authenticated staff for this gym OR the member themselves
-    const isAuthorizedStaff = staff && (staff.activeGymId === gymId || (await hasBranchAccess(staff, gymId)));
+    const isAuthorizedStaff = staff && !staff.mustChangePassword && (staff.activeGymId === gymId || (await hasBranchAccess(staff, gymId)));
     const isAuthorizedMember = memberSessionId && memberSessionId === memberId;
 
     if (!isAuthorizedStaff && !isAuthorizedMember) {
@@ -53,7 +58,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to generate registration options." },
+      { error: publicWebAuthnError(err, "Failed to generate registration options.") },
       { status: 400 }
     );
   }

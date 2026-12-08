@@ -21,3 +21,15 @@ export const PlatformGymMutationSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("limits"), maxActiveMembers: z.number().int().min(1).max(100000), maxStaffUsers: z.number().int().min(1).max(1000), note: z.string().trim().max(500).optional() }).strict(),
   z.object({ action: z.literal("override"), featureKey: z.enum(FEATURE_FLAGS), enabled: z.boolean().nullable() }).strict(),
 ]);
+
+export const PlatformPlanRuleSchema = z.union([
+  z.object({ reset: z.literal(true) }).strict(),
+  z.object({
+    maxActiveMembers: z.number().int().min(1).max(100000),
+    maxStaffUsers: z.number().int().min(1).max(1000),
+    monthlyInr: z.number().int().min(0).max(1_000_000),
+    features: z.array(z.enum(FEATURE_FLAGS)).max(FEATURE_FLAGS.length),
+    rateLimits: z.record(z.string().max(64), z.number().int().min(0).max(100000)),
+    applyToExistingGyms: z.boolean(),
+  }).strict(),
+]);

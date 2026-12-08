@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import BackButton from "@/components/BackButton";
+import LiveRefresh from "@/components/LiveRefresh";
 
 export function PlatformNav({ name, email }: { name: string; email: string }) {
   const [pending, setPending] = useState(false);
@@ -25,7 +26,9 @@ export function PlatformNav({ name, email }: { name: string; email: string }) {
           <Link href="/super-admin" className="rounded-lg px-3 py-2 text-white/80 hover:bg-white/10">Overview</Link>
           <Link href="/super-admin/gyms" className="rounded-lg px-3 py-2 text-white/80 hover:bg-white/10">Gyms</Link>
           <Link href="/super-admin/demo" className="rounded-lg px-3 py-2 text-white/80 hover:bg-white/10">Demo Mode</Link>
+          <Link href="/super-admin/plans" className="rounded-lg px-3 py-2 text-white/80 hover:bg-white/10">Plan rules</Link>
           <Link href="/super-admin/audit" className="rounded-lg px-3 py-2 text-white/80 hover:bg-white/10">Audit trail</Link>
+          <Link href="/super-admin/security" className="rounded-lg px-3 py-2 text-white/80 hover:bg-white/10">Security</Link>
         </nav>
         <div className="hidden items-center gap-3 lg:flex">
           <div className="text-right"><p className="text-sm font-medium">{name}</p><p className="text-xs text-white/55">{email}</p></div>
@@ -37,7 +40,7 @@ export function PlatformNav({ name, email }: { name: string; email: string }) {
 }
 
 export function Panel({ children, name, email }: { children: React.ReactNode; name: string; email: string }) {
-  return <><PlatformNav name={name} email={email} /><main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:py-10"><BackButton hideOn="/super-admin" fallback="/super-admin" className="border-white/20 text-white/70 hover:bg-white/10" />{children}</main></>;
+  return <><PlatformNav name={name} email={email} /><main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:py-10"><LiveRefresh intervalMs={45_000} /><BackButton hideOn="/super-admin" fallback="/super-admin" className="border-white/20 text-white/70 hover:bg-white/10" />{children}</main></>;
 }
 
 export function MetricCard({ label, value, accent = "#DAF7A6", caption }: { label: string; value: string; accent?: string; caption?: string }) {

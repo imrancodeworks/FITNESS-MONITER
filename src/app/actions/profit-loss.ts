@@ -8,8 +8,9 @@ import { prisma } from "@/lib/prisma";
 import { assertFeatureForAction } from "@/lib/feature-flags";
 import { parseIstDay } from "@/lib/ist-date";
 import { writeAudit } from "@/lib/audit";
+import { formFields } from "@/lib/form-data";
 
-const expenseInput = z.object({
+const expenseInput = z.strictObject({
   category: z.enum(["RENT", "ELECTRICITY_UTILITIES", "STAFF_SALARY", "EQUIPMENT_MAINTENANCE", "POS_INVENTORY", "MARKETING_ADS", "CLEANING_SUPPLIES", "OTHER"]),
   title: z.string().trim().min(2).max(120),
   amount: z.coerce.number().positive().finite().max(100_000_000),
@@ -25,7 +26,7 @@ export async function recordGymExpense(formData: FormData): Promise<void> {
   const ctx = await requireCapability("finance.view");
   const gym = await getCurrentGym();
   await assertFeatureForAction(gym.id, "profit_loss_erp");
-  const parsed = expenseInput.safeParse(Object.fromEntries(formData.entries()));
+  const parsed = expenseInput.safeParse(formFields(formData));
   if (!parsed.success) throw new Error("Expense details are invalid.");
   const input = parsed.data;
   const expenseDate = parseIstDay(input.expenseDate);
@@ -43,13 +44,13 @@ export async function recordGymExpense(formData: FormData): Promise<void> {
   revalidatePath("/reports/profit-loss");
 }
 
-const reverseInput = z.object({ id: z.string().uuid(), month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) });
+const reverseInput = z.strictObject({ id: z.string().uuid(), month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) });
 
 export async function voidGymExpense(formData: FormData): Promise<void> {
   const ctx = await requireCapability("finance.view");
   const gym = await getCurrentGym();
   await assertFeatureForAction(gym.id, "profit_loss_erp");
-  const parsed = reverseInput.safeParse(Object.fromEntries(formData.entries()));
+  const parsed = reverseInput.safeParse(formFields(formData));
   if (!parsed.success) throw new Error("Expense reference is invalid.");
   await prisma.$transaction(async (tx) => {
     const expense = await tx.gymExpense.findFirst({ where: { id: parsed.data.id, gymId: gym.id, isReversed: false },

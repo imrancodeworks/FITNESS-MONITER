@@ -8,6 +8,7 @@ import { getCurrentGymId } from "@/lib/gym";
 import { normalizeIndianPhone } from "@/lib/phone";
 import { parseIstTimestamp } from "@/lib/time";
 import { LEAD_SOURCES, LEAD_STATUSES, type LeadStatusValue } from "@/lib/crm";
+import type { LeadSource } from "@prisma/client";
 import { assertFeatureForAction } from "@/lib/feature-flags";
 
 export interface LeadFormState {
@@ -31,7 +32,7 @@ function revalidateLeads() {
   revalidatePath("/", "layout"); // sidebar follow-up badge
 }
 
-const createSchema = z.object({
+const createSchema = z.strictObject({
   name: z.string().min(2, "Enter the lead's name").max(80),
   email: z.union([z.literal(""), z.email("Enter a valid email")]),
   source: z.enum(LEAD_SOURCES),
@@ -105,7 +106,7 @@ export async function createLead(_prev: LeadFormState, fd: FormData): Promise<Le
       name: data.name,
       phone: phone.e164,
       email: data.email || null,
-      source: data.source as any,
+      source: data.source as LeadSource,
       fitnessGoal: data.fitnessGoal || null,
       notes: data.notes || null,
       budget,
@@ -119,7 +120,7 @@ export async function createLead(_prev: LeadFormState, fd: FormData): Promise<Le
   return { ok: true };
 }
 
-const moveSchema = z.object({
+const moveSchema = z.strictObject({
   status: z.enum(LEAD_STATUSES),
   trialDate: z.string().optional(),
   lostReason: z.string().max(80).optional(),
@@ -172,10 +173,11 @@ export async function markLeadContacted(leadId: string): Promise<LeadActionResul
   await requireCapability("desk.operate");
   const gymId = await getCurrentGymId();
   const now = new Date();
-  await prisma.$transaction([
+  const [advanced, touched] = await prisma.$transaction([
     prisma.lead.updateMany({ where: { id: leadId, gymId, status: "NEW" }, data: { status: "CONTACTED", lastContactedAt: now } }),
     prisma.lead.updateMany({ where: { id: leadId, gymId, status: { not: "NEW" } }, data: { lastContactedAt: now } }),
   ]);
+  if (!advanced.count && !touched.count) return { ok: false, error: "Lead not found." };
   revalidateLeads();
   return { ok: true };
 }

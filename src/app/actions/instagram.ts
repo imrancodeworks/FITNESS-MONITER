@@ -9,7 +9,7 @@ import { writeAudit } from "@/lib/audit";
 import { assertFeatureForAction } from "@/lib/feature-flags";
 import { syncInstagramGraphApi, type InstagramSyncResult } from "@/lib/instagram";
 
-const createPostSchema = z.object({
+const createPostSchema = z.strictObject({
   title: z.string().trim().max(100).optional().nullable(),
   postUrl: z.string().trim().url("Please enter a valid Instagram URL (e.g. https://www.instagram.com/p/...)"),
   views: z.coerce.number().int().min(0, "Views cannot be negative").default(0),

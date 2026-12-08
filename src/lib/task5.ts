@@ -6,7 +6,7 @@ import type { Prisma, Role } from "@prisma/client";
 import type { PosPaymentMode } from "@prisma/client";
 import { z } from "zod";
 
-export const bodyMetricsSchema = z.object({heightCm:z.number().min(50).max(260).nullable(),weightKg:z.number().min(20).max(350).nullable()});
+export const bodyMetricsSchema = z.strictObject({heightCm:z.number().min(50).max(260).nullable(),weightKg:z.number().min(20).max(350).nullable()});
 
 export const onboardingDefinitions = [
   [1, "Orientation", "Orientation, equipment walkthrough & baseline body metrics"],

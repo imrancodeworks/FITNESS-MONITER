@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { formatIst } from "@/lib/ist-date";
+import { formatIst, istAddDays, istDateKey, istTodayKey } from "@/lib/ist-date";
 import { PauseCircle, PlayCircle, AlertCircle, Calendar } from "lucide-react";
 import { freezeMembershipAction, unfreezeMembershipAction } from "@/app/actions/freeze";
 
@@ -34,11 +34,10 @@ export default function FreezeMembershipCard({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  // Default dates: today to 7 days later
-  const todayStr = new Date().toISOString().split("T")[0]!;
-  const nextWeek = new Date();
-  nextWeek.setDate(nextWeek.getDate() + 7);
-  const nextWeekStr = nextWeek.toISOString().split("T")[0]!;
+  // Default dates: today to 7 days later, on the IST calendar (toISOString() is UTC, which is
+  // still "yesterday" between midnight and 05:30 IST, and the server refuses retroactive freezes).
+  const todayStr = istTodayKey();
+  const nextWeekStr = istDateKey(istAddDays(new Date(), 7));
 
   const [startDate, setStartDate] = useState(todayStr);
   const [endDate, setEndDate] = useState(nextWeekStr);

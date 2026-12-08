@@ -29,7 +29,7 @@ export default function MemberAppLayout({ children }: { children: React.ReactNod
       className="min-h-dvh w-full px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]"
       style={{ backgroundImage: "radial-gradient(700px 420px at 50% -10%, rgb(6 182 212 / 0.18), transparent 70%)" }}
     >
-      <div className="mx-auto w-full max-w-md">{children}</div>
+      <main className="mx-auto w-full max-w-md">{children}</main>
       <ServiceWorkerRegistration />
     </div>
   );

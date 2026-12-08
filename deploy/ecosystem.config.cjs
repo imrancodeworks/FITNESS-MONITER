@@ -36,6 +36,7 @@ module.exports = {
         ...fileEnv,
         ...pooled,
         NODE_ENV: "production",
+        TZ: "Asia/Kolkata",
         PORT: 3060,
         HOSTNAME: "127.0.0.1",
       },

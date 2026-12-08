@@ -43,7 +43,7 @@ describe("Task 5 pure security and domain checks", () => {
     assert.match(page,/totalRevenue:\s*canViewFinance\s*\?\s*r\.totalRevenue\s*:\s*null/);
   });
   it("creates the four onboarding milestones and blocks cross-gym diet plan writes", async () => {
-    const gym=await prisma.gym.findFirst();assert.ok(gym);
+    const gym=await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });assert.ok(gym);
     const otherGym=await prisma.gym.findFirst({where:{id:{not:gym.id}}});assert.ok(otherGym);
     const user=await prisma.user.findFirst({where:{gymId:gym.id}});assert.ok(user);
     const suffix=`${Date.now()}`;const phone=`98${suffix.slice(-8)}`;let observed=false;
@@ -65,7 +65,7 @@ describe("Task 5 pure security and domain checks", () => {
     assert.equal(await prisma.member.count({where:{gymId:gym.id,phoneNumber:phone}}),0);
   });
   it("replays POS idempotency and recomputes totals from the tenant catalog", async () => {
-    const gym=await prisma.gym.findFirst();assert.ok(gym);const otherGym=await prisma.gym.findFirst({where:{id:{not:gym.id}}});assert.ok(otherGym);const user=await prisma.user.findFirst({where:{gymId:gym.id}});assert.ok(user);
+    const gym=await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });assert.ok(gym);const otherGym=await prisma.gym.findFirst({where:{id:{not:gym.id}}});assert.ok(otherGym);const user=await prisma.user.findFirst({where:{gymId:gym.id}});assert.ok(user);
     const key=`task5-pos-${Date.now()}`;let observed=false;
     try {
       await prisma.$transaction(async tx=>{
@@ -84,7 +84,7 @@ describe("Task 5 pure security and domain checks", () => {
     assert.equal(observed,true);assert.equal(await prisma.posSale.count({where:{gymId:gym.id,idempotencyKey:key}}),0);
   });
   it("redeems amenity credits conditionally and never allows a negative balance", async () => {
-    const gym=await prisma.gym.findFirst();assert.ok(gym);const user=await prisma.user.findFirst({where:{gymId:gym.id}});assert.ok(user);const suffix=`${Date.now()}`;let observed=false;
+    const gym=await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });assert.ok(gym);const user=await prisma.user.findFirst({where:{gymId:gym.id}});assert.ok(user);const suffix=`${Date.now()}`;let observed=false;
     try {
       await prisma.$transaction(async tx=>{
         const member=await tx.member.create({data:{gymId:gym.id,memberId:`T5-A-${suffix}`,fullName:"Task Five Amenity Fixture",phoneNumber:`97${suffix.slice(-8)}`}});
@@ -99,7 +99,7 @@ describe("Task 5 pure security and domain checks", () => {
     assert.equal(observed,true);
   });
   it("rejects a slot assignment that would exceed capacity", async () => {
-    const gym=await prisma.gym.findFirst();assert.ok(gym);const user=await prisma.user.findFirst({where:{gymId:gym.id}});assert.ok(user);const suffix=`${Date.now()}`;let observed=false;
+    const gym=await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });assert.ok(gym);const user=await prisma.user.findFirst({where:{gymId:gym.id}});assert.ok(user);const suffix=`${Date.now()}`;let observed=false;
     try {
       await prisma.$transaction(async tx=>{
         const one=await tx.member.create({data:{gymId:gym.id,memberId:`T5-S1-${suffix}`,fullName:"Slot Fixture One",phoneNumber:`96${suffix.slice(-8)}`}});

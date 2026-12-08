@@ -6,6 +6,7 @@ import { demoFeatureSettings, FEATURE_FLAGS, PLAN_CATALOG } from "@/lib/plan-cat
 import { istAddDays, istAddMonths, istDateKey, istEndOfDay, istStartOfDay, parseIstDay } from "@/lib/ist-date";
 import { lockTenantQuotaChanges } from "@/lib/entitlements";
 import { writePlatformAudit } from "@/lib/platform-audit";
+import { ensurePlanRules } from "@/lib/plan-rules";
 import { createDemoSessionToken } from "@/lib/session";
 
 type Db = PrismaClient | Prisma.TransactionClient;
@@ -320,6 +321,7 @@ export async function switchDemoGymTier(gymId: string, planTier: PlanTier, actor
     failUnlessDemo(gym);
     await lockTenantQuotaChanges(gym.id, tx);
     const before = { planTier: gym.planTier, maxActiveMembers: gym.maxActiveMembers, maxStaffUsers: gym.maxStaffUsers };
+    await ensurePlanRules();
     const flags = demoFeatureSettings(planTier);
     await tx.setting.deleteMany({ where: { gymId, key: { in: [...FEATURE_FLAGS, "mask_member_phones_for_staff"] } } });
     await tx.setting.createMany({ data: [

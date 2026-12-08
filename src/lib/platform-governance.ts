@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { sanitizeAuditJson } from "@/lib/audit-viewer";
 import { writePlatformAudit, type PlatformAuditEntry } from "@/lib/platform-audit";
 import { lockTenantQuotaChanges } from "@/lib/entitlements";
+import { ensurePlanRules } from "@/lib/plan-rules";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 const PAGE_SIZE = 50;
@@ -16,6 +17,8 @@ function transaction<T>(db: Db, callback: (tx: Prisma.TransactionClient) => Prom
 }
 
 export async function getPlatformOverview(now = new Date(), db: Db = prisma) {
+  await ensurePlanRules();
+  const priceStarter = PLAN_CATALOG.STARTER.monthlyInr, priceGrowth = PLAN_CATALOG.GROWTH_PRO.monthlyInr, priceEnterprise = PLAN_CATALOG.ENTERPRISE.monthlyInr;
   const starts = istStartOfDay(now);
   const expiringLimit = istEndOfDay(istAddDays(starts, 7));
   const [rows, expiringSoon] = await Promise.all([
@@ -27,7 +30,7 @@ export async function getPlatformOverview(now = new Date(), db: Db = prisma) {
         COUNT(*) FILTER (WHERE NOT "isDemo" AND "subscriptionStatus" = 'SUSPENDED') AS "suspended",
         COUNT(*) FILTER (WHERE NOT "isDemo" AND "subscriptionStatus" IN ('ACTIVE','TRIAL') AND "subscriptionEndsAt" >= ${starts} AND "subscriptionEndsAt" <= ${expiringLimit}) AS "expiringSevenDays",
         COALESCE(SUM(CASE WHEN NOT "isDemo" AND "subscriptionStatus" = 'ACTIVE' THEN
-          CASE "planTier" WHEN 'STARTER' THEN 299 WHEN 'GROWTH_PRO' THEN 799 WHEN 'ENTERPRISE' THEN 1799 ELSE 0 END
+          CASE "planTier" WHEN 'STARTER' THEN ${priceStarter}::bigint WHEN 'GROWTH_PRO' THEN ${priceGrowth}::bigint WHEN 'ENTERPRISE' THEN ${priceEnterprise}::bigint ELSE 0 END
           ELSE 0 END), 0) AS "monthlyRecurringRevenue"
       FROM "Gym"`,
     db.gym.findMany({ where: { isDemo: false, subscriptionStatus: { in: ["ACTIVE", "TRIAL"] }, subscriptionEndsAt: { gte: starts, lte: expiringLimit } }, orderBy: { subscriptionEndsAt: "asc" }, take: 20, select: { id: true, name: true, slug: true, planTier: true, subscriptionStatus: true, subscriptionEndsAt: true } }),
@@ -40,7 +43,9 @@ export async function getPlatformOverview(now = new Date(), db: Db = prisma) {
 export async function listPlatformGyms(input: { q?: string; planTier?: PlanTier; subscriptionStatus?: string; page?: number }) {
   const page = Math.max(1, Math.floor(input.page ?? 1));
   const where: Prisma.GymWhereInput = { isDemo: false };
-  if (input.q?.trim()) where.OR = [{ name: { startsWith: input.q.trim().slice(0, 80) } }, { slug: { startsWith: input.q.trim().slice(0, 80) } }];
+  const q = input.q?.trim().slice(0, 80);
+  // Case-insensitive: operators type "gold" for "Gold's Gym". Slugs are stored lower-case (prefix index).
+  if (q) where.OR = [{ name: { contains: q, mode: "insensitive" } }, { slug: { startsWith: q.toLowerCase() } }, { email: { startsWith: q.toLowerCase() } }];
   if (input.planTier) where.planTier = input.planTier;
   if (["TRIAL", "ACTIVE", "GRACE", "SUSPENDED"].includes(input.subscriptionStatus ?? "")) where.subscriptionStatus = input.subscriptionStatus as "TRIAL" | "ACTIVE" | "GRACE" | "SUSPENDED";
   const [total, gyms] = await Promise.all([
@@ -69,11 +74,12 @@ export async function createPlatformGym(input: { name: string; slug: string; own
   if (endsAt <= startsAt) throw new Error("Expiry date must be today or later in IST.");
   const tier = input.planTier === "GROWTH_PRO" ? "pro" : input.planTier.toLowerCase() as TenantTier;
   const passwordHash = await bcrypt.hash(input.password, 12);
+  await ensurePlanRules();
   return transaction(db, async (tx) => {
     const duplicate = await tx.gym.findUnique({ where: { slug: input.slug }, select: { id: true } });
     const duplicateEmail = await tx.user.findUnique({ where: { email: input.ownerEmail.toLowerCase() }, select: { id: true } });
     if (duplicate || duplicateEmail) throw new Error("Gym slug or manager email is already in use.");
-    const provisioned = await provisionTenantInTransaction(tx, { name: input.name, slug: input.slug, ownerEmail: input.ownerEmail, ownerName: input.ownerName, tier, password: input.password }, passwordHash);
+    const provisioned = await provisionTenantInTransaction(tx, { name: input.name, slug: input.slug, ownerEmail: input.ownerEmail, ownerName: input.ownerName, tier, password: input.password }, passwordHash, { adminId: admin.id, actorEmail: admin.email, ipAddress: ip });
     const gym = await tx.gym.update({ where: { id: provisioned.gymId }, data: { planTier: input.planTier, subscriptionStatus: input.status, subscriptionStartsAt: startsAt, subscriptionEndsAt: endsAt, graceEndsAt: istEndOfDay(istAddDays(endDay, 5)), maxActiveMembers: PLAN_CATALOG[input.planTier].maxActiveMembers, maxStaffUsers: PLAN_CATALOG[input.planTier].maxStaffUsers } });
     await writePlatformAudit(tx, { adminId: admin.id, actorEmail: admin.email, action: "PLATFORM_GYM_CREATED", targetGymId: gym.id, ipAddress: ip, afterJson: { planTier: gym.planTier, subscriptionStatus: gym.subscriptionStatus, subscriptionEndsAt: gym.subscriptionEndsAt } });
     return { id: gym.id, name: gym.name, slug: gym.slug };
@@ -95,6 +101,7 @@ export async function mutatePlatformGym(input: { gymId: string; action: "extend"
   if ((input.action === "suspend" || input.action === "reactivate") && input.reason.trim().length < 4) throw new Error("A reason of at least 4 characters is required.");
   if (input.action === "extend" && ![30, 90, 365].includes(input.days)) throw new Error("Choose a supported extension period.");
   if (input.action === "tier" && !["STARTER", "GROWTH_PRO", "ENTERPRISE"].includes(input.planTier)) throw new Error("Choose a supported plan tier.");
+  await ensurePlanRules();
   return transaction(db, async (tx) => {
     const current = await tx.gym.findUnique({ where: { id: input.gymId }, select: { id: true, name: true, planTier: true, subscriptionStatus: true, subscriptionStartsAt: true, subscriptionEndsAt: true, graceEndsAt: true, maxActiveMembers: true, maxStaffUsers: true, featureOverridesJson: true, billingNotes: true } });
     if (!current) throw new Error("Gym not found.");

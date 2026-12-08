@@ -220,82 +220,87 @@ export async function toggleMembershipPlan(id: string, isActive: boolean) {
   revalidatePath("/settings");
 }
 
-export async function editMembershipPlan(formData: FormData) {
-  const ctx = await requireCapability("settings.manage");
-  const gym = await getCurrentGym();
-  const id = formData.get("id") as string;
-  const name = (formData.get("name") as string)?.trim();
-  const durationUnit = (formData.get("durationUnit") as string) === "DAYS" ? "DAYS" : "MONTHS";
-  const durationRaw = parseInt(
-    (formData.get("duration") || formData.get("durationMonths") || formData.get("durationDays")) as string,
-    10
-  );
-  const fee = parseFloat(formData.get("fee") as string);
+export async function editMembershipPlan(formData: FormData): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const ctx = await requireCapability("settings.manage");
+    const gym = await getCurrentGym();
+    const id = formData.get("id") as string;
+    const name = (formData.get("name") as string)?.trim();
+    const durationUnit = (formData.get("durationUnit") as string) === "DAYS" ? "DAYS" : "MONTHS";
+    const durationRaw = parseInt(
+      (formData.get("duration") || formData.get("durationMonths") || formData.get("durationDays")) as string,
+      10
+    );
+    const fee = parseFloat(formData.get("fee") as string);
 
-  if (!id || !name || isNaN(durationRaw) || durationRaw < 1 || isNaN(fee) || fee < 0) {
-    throw new Error("Invalid plan details");
-  }
+    if (!id || !name || isNaN(durationRaw) || durationRaw < 1 || isNaN(fee) || fee < 0) {
+      return { ok: false, error: "Invalid plan details" };
+    }
 
-  const durationMonths = durationUnit === "MONTHS" ? durationRaw : null;
-  const durationDays = durationUnit === "DAYS" ? durationRaw : null;
+    const durationMonths = durationUnit === "MONTHS" ? durationRaw : null;
+    const durationDays = durationUnit === "DAYS" ? durationRaw : null;
 
-  const existingPlan = await prisma.membershipPlan.findFirst({
-    where: { id, gymId: gym.id },
-    include: { _count: { select: { memberships: true } } },
-  });
+    const existingPlan = await prisma.membershipPlan.findFirst({
+      where: { id, gymId: gym.id },
+      include: { _count: { select: { memberships: true } } },
+    });
 
-  if (!existingPlan) throw new Error("Plan not found");
+    if (!existingPlan) return { ok: false, error: "Plan not found" };
 
-  const versioned = existingPlan._count.memberships > 0;
-  await prisma.$transaction(async (tx) => {
-    let newPlanId = id;
-    if (versioned) {
-      // Referenced by memberships: retire the old plan and create a new one to preserve history.
-      await tx.membershipPlan.update({ where: { id }, data: { isActive: false } });
-      const created = await tx.membershipPlan.create({
-        data: {
-          gymId: gym.id,
+    const versioned = existingPlan._count.memberships > 0;
+    await prisma.$transaction(async (tx) => {
+      let newPlanId = id;
+      if (versioned) {
+        // Referenced by memberships: retire the old plan and create a new one to preserve history.
+        await tx.membershipPlan.update({ where: { id }, data: { isActive: false } });
+        const created = await tx.membershipPlan.create({
+          data: {
+            gymId: gym.id,
+            name,
+            durationUnit,
+            durationMonths,
+            durationDays,
+            fee,
+            isActive: existingPlan.isActive,
+            order: existingPlan.order,
+          },
+        });
+        newPlanId = created.id;
+      } else {
+        await tx.membershipPlan.update({
+          where: { id },
+          data: { name, durationUnit, durationMonths, durationDays, fee },
+        });
+      }
+      await writeAudit(tx, {
+        gymId: gym.id,
+        action: "PLAN_EDITED",
+        actor: { userId: ctx.userId, role: ctx.role },
+        entity: "MembershipPlan",
+        entityId: id,
+        before: {
+          name: existingPlan.name,
+          durationUnit: existingPlan.durationUnit,
+          durationMonths: existingPlan.durationMonths,
+          durationDays: existingPlan.durationDays,
+          fee: existingPlan.fee,
+        },
+        after: {
           name,
           durationUnit,
           durationMonths,
           durationDays,
           fee,
-          isActive: existingPlan.isActive,
-          order: existingPlan.order,
+          versionedAs: versioned ? newPlanId : null,
         },
       });
-      newPlanId = created.id;
-    } else {
-      await tx.membershipPlan.update({
-        where: { id },
-        data: { name, durationUnit, durationMonths, durationDays, fee },
-      });
-    }
-    await writeAudit(tx, {
-      gymId: gym.id,
-      action: "PLAN_EDITED",
-      actor: { userId: ctx.userId, role: ctx.role },
-      entity: "MembershipPlan",
-      entityId: id,
-      before: {
-        name: existingPlan.name,
-        durationUnit: existingPlan.durationUnit,
-        durationMonths: existingPlan.durationMonths,
-        durationDays: existingPlan.durationDays,
-        fee: existingPlan.fee,
-      },
-      after: {
-        name,
-        durationUnit,
-        durationMonths,
-        durationDays,
-        fee,
-        versionedAs: versioned ? newPlanId : null,
-      },
     });
-  });
 
-  revalidatePath("/settings");
+    revalidatePath("/settings");
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Could not update plan." };
+  }
 }
 
 export async function updateFeatureSettings(formData: FormData): Promise<void> {

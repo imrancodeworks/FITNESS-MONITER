@@ -1,20 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
+import { readJsonRequest, WebAuthnAuthVerifyBody } from "@/lib/route-schemas";
 import { guardFeatureForApi } from "@/lib/feature-flags";
-import { hitRateLimit } from "@/lib/rate-limit";
+import { hitPlanRateLimit } from "@/lib/plan-rules";
 import { clientIp } from "@/lib/client-ip";
+import { publicWebAuthnError } from "@/lib/webauthn-errors";
 import { verifyFingerprintCheckIn } from "@/lib/webauthn";
 import { getGymSubscriptionLifecycle } from "@/lib/entitlements";
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const gymId = String(body.gymId || "").trim();
-    const challenge = String(body.challenge || "").trim();
-    const response = body.response;
-
-    if (!gymId || !challenge || !response) {
-      return NextResponse.json({ error: "gymId, challenge, and response are required." }, { status: 400 });
-    }
+    const body = await readJsonRequest(req, 32_768);
+    if (!body.ok) return NextResponse.json({ error: body.error }, { status: body.status });
+    const parsed = WebAuthnAuthVerifyBody.safeParse(body.value);
+    if (!parsed.success) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+    const { gymId, challenge } = parsed.data;
+    const response = parsed.data.response as unknown as Parameters<typeof verifyFingerprintCheckIn>[2];
     const lifecycle = await getGymSubscriptionLifecycle(gymId);
     if (lifecycle.status === "SUSPENDED" || lifecycle.status === "NOT_FOUND") {
       return NextResponse.json({ error: "SUBSCRIPTION_SUSPENDED" }, { status: 403, headers: { "Cache-Control": "no-store" } });
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
 
     // 2. Rate limiting
     const ip = clientIp(req.headers);
-    const rl = await hitRateLimit(`webauthn_auth_vfy:${ip}:${gymId}`, 20, 60 * 1000);
+    const rl = await hitPlanRateLimit(gymId, "fingerprintCheckinsPerMinute", `vfy:${ip ?? "unknown"}`);
     if (rl.limited) {
       return NextResponse.json({ error: "Too many verification attempts. Please wait a moment." }, { status: 429 });
     }
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Fingerprint verification failed." },
+      { error: publicWebAuthnError(err, "Fingerprint verification failed.") },
       { status: 400 }
     );
   }

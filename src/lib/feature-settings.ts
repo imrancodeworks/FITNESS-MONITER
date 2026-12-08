@@ -33,7 +33,9 @@ export async function applyFeatureSettings(ctx: Actor, gymId: string, formData: 
   const entitled = new Set((await Promise.all(FEATURE_FLAGS.map(async (key) => await isFeatureEntitled(gymId, key, db) ? key : null))).filter((key): key is typeof FEATURE_FLAGS[number] => key !== null));
   const entries: Partial<Record<SettingKey, string>> = {};
   for (const key of FEATURE_FLAGS) {
-    if (entitled.has(key)) entries[inputName(key) as SettingKey] = formData.get(inputName(key)) === "true" ? "true" : "false";
+    if (!entitled.has(key)) continue;
+    entries[inputName(key) as SettingKey] = formData.get(inputName(key)) === "true" ? "true" : "false";
+    if (key === "phone_masking") entries.phone_masking = entries.mask_member_phones_for_staff; // keep the legacy row in step
   }
   await inTransaction(db, async (tx) => {
     const current = await getGymSettings(gymId, tx);

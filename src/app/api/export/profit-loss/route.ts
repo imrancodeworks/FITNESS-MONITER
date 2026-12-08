@@ -11,7 +11,7 @@ import { sanitizeSpreadsheetCell } from "@/lib/member-import";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-const schema = z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) });
+const schema = z.strictObject({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) });
 const cell = (value: unknown) => `"${sanitizeSpreadsheetCell(value == null ? "" : String(value)).replace(/"/g, '""')}"`;
 
 export async function GET(request: Request) {

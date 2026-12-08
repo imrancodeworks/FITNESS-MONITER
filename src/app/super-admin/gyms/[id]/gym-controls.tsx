@@ -1,10 +1,12 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { FEATURE_FLAGS, PLAN_CATALOG } from "@/lib/plan-catalog";
+import { FEATURE_FLAGS } from "@/lib/plan-catalog";
+
+export interface PlanSummary { maxActiveMembers: number; memberCeiling: number; extraMemberPackSize: number; extraMemberPackInr: number }
 import { useConfirm } from "@/components/ui/Confirm";
 
-export function GymControls({ gymId, currentTier, status, memberLimit, staffLimit, activeMembers, activeStaff }: { gymId: string; currentTier: "STARTER" | "GROWTH_PRO" | "ENTERPRISE"; status: string; memberLimit: number; staffLimit: number; activeMembers: number; activeStaff: number }) {
+export function GymControls({ gymId, currentTier, status, memberLimit, staffLimit, activeMembers, activeStaff, plan: planRule }: { plan: PlanSummary; gymId: string; currentTier: "STARTER" | "GROWTH_PRO" | "ENTERPRISE"; status: string; memberLimit: number; staffLimit: number; activeMembers: number; activeStaff: number }) {
   const [dialog, ask] = useConfirm();
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
@@ -38,7 +40,7 @@ export function GymControls({ gymId, currentTier, status, memberLimit, staffLimi
     const data = new FormData(form);
     const maxActiveMembers = Number(data.get("maxActiveMembers"));
     const maxStaffUsers = Number(data.get("maxStaffUsers"));
-    const plan = PLAN_CATALOG[currentTier];
+    const plan = planRule;
     const over = maxActiveMembers > plan.memberCeiling;
     const decision = await ask({ title: "Save member & staff limits?", message: over ? `This is above the ${plan.memberCeiling}-member ceiling for this plan - normally the gym should move to the next plan.` : undefined, lines: [["Members", `${memberLimit} -> ${maxActiveMembers}`], ["Staff", `${staffLimit} -> ${maxStaffUsers}`], ["In use now", `${activeMembers} members, ${activeStaff} staff`]], editLabel: "Edit", danger: over });
     if (decision === "edit") { (form.elements.namedItem("maxActiveMembers") as HTMLElement | null)?.focus(); return; }
@@ -59,7 +61,7 @@ export function GymControls({ gymId, currentTier, status, memberLimit, staffLimi
     {dialog}
     <div className="mt-5 rounded-xl border border-[#FFC300]/30 p-4">
       <h3 className="font-medium text-[#FFC300]">Member &amp; staff limits</h3>
-      <p className="mt-1 text-xs text-white/50">Plan default: {PLAN_CATALOG[currentTier].maxActiveMembers} members included; add-on packs of +{PLAN_CATALOG[currentTier].extraMemberPackSize} (Rs {PLAN_CATALOG[currentTier].extraMemberPackInr}/mo) up to {PLAN_CATALOG[currentTier].memberCeiling}; beyond that move the gym to the next plan.</p>
+      <p className="mt-1 text-xs text-white/50">Plan default: {planRule.maxActiveMembers} members included; add-on packs of +{planRule.extraMemberPackSize} (Rs {planRule.extraMemberPackInr}/mo) up to {planRule.memberCeiling}; beyond that move the gym to the next plan.</p>
       <form onSubmit={submitLimits} className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_2fr_auto]">
         <label className="space-y-1 text-xs text-white/55">Active members<input name="maxActiveMembers" type="number" min={1} max={100000} required defaultValue={memberLimit} className={input} /></label>
         <label className="space-y-1 text-xs text-white/55">Staff users<input name="maxStaffUsers" type="number" min={1} max={1000} required defaultValue={staffLimit} className={input} /></label>

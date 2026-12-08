@@ -49,7 +49,7 @@ export default async function proxy(request: NextRequest) {
     if (!platformPerimeterAllows(request.headers)) {
       return new NextResponse('Not Found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
     }
-    const isLoginRoute = pathname === '/super-admin/login' || pathname === '/super-admin/api/login';
+    const isLoginRoute = pathname === '/super-admin/login' || pathname === '/super-admin/api/login' || pathname === '/super-admin/api/login/options';
     if (isLoginRoute) return NextResponse.next();
 
     // Only the isolated platform cookie is considered here. Gym cookies are not

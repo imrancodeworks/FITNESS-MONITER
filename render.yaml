@@ -1,0 +1,48 @@
+# Render Blueprint: background jobs for Gym CRM.
+# The web app itself runs on Vercel; these share its Supabase database.
+# Schedules are UTC (Render cron). 18:35 UTC = 00:05 IST, :50 UTC = :20 IST.
+# Set the env vars marked sync:false in the Render dashboard (same values as Vercel).
+envVarGroups:
+  - name: gym-crm-env
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TZ
+        value: Asia/Kolkata
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: APP_BASE_URL
+        sync: false
+      - key: RECEIPT_LINK_SECRET
+        sync: false
+      - key: TOKEN_ENCRYPTION_KEY
+        sync: false
+      - key: CRON_SECRET
+        sync: false
+
+services:
+  - type: cron
+    name: gym-crm-daily-maintenance
+    runtime: node
+    region: singapore
+    plan: starter
+    schedule: "35 18 * * *"
+    buildCommand: npm ci
+    startCommand: npm run -s job:daily-maintenance
+    envVars:
+      - fromGroup: gym-crm-env
+
+  - type: cron
+    name: gym-crm-biometric-sync
+    runtime: node
+    region: singapore
+    plan: starter
+    schedule: "50 * * * *"
+    buildCommand: npm ci
+    startCommand: npm run -s job:biometric-sync
+    envVars:
+      - fromGroup: gym-crm-env

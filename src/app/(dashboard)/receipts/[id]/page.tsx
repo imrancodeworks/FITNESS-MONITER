@@ -47,7 +47,7 @@ export default async function ReceiptPreviewPage({ params, searchParams }: PageP
   const { id } = await params;
   const justRecorded = (await searchParams).recorded === "1";
   const gym = await getCurrentGym();
-  const isMasked = await shouldMaskPhones(gym.id, ctx.role);
+  const isMasked = await shouldMaskPhones(gym.id, ctx);
 
   const payment = await prisma.payment.findFirst({
     where: { id, gymId: gym.id },
@@ -105,7 +105,7 @@ export default async function ReceiptPreviewPage({ params, searchParams }: PageP
           This payment was cancelled{payment.reversalReason ? `: ${payment.reversalReason}` : "."} It no longer counts towards balances or reports.
         </div>
       )}
-      {!payment.isReversed && can(ctx.role, "finance.view") && <VoidPaymentForm paymentId={payment.id} />}
+      {!payment.isReversed && can(ctx, "finance.view") && <VoidPaymentForm paymentId={payment.id} />}
 
       <div className="overflow-hidden rounded-2xl border border-slate-800 bg-white shadow-[0_30px_60px_-20px_rgb(0_0_0/0.7)]">
         <iframe

@@ -57,24 +57,24 @@ export async function getProfitLoss(gymId: string, month: string, db: Db = prism
         UNION ALL SELECT 'previous'::text, ${previousMonth}::text
       ),
       payment_totals AS (
-        SELECT to_char(p."date" AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM') AS month_key,
+        SELECT to_char(p."date" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM') AS month_key,
           SUM(p."amount") FILTER (WHERE p."ptPackageId" IS NULL) AS membership,
           SUM(p."amount") FILTER (WHERE p."ptPackageId" IS NOT NULL) AS pt
         FROM "Payment" p WHERE p."gymId"=${gymId} AND p."isReversed"=false AND p."date">=${previousRange.start} AND p."date"<${end}
         GROUP BY 1
       ),
       pos_totals AS (
-        SELECT to_char(s."soldAt" AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM') AS month_key, SUM(s."totalAmount") AS amount
+        SELECT to_char(s."soldAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM') AS month_key, SUM(s."totalAmount") AS amount
         FROM "PosSale" s WHERE s."gymId"=${gymId} AND s."isReversed"=false AND s."soldAt">=${previousRange.start} AND s."soldAt"<${end}
         GROUP BY 1
       ),
       expense_totals AS (
-        SELECT to_char(e."expenseDate" AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM') AS month_key, SUM(e."amount") AS amount
+        SELECT to_char(e."expenseDate" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM') AS month_key, SUM(e."amount") AS amount
         FROM "GymExpense" e WHERE e."gymId"=${gymId} AND e."isReversed"=false AND e."expenseDate">=${previousRange.start} AND e."expenseDate"<${end}
         GROUP BY 1
       ),
       commission_totals AS (
-        SELECT to_char(l."sessionDate" AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM') AS month_key, SUM(l."commissionAmount") AS amount
+        SELECT to_char(l."sessionDate" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM') AS month_key, SUM(l."commissionAmount") AS amount
         FROM "PTSessionLog" l WHERE l."gymId"=${gymId} AND l."sessionDate">=${previousRange.start} AND l."sessionDate"<${end}
         GROUP BY 1
       ),
@@ -132,25 +132,25 @@ export async function getProfitLossTrend(gymId: string, month: string, count: 6 
       FROM generate_series(${start}::timestamptz AT TIME ZONE 'Asia/Kolkata', ${selectedStart}::timestamptz AT TIME ZONE 'Asia/Kolkata', interval '1 month') AS series(month_wall)
     ),
     payment_month AS (
-      SELECT date_trunc('month', p."date" AT TIME ZONE 'Asia/Kolkata') AS month_wall,
+      SELECT date_trunc('month', p."date" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata') AS month_wall,
              SUM(p."amount") AS amount
       FROM "Payment" p WHERE p."gymId" = ${gymId} AND p."isReversed" = false AND p."date" >= ${start} AND p."date" < ${end}
       GROUP BY 1
     ),
     pos_month AS (
-      SELECT date_trunc('month', s."soldAt" AT TIME ZONE 'Asia/Kolkata') AS month_wall,
+      SELECT date_trunc('month', s."soldAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata') AS month_wall,
              SUM(s."totalAmount") AS amount
       FROM "PosSale" s WHERE s."gymId" = ${gymId} AND s."isReversed" = false AND s."soldAt" >= ${start} AND s."soldAt" < ${end}
       GROUP BY 1
     ),
     expense_month AS (
-      SELECT date_trunc('month', e."expenseDate" AT TIME ZONE 'Asia/Kolkata') AS month_wall,
+      SELECT date_trunc('month', e."expenseDate" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata') AS month_wall,
              SUM(e."amount") AS amount
       FROM "GymExpense" e WHERE e."gymId" = ${gymId} AND e."isReversed" = false AND e."expenseDate" >= ${start} AND e."expenseDate" < ${end}
       GROUP BY 1
     ),
     commission_month AS (
-      SELECT date_trunc('month', l."sessionDate" AT TIME ZONE 'Asia/Kolkata') AS month_wall,
+      SELECT date_trunc('month', l."sessionDate" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata') AS month_wall,
              SUM(l."commissionAmount") AS amount
       FROM "PTSessionLog" l WHERE l."gymId" = ${gymId} AND l."sessionDate" >= ${start} AND l."sessionDate" < ${end}
       GROUP BY 1

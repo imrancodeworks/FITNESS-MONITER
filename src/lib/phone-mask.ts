@@ -1,5 +1,5 @@
 import { getGymSetting } from "@/lib/gym-settings";
-import { can, type RoleValue } from "@/lib/permissions";
+import { can, type CapabilitySubject } from "@/lib/permissions";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 
 /**
@@ -8,9 +8,9 @@ import { isFeatureEnabled } from "@/lib/feature-flags";
  * Front Desk and Trainers have phone numbers masked if the gym has enabled
  * `mask_member_phones_for_staff` in Settings.
  */
-export async function shouldMaskPhones(gymId: string, role: RoleValue): Promise<boolean> {
-  // Privileged roles (Manager, Owner, Super Admin) are never masked
-  if (can(role, "finance.view")) {
+export async function shouldMaskPhones(gymId: string, role: CapabilitySubject): Promise<boolean> {
+  // Managers/owners (and employees an admin granted "See full phone numbers") are never masked
+  if (can(role, "phones.view")) {
     return false;
   }
 

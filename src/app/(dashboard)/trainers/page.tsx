@@ -19,9 +19,9 @@ import { CancelPackageButton, EmptyTrainers, SessionPunchButton, TrainerToolbar 
 export default async function TrainersPage() {
   await connection();
   const ctx = await requirePageCapability("pt.sell");
-  const canManage = can(ctx.role, "pt.manage");
+  const canManage = can(ctx, "pt.manage");
   const gymId = await getCurrentGymId();
-  const canPayroll = can(ctx.role, "payroll.view") && (await isFeatureEnabled(gymId, "trainer_payroll"));
+  const canPayroll = can(ctx, "payroll.view") && (await isFeatureEnabled(gymId, "trainer_payroll"));
   const now = new Date();
   const month = istMonthRange(undefined, now);
 

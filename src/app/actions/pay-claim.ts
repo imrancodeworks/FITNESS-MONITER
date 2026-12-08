@@ -85,6 +85,7 @@ export async function submitPaymentClaim(_prev: PaymentClaimState, formData: For
 /** Staff: reject a member-submitted UTR that could not be matched. */
 export async function rejectPaymentClaim(claimId: string): Promise<void> {
   const ctx = await requireCapability("desk.operate");
+  if (typeof claimId !== "string" || !/^[0-9a-f-]{36}$/i.test(claimId)) return;
   const gym = await getCurrentGym();
   await prisma.$transaction(async (tx) => {
     const res = await tx.paymentClaim.updateMany({

@@ -36,15 +36,22 @@ export async function markReferralRewardCreditedAction(
   if (!member) {
     return { ok: false, error: "Member not found." };
   }
+  if (member.referralRewardStatus === "CREDITED") {
+    return { ok: false, error: "Referral reward has already been credited." };
+  }
+  if (member.referralRewardStatus !== "PENDING") {
+    return { ok: false, error: "Member has no pending referral reward." };
+  }
 
-  await prisma.$transaction(async (tx) => {
-    await tx.member.update({
-      where: { id: memberId },
+  const updated = await prisma.$transaction(async (tx) => {
+    const res = await tx.member.updateMany({
+      where: { id: memberId, gymId, referralRewardStatus: "PENDING" },
       data: {
         referralRewardStatus: "CREDITED",
         referralRewardNote: note?.trim() || "Referral reward credited by manager",
       },
     });
+    if (res.count !== 1) return false;
 
     await writeAudit(tx, {
       gymId,
@@ -59,7 +66,12 @@ export async function markReferralRewardCreditedAction(
         referralRewardNote: note?.trim() || "Referral reward credited by manager",
       },
     });
+    return true;
   });
+
+  if (!updated) {
+    return { ok: false, error: "Referral reward has already been credited." };
+  }
 
   revalidatePath(`/members/${memberId}`);
   revalidatePath("/members");

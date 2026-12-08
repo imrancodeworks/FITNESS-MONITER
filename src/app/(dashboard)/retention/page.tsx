@@ -60,7 +60,7 @@ export default async function RetentionPage({ searchParams }: PageProps) {
       ? getDormantMembers(gym.id, { bucket, page, pageSize })
       : getReadyForGoogleReviewMembers(gym.id, page, pageSize);
   const [isMasked, templates, googleReviewUrl, routeData] = await Promise.all([
-    shouldMaskPhones(gym.id, ctx.role),
+    shouldMaskPhones(gym.id, ctx),
     getRetentionTemplates(gym.id),
     getGymSetting(gym.id, "googleReviewUrl"),
     routeDataPromise,
@@ -294,7 +294,7 @@ export default async function RetentionPage({ searchParams }: PageProps) {
                                     className="text-[11px] text-muted-foreground truncate max-w-[200px]"
                                     title={m.lastFollowUpNotes}
                                   >
-                                    "{m.lastFollowUpNotes}"
+                                    &ldquo;{m.lastFollowUpNotes}&rdquo;
                                   </div>
                                 )}
                               </div>
@@ -389,7 +389,7 @@ export default async function RetentionPage({ searchParams }: PageProps) {
                           No expired members found in this bucket.
                         </p>
                         <p className="text-xs text-muted-foreground mt-1">
-                          Try switching to "All Expired" or another lapsed interval.
+                          Try switching to &ldquo;All Expired&rdquo; or another lapsed interval.
                         </p>
                       </td>
                     </tr>
@@ -456,7 +456,7 @@ export default async function RetentionPage({ searchParams }: PageProps) {
                                     className="text-[11px] text-muted-foreground truncate max-w-[200px]"
                                     title={m.lastFollowUpNotes}
                                   >
-                                    "{m.lastFollowUpNotes}"
+                                    &ldquo;{m.lastFollowUpNotes}&rdquo;
                                   </div>
                                 )}
                               </div>

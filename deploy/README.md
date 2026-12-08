@@ -6,11 +6,13 @@ This procedure targets Ubuntu 22.04/24.04, Node.js 20 or 22, PostgreSQL 15/16, N
 
 Use a dedicated `gymcrm` account and deploy the repository at `/srv/gym-crm`. Install Node.js, PostgreSQL, Nginx, and TLS tooling. Keep the production environment file outside the repository at `/etc/gym-crm/env`, mode `0600`, owned by the service account.
 
+The app connects as the restricted role `gymcrm_app`, not the table owner `gymcrm`, so it cannot disable the audit-log triggers. The owner's URL lives only in `/etc/gym-crm/migrate.env`, which is used for migrations. Set this up once with [`DATABASE_ROLES.md`](DATABASE_ROLES.md).
+
 Required variables:
 
 ```env
-DATABASE_URL=postgresql://gymcrm:REDACTED@127.0.0.1:5432/fitness_db?schema=public&connection_limit=20&pool_timeout=10
-DIRECT_URL=postgresql://gymcrm:REDACTED@127.0.0.1:5432/fitness_db?schema=public
+DATABASE_URL=postgresql://gymcrm_app:REDACTED@127.0.0.1:5432/fitness_db?schema=public&connection_limit=20&pool_timeout=10
+DIRECT_URL=postgresql://gymcrm_app:REDACTED@127.0.0.1:5432/fitness_db?schema=public
 SESSION_SECRET=<random secret of at least 32 characters>
 RECEIPT_LINK_SECRET=<random secret of at least 32 characters>
 APP_BASE_URL=https://gym.example.com
@@ -36,9 +38,13 @@ For a single 4 GB VPS with local PostgreSQL, keep `connection_limit=20&pool_time
 cd /srv/gym-crm
 npm ci
 npx prisma generate
-npm run db:migrate:deploy
+sudo bash -c 'set -a; . /etc/gym-crm/migrate.env; set +a; npm run db:migrate:deploy'   # as the table owner
+sudo -u postgres psql -d fitness_db -v ON_ERROR_STOP=1 -v owner_role=gymcrm -v app_role=gymcrm_app -f deploy/db-least-privilege.sql
 npm run build
+sudo -u gymcrm bash -c 'set -a; . /etc/gym-crm/env; set +a; npm run -s ops:verify-db'   # must pass before restart
 ```
+
+Migrations run as the owner, and the grants are re-applied before the app restarts. `ops:verify-db` proves the app role still cannot rewrite the audit trail, and that it can read and write every business table. See [`DATABASE_ROLES.md`](DATABASE_ROLES.md).
 
 `npm run build` invokes `postbuild`, which copies `.next/static` and `public` into `.next/standalone`. Run `.next/standalone/server.js` with the environment above. Keep `prisma/`, migrations, and workspace dependencies available for migrations and `tsx` jobs. Put Nginx in front, proxy to `127.0.0.1:3060`, enable TLS, and allow only required ports.
 
@@ -91,7 +97,8 @@ To restore, first stop the app, create an empty database with the expected owner
 sudo systemctl stop gym-crm-web
 sudo -u postgres createdb -O gymcrm fitness_db_restore
 zcat /secure-backups/gymcrm_fitness_db_YYYYMMDD_HHMMSS.sql.gz | sudo -u postgres psql fitness_db_restore
-# Point the service DATABASE_URL at the restored DB, validate, then restart.
+sudo -u postgres psql -d fitness_db_restore -v ON_ERROR_STOP=1 -v owner_role=gymcrm -v app_role=gymcrm_app -f deploy/db-least-privilege.sql
+# Point the service DATABASE_URL (as gymcrm_app) at the restored DB, run npm run ops:verify-db, then restart.
 sudo systemctl start gym-crm-web
 ```
 

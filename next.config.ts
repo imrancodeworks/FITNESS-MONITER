@@ -15,14 +15,26 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   output: "standalone",
   productionBrowserSourceMaps: false,
+  // Don't advertise the framework (and so its version's known issues) on every response.
+  poweredByHeader: false,
   // eSSL / ZKTeco firmware hard-codes the "/iclock/…" path (some builds append
   // ".aspx"); map those onto the ADMS route handlers under /api/iclock.
   // PWA: the service worker must never be served stale and may control "/".
   async headers() {
     return [
       {
-        source: "/:path*",
+        // Everything except the receipt document, which /receipts/[id] embeds in a same-origin
+        // iframe: config headers replace a route's own, so DENY / frame-ancestors 'none' here
+        // would blank the receipt. That route sets SAMEORIGIN and its own strict CSP instead.
+        source: "/((?!api/receipts/).*)",
         headers: securityHeaders,
+      },
+      {
+        source: "/api/receipts/:path*",
+        headers: [
+          ...securityHeaders.filter((h) => h.key !== "X-Frame-Options" && h.key !== "Content-Security-Policy"),
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+        ],
       },
       {
         source: "/sw.js",

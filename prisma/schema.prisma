@@ -474,6 +474,34 @@ model PlatformAdmin {
   updatedAt           DateTime  @updatedAt
 
   auditLogs PlatformAuditLog[]
+  passkeys  PlatformAdminPasskey[]
+}
+
+/// WebAuthn passkeys (Face ID / Touch ID / Android fingerprint) bound to one platform operator.
+model PlatformAdminPasskey {
+  id           String        @id @default(uuid())
+  adminId      String
+  admin        PlatformAdmin @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  credentialId String        @unique
+  publicKey    Bytes
+  counter      BigInt        @default(0)
+  transports   String?
+  deviceLabel  String
+  createdAt    DateTime      @default(now())
+  lastUsedAt   DateTime?
+
+  @@index([adminId])
+}
+
+/// Super-Admin editable defaults for one commercial tier. Missing rows fall back to PLAN_CATALOG.
+model PlatformPlanRule {
+  planTier         PlanTier @id
+  maxActiveMembers Int
+  maxStaffUsers    Int
+  featuresJson     Json
+  rateLimitsJson   Json
+  updatedBy        String?
+  updatedAt        DateTime @updatedAt
 }
 
 /// Append-only platform actions, independent from tenant AuditLog and User rows.

@@ -82,16 +82,19 @@ export async function runJob(
   log.info(`job.${job}`, "Started", { runKey, attempt: claimed.attempt });
   try {
     const summary = await fn({ dryRun: false, now });
-    await prisma.jobRun.update({
-      where: { id: claimed.id },
+    // Only the claim holder may close the run: if this worker ran past the stale window and
+    // another one took the run over (attempt + 1), the newer attempt owns the row.
+    const closed = await prisma.jobRun.updateMany({
+      where: { id: claimed.id, attempt: claimed.attempt, status: "RUNNING" },
       data: { status: "SUCCEEDED", finishedAt: new Date(), summary: JSON.parse(JSON.stringify(summary)) as Prisma.InputJsonValue },
     });
+    if (!closed.count) log.warn(`job.${job}`, "Finished after another worker took the run over; result not recorded", { runKey, attempt: claimed.attempt });
     log.info(`job.${job}`, "Succeeded", { runKey, durationMs: Date.now() - started });
     return { status: "SUCCEEDED", job, runKey, dryRun: false, attempt: claimed.attempt, summary, durationMs: Date.now() - started };
   } catch (err) {
     await prisma.jobRun
-      .update({
-        where: { id: claimed.id },
+      .updateMany({
+        where: { id: claimed.id, attempt: claimed.attempt, status: "RUNNING" },
         data: { status: "FAILED", finishedAt: new Date(), error: (err instanceof Error ? err.message : String(err)).slice(0, 1000) },
       })
       .catch((e) => log.error(`job.${job}`, "Could not record failure", e));

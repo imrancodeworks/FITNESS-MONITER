@@ -2,12 +2,12 @@
 
 import { prisma } from "@/lib/prisma";
 import { isFeatureEnabled } from "@/lib/feature-flags";
-import { hitRateLimit } from "@/lib/rate-limit";
+import { hitPlanRateLimit } from "@/lib/plan-rules";
 import { clientIp } from "@/lib/client-ip";
 import { headers } from "next/headers";
 import { z } from "zod";
 
-const leadCaptureSchema = z.object({
+const leadCaptureSchema = z.strictObject({
   gymSlug: z.string().min(1, "Invalid gym identifier"),
   name: z.string().trim().min(2, "Name must be at least 2 characters").max(100, "Name too long"),
   phone: z.string().trim().regex(/^(\+91[\-\s]?)?[6-9]\d{9}$/, "Please enter a valid 10-digit Indian mobile number"),
@@ -72,7 +72,7 @@ export async function submitRateCardLead(
     try {
       const hdrs = await headers();
       const ip = clientIp(hdrs);
-      const rl = await hitRateLimit(`rate_card_lead:${ip}:${gym.id}`, 10, 10 * 60 * 1000);
+      const rl = await hitPlanRateLimit(gym.id, "publicLeadsPer10Min", ip ?? "unknown");
       if (rl.limited) {
         return { error: "Too many submissions. Please wait a few minutes." };
       }
@@ -106,7 +106,7 @@ export async function submitRateCardLead(
         name,
         phone: normalizedPhone,
         fitnessGoal: fitnessGoal || null,
-        source: source as any,
+        source,
         status: "NEW",
         instagramPostId: linkedInstagramPostId,
       },

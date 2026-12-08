@@ -1,0 +1,31 @@
+# Staging web service: the production unit with staging paths, so topology is identical
+# (standalone build, scripts/cluster-server.cjs, ≥ 2 workers, Nginx in front, TZ pinned).
+#   cp deploy/staging/gym-crm-web-staging.service /etc/systemd/system/
+#   systemctl daemon-reload && systemctl enable --now gym-crm-web-staging
+[Unit]
+Description=Gym CRM STAGING web server (clustered)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=gymcrm
+Group=gymcrm
+WorkingDirectory=/srv/gym-crm-staging
+EnvironmentFile=/etc/gym-crm-staging/env
+Environment=NODE_ENV=production
+Environment=TZ=Asia/Kolkata
+ExecStart=/usr/bin/node /srv/gym-crm-staging/scripts/cluster-server.cjs
+KillSignal=SIGTERM
+TimeoutStopSec=15
+Restart=always
+RestartSec=5s
+MemoryMax=1500M
+NoNewPrivileges=true
+PrivateTmp=true
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=gym-crm-web-staging
+
+[Install]
+WantedBy=multi-user.target

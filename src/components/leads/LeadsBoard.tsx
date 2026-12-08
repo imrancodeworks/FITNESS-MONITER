@@ -24,6 +24,7 @@ import {
   FITNESS_GOALS,
   LEAD_SOURCES,
   LEAD_SOURCE_LABELS,
+  type LeadSourceValue,
   LEAD_STATUSES,
   LEAD_STATUS_LABELS,
   LEAD_STATUS_TONE,
@@ -418,7 +419,7 @@ export default function LeadsBoard({ leads, trainers, gymName, initialView, nowI
                         </p>
                         <div className="flex flex-wrap gap-1 text-[10.5px]">
                           <span className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-300">
-                            {(LEAD_SOURCE_LABELS as any)[l.source] ?? l.source}
+                            {LEAD_SOURCE_LABELS[l.source as LeadSourceValue] ?? l.source}
                           </span>
                           {l.fitnessGoal && (
                             <span className="inline-flex items-center gap-0.5 rounded bg-slate-800 px-1.5 py-0.5 text-slate-300">
@@ -483,7 +484,7 @@ export default function LeadsBoard({ leads, trainers, gymName, initialView, nowI
                       <div className="font-mono text-[11px] text-slate-500">{displayPhone(l.phone)}</div>
                     </td>
                     <td className="px-4 py-3 text-slate-300">{LEAD_STATUS_LABELS[l.status]}</td>
-                    <td className="px-4 py-3 text-slate-400">{(LEAD_SOURCE_LABELS as any)[l.source] ?? l.source}</td>
+                    <td className="px-4 py-3 text-slate-400">{LEAD_SOURCE_LABELS[l.source as LeadSourceValue] ?? l.source}</td>
                     <td className="px-4 py-3 text-slate-400">{l.fitnessGoal ?? "—"}</td>
                     <td className="px-4 py-3 text-slate-400">{l.trialDate ? formatTrialDate(l.trialDate) : "—"}</td>
                     <td className="px-4 py-3 text-slate-400">{l.assignedTrainerName ?? "—"}</td>

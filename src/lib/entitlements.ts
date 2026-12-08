@@ -4,6 +4,7 @@ import { istAddDays } from "@/lib/ist-date";
 import { prisma } from "@/lib/prisma";
 import { FEATURE_FLAGS, effectiveMemberLimit, effectiveStaffLimit, resolveEntitledFeatures, type FeatureFlag } from "@/lib/plan-catalog";
 import type { RoleValue } from "@/lib/permissions";
+import { ensurePlanRules } from "@/lib/plan-rules";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 type Snapshot = { planTier: PlanTier; subscriptionStatus: SubscriptionStatus; subscriptionStartsAt: Date; subscriptionEndsAt: Date | null; graceEndsAt: Date | null; maxActiveMembers: number | null; maxStaffUsers: number | null; featureOverridesJson: Prisma.JsonValue; settings: Record<string, string> };
@@ -25,6 +26,7 @@ function computeSubscriptionStatus(row: Pick<Snapshot, "subscriptionStatus" | "s
 }
 
 async function loadSnapshot(gymId: string, db: Db): Promise<Snapshot | null> {
+  await ensurePlanRules();
   const [gym, settings] = await Promise.all([
     db.gym.findUnique({ where: { id: gymId }, select: { planTier: true, subscriptionStatus: true, subscriptionStartsAt: true, subscriptionEndsAt: true, graceEndsAt: true, maxActiveMembers: true, maxStaffUsers: true, featureOverridesJson: true } }),
     db.setting.findMany({ where: { gymId }, select: { key: true, value: true } }),
@@ -62,7 +64,10 @@ export async function isFeatureEntitled(gymId: string, featureKey: FeatureFlag, 
 }
 
 function operationalValue(key: FeatureFlag, settings: Record<string, string>): string | undefined {
-  return settings[key] ?? (key === "phone_masking" ? settings.mask_member_phones_for_staff : undefined);
+  // Phone masking is switched in Settings under mask_member_phones_for_staff; that key is the gym's choice.
+  // (Provisioning also writes a phone_masking row, which must never shadow it.)
+  if (key === "phone_masking") return settings.mask_member_phones_for_staff ?? settings.phone_masking;
+  return settings[key];
 }
 function operationalEnabled(key: FeatureFlag, value: string | undefined): boolean {
   const optIn = ["mobile_fingerprint_checkin", "instagram_roi", "diet_plans", "beginner_onboarding", "micro_pos", "amenity_credits", "slot_booking", "biometric_sync", "phone_masking"].includes(key);
@@ -80,6 +85,7 @@ export class QuotaExceededError extends Error {
 async function assertQuota(gymId: string, additionalCount: number, db: Prisma.TransactionClient, kind: "members" | "staff"): Promise<void> {
   if (!Number.isInteger(additionalCount) || additionalCount < 1) throw new Error("additionalCount must be a positive integer.");
   await lockQuotaResource(gymId, db, kind);
+  await ensurePlanRules();
   const gym = await db.gym.findUnique({ where: { id: gymId }, select: { planTier: true, maxActiveMembers: true, maxStaffUsers: true } });
   if (!gym) throw new Error("Gym not found.");
   const limit = kind === "members" ? effectiveMemberLimit(gym.planTier, gym.maxActiveMembers) : effectiveStaffLimit(gym.planTier, gym.maxStaffUsers);
@@ -111,6 +117,7 @@ export async function getEntitledFeatureMap(gymId: string): Promise<Record<Featu
 
 /** Current member usage vs the gym's effective limit, for meters and upgrade prompts. */
 export async function getMemberUsage(gymId: string): Promise<{ used: number; limit: number; planTier: PlanTier } | null> {
+  await ensurePlanRules();
   const [gym, used] = await Promise.all([
     prisma.gym.findUnique({ where: { id: gymId }, select: { planTier: true, maxActiveMembers: true } }),
     prisma.member.count({ where: { gymId, isArchived: false } }),

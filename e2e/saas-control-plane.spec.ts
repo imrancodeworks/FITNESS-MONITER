@@ -24,8 +24,10 @@ test("platform provisions, upgrades, suspends and reactivates a Starter tenant",
       await page.waitForTimeout(Math.max(250, (counter + 1) * 30_000 - Date.now() + 100));
       counter = Math.floor(Date.now() / 30_000);
     }
+    const useCode = page.getByRole("button", { name: /authenticator app code/i });
+    if (await useCode.isVisible().catch(() => false)) await useCode.click();
     await page.fill('input[name="code"]', generateTotpCode(DEMO_E2E_TOTP_SECRET, counter));
-    await page.getByRole("button", { name: "Sign in securely" }).click();
+    await page.getByRole("button", { name: /Sign in with code|Sign in securely/ }).click();
     await page.waitForURL((url) => url.pathname === "/super-admin");
 
     await page.goto("/super-admin/gyms");

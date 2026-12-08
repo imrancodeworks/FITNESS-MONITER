@@ -44,7 +44,7 @@ export default async function UnpaidMembersPage({ searchParams }: PageProps<"/un
   await connection();
   const ctx = await requirePageCapability("desk.operate");
   const gym = await getCurrentGym();
-  const isMasked = await shouldMaskPhones(gym.id, ctx.role);
+  const isMasked = await shouldMaskPhones(gym.id, ctx);
   const baseUrl = await getAppBaseUrl();
   const sp = await searchParams;
   const page = Math.max(1, parseInt(typeof sp.page === "string" ? sp.page : "1", 10) || 1);

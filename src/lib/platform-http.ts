@@ -12,11 +12,11 @@ export function platformSameOrigin(request: Request): boolean {
   try { return new URL(origin).host.toLowerCase() === host.toLowerCase(); } catch { return false; }
 }
 
-export async function readPlatformJson(request: Request): Promise<unknown | null> {
+export async function readPlatformJson(request: Request, maxBytes = 8_192): Promise<unknown | null> {
   const contentLength = Number(request.headers.get("content-length") ?? 0);
-  if (contentLength > 8_192) return null;
+  if (contentLength > maxBytes) return null;
   const text = await request.text();
-  if (Buffer.byteLength(text, "utf8") > 8_192) return null;
+  if (Buffer.byteLength(text, "utf8") > maxBytes) return null;
   try { return JSON.parse(text); } catch { return null; }
 }
 

@@ -48,13 +48,13 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/receipt
   // Role check on the page itself: the layout is not a security boundary.
   const ctx = await requirePageCapability("desk.operate");
   // Revenue / GST totals are manager information (finance.view), not front-desk.
-  const showFinance = can(ctx.role, "finance.view");
+  const showFinance = can(ctx, "finance.view");
   const sp = await searchParams;
   const q = (typeof sp.q === "string" ? sp.q : "").trim();
   const page = Math.max(1, parseInt(typeof sp.page === "string" ? sp.page : "1", 10) || 1);
   const skip = (page - 1) * PAGE_SIZE;
   const gym = await getCurrentGym();
-  const isMasked = await shouldMaskPhones(gym.id, ctx.role);
+  const isMasked = await shouldMaskPhones(gym.id, ctx);
 
   const where: Prisma.PaymentWhereInput = { gymId: gym.id };
   if (q) {
@@ -109,6 +109,7 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/receipt
             className="h-10 w-full rounded-lg border border-slate-700 bg-slate-950/60 pr-3 pl-9 text-sm text-slate-100 focus:ring-2 focus:ring-cyan-500/40 focus:outline-none"
           />
         </form>
+        {q && <Link href="/receipts" className="inline-flex h-10 shrink-0 items-center rounded-md border border-border px-3 text-xs text-zinc-400 hover:bg-muted" aria-label="Clear search">Clear</Link>}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">

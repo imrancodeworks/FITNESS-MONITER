@@ -5,7 +5,7 @@ import { writeAudit } from "@/lib/audit";
 import type { RoleValue } from "@/lib/permissions";
 import { z } from "zod";
 
-export const cashCloseInputSchema = z.object({
+export const cashCloseInputSchema = z.strictObject({
   countedCash: z.number().min(0, "Counted cash cannot be negative"),
   notes: z.string().max(500, "Notes cannot exceed 500 characters").optional().nullable(),
   idempotencyKey: z.string().min(8, "Invalid idempotency key"),
@@ -54,8 +54,14 @@ export async function calculateShiftExpectedCash(
 ): Promise<number> {
   const result = await tx.$queryRaw<{ expectedCash: number }[]>`
     SELECT (
-      COALESCE((SELECT SUM(p.amount) FROM "Payment" p
-        WHERE p."gymId" = ${gymId} AND p."mode" = 'CASH' AND p."isReversed" = false
+      COALESCE((SELECT SUM(
+        CASE
+          WHEN p."isSplitPayment" = true THEN COALESCE(p."splitCashAmount", 0)
+          WHEN p."mode" = 'CASH' THEN p.amount
+          ELSE 0
+        END
+      ) FROM "Payment" p
+        WHERE p."gymId" = ${gymId} AND p."isReversed" = false
           AND p."createdAt" >= ${windowStart} AND p."createdAt" <= ${windowEnd}), 0)
       + COALESCE((SELECT SUM(s."totalAmount") FROM "PosSale" s
         WHERE s."gymId" = ${gymId} AND s."paymentMode" = 'CASH' AND s."isReversed" = false

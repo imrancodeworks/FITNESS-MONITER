@@ -12,7 +12,7 @@ export default async function PartiallyPaidPage({ searchParams }: PageProps<"/pa
   await connection();
   const ctx = await requirePageCapability("desk.operate");
   const gym = await getCurrentGym();
-  const isMasked = await shouldMaskPhones(gym.id, ctx.role);
+  const isMasked = await shouldMaskPhones(gym.id, ctx);
   const sp = await searchParams;
   const page = Math.max(1, parseInt(typeof sp.page === "string" ? sp.page : "1", 10) || 1);
   const requestedTake = parseInt(typeof sp.take === "string" ? sp.take : "50", 10) || 50;
@@ -110,6 +110,7 @@ export default async function PartiallyPaidPage({ searchParams }: PageProps<"/pa
               className="w-full bg-background border border-border rounded-md h-9 pl-9 pr-4 text-sm focus:outline-none focus:ring-1 focus:ring-brand-500"
             />
           </form>
+          {q && <Link href="/partially-paid" className="inline-flex h-9 shrink-0 items-center rounded-md border border-border px-3 text-xs text-zinc-400 hover:bg-muted" aria-label="Clear search">Clear</Link>}
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left whitespace-nowrap">

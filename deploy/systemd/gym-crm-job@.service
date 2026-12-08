@@ -14,6 +14,7 @@ User=gymcrm
 WorkingDirectory=/srv/gym-crm
 EnvironmentFile=/etc/gym-crm/env
 Environment=NODE_ENV=production
+Environment=TZ=Asia/Kolkata
 ExecStart=/usr/bin/npm run -s job:%i
 # A hung job is killed; the JobRun claim becomes stale and the next trigger takes over.
 TimeoutStartSec=30min

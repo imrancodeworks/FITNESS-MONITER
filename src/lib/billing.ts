@@ -6,6 +6,7 @@ import {
   GYM_SAC_CODE,
   computeInclusiveGst,
   formatINR,
+  isUpiMode,
   legacyMethodFor,
   membershipBalance,
   round2,
@@ -107,7 +108,23 @@ export async function collectPayment(
     const upi = assertAmount(input.splitUpiAmount ?? 0, "splitUpiAmount");
     if (Math.abs(round2(cash + upi) - amount) > 0.001) throw new BillingError("Split amounts must add up to the total.", "amount");
   }
-  const referenceNumber = input.referenceNumber.trim().toUpperCase();
+  // A member-submitted UPI claim is verified by exactly one payment: the claim must still be
+  // pending in this gym, and the payment carries the member's own UTR over UPI. Locking the claim
+  // row means a parallel "Reject" or second "Verify" waits and then finds it already handled.
+  let claim: { memberId: string; utr: string } | null = null;
+  if (input.claimId) {
+    const rows = await tx.$queryRaw<{ memberId: string; utr: string; status: string }[]>`
+      SELECT "memberId", "utr", "status" FROM "PaymentClaim"
+      WHERE "id" = ${input.claimId} AND "gymId" = ${gym.id}
+      FOR UPDATE`;
+    const row = rows[0];
+    if (!row) throw new BillingError("That UPI claim was not found.");
+    if (row.status !== "PENDING") throw new BillingError("That UPI claim was already verified or rejected.");
+    if (!isUpiMode(input.mode)) throw new BillingError("A member's UPI claim is recorded as a UPI payment.", "referenceNumber");
+    claim = { memberId: row.memberId, utr: row.utr };
+  }
+  const referenceNumber = (input.referenceNumber.trim() || claim?.utr || "").toUpperCase();
+  if (claim && referenceNumber !== claim.utr) throw new BillingError(`Use the member's UTR ${claim.utr} for this payment.`, "referenceNumber");
   const refError = validateReference(referenceNumber, input.mode);
   if (refError) throw new BillingError(refError, "referenceNumber");
 
@@ -167,6 +184,16 @@ export async function collectPayment(
     };
   }
 
+  // A duplicate submit that waited on the row lock above sees the first one's payment now.
+  if (input.idempotencyKey) {
+    const raced = await tx.payment.findUnique({
+      where: { gymId_idempotencyKey: { gymId: gym.id, idempotencyKey: input.idempotencyKey } },
+      select: { id: true, memberId: true },
+    });
+    if (raced) return { paymentId: raced.id, memberId: raced.memberId, replayed: true, receipt: null };
+  }
+  if (claim && claim.memberId !== resolved.memberId) throw new BillingError("That UPI claim belongs to another member.");
+
   if (resolved.balance <= 0) {
     throw new BillingError(resolved.ptPackageId ? "This PT package is already fully paid." : "Membership is already fully paid.");
   }
@@ -206,8 +233,8 @@ export async function collectPayment(
     select: { id: true },
   });
 
-  if (input.claimId) {
-    // Member-submitted UTR from the tap-to-pay page is now verified.
+  if (input.claimId && claim) {
+    // Member-submitted UTR from the tap-to-pay page is now verified (row locked above).
     await tx.paymentClaim.updateMany({
       where: { id: input.claimId, gymId: gym.id, status: "PENDING" },
       data: { status: "VERIFIED", paymentId: payment.id, reviewedAt: new Date() },
@@ -267,8 +294,8 @@ export interface MembershipInput {
   /** Charge the gym's admission fee (registration only). Amount comes from gym settings. */
   admissionFee: number;
   idempotencyKey: string | null;
-  /** Optional amount collected now; mode etc. as for a desk payment. */
-  payment: Omit<PaymentInput, "idempotencyKey" | "date" | "claimId"> | null;
+  /** Optional amount collected now; mode etc. as for a desk payment (claimId: a renewal paid by a member's UPI claim). */
+  payment: Omit<PaymentInput, "idempotencyKey" | "date"> | null;
   action: "MEMBERSHIP_CREATED" | "MEMBERSHIP_RENEWED";
 }
 
@@ -320,9 +347,14 @@ export async function createMembershipWithPayment(
 
   let startDate: Date;
   switch (input.start.kind) {
-    case "after-current":
-      startDate = current ? istAddDays(current.endDate, 1) : today;
+    case "after-current": {
+      // Chains exactly onto the current plan (its end date is its last day). A plan that has
+      // already lapsed restarts today: an "after expiry" renewal never back-dates silently —
+      // back-dating is only possible with an explicit, audited custom start date.
+      const next = current ? istAddDays(current.endDate, 1) : today;
+      startDate = next.getTime() > today.getTime() ? next : today;
       break;
+    }
     case "custom":
     case "on":
       startDate = input.start.date;

@@ -1,4 +1,5 @@
 import { log } from "@/lib/logger";
+import { BodyTooLargeError, readBoundedText } from "@/lib/route-schemas";
 import { after, type NextRequest, type NextResponse } from "next/server";
 import { countRecords, formatCommands, handshakeResponse, parseAttLog, parseDeviceCmdReplies, punchDirectionFromStatus } from "@/lib/adms";
 import { acknowledgeCommands, syncMemberAccessSafely, takeCommandsForDevice } from "@/lib/devices";
@@ -49,8 +50,9 @@ export async function admsCdataPost(req: NextRequest, pushToken: string | null):
   const table = (req.nextUrl.searchParams.get("table") ?? "").toUpperCase();
   let body: string;
   try {
-    body = await req.text();
-  } catch {
+    body = await readBoundedText(req, MAX_BODY_BYTES);
+  } catch (error) {
+    if (error instanceof BodyTooLargeError) return admsText("ERROR: payload too large", 413);
     return admsText("ERROR: unreadable body", 400);
   }
   if (body.length > MAX_BODY_BYTES) return admsText("ERROR: payload too large", 413);

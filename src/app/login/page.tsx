@@ -95,19 +95,23 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
         <form action={login} className="space-y-4">
           <div className="space-y-2">
-            <label className="text-sm font-medium">Email</label>
+            <label htmlFor="email" className="text-sm font-medium">Email</label>
             <input 
+              id="email"
               type="email" 
               name="email"
+              autoComplete="username"
               required
               className="w-full bg-background border border-border rounded-md h-10 px-3 text-sm focus:outline-none focus:ring-1 focus:ring-brand-500 transition-shadow" 
             />
           </div>
           <div className="space-y-2">
-            <label className="text-sm font-medium">Password</label>
+            <label htmlFor="password" className="text-sm font-medium">Password</label>
             <input 
+              id="password"
               type="password" 
               name="password"
+              autoComplete="current-password"
               required
               className="w-full bg-background border border-border rounded-md h-10 px-3 text-sm focus:outline-none focus:ring-1 focus:ring-brand-500 transition-shadow" 
             />

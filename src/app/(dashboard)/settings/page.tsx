@@ -19,14 +19,8 @@ import { requirePageCapability } from "@/lib/auth-guard";
 import { getGymSettings } from "@/lib/gym-settings";
 import { DEFAULT_TEMPLATES } from "@/lib/retention";
 import Link from "next/link";
-import { ENTERPRISE_FEATURES, GROWTH_PRO_FEATURES, resolveEntitledFeatures, type FeatureFlag } from "@/lib/plan-catalog";
+import { ENTERPRISE_FEATURES, FEATURE_LABELS, GROWTH_PRO_FEATURES, resolveEntitledFeatures, type FeatureFlag } from "@/lib/plan-catalog";
 
-const FEATURE_LABELS: Record<FeatureFlag, string> = {
-  leads_board: "Leads CRM", retention_radar: "Retention Radar", public_rate_card: "Public Rate Card", referral_program: "Referral Program", instagram_roi: "Instagram ROI",
-  cash_drawer_close: "Cash Drawer Close", phone_masking: "Staff Phone Masking", audit_log_viewer: "Audit Log Viewer", profit_loss_erp: "Profit & Loss ERP", biometric_sync: "Biometric Device Sync",
-  mobile_fingerprint_checkin: "Mobile Fingerprint Check-In", diet_plans: "Member Diet Plans", beginner_onboarding: "30-Day Onboarding", micro_pos: "Micro-POS", multi_branch_hq: "Multi-Branch HQ",
-  trainer_payroll: "Trainer Payroll", member_app_otp: "Member App OTP", amenity_credits: "Amenity Credits", slot_booking: "Slot Booking",
-};
 
 export default async function SettingsPage() {
   await connection();

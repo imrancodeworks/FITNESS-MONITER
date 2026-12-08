@@ -44,7 +44,7 @@ export default async function ExpiringSoonPage({ searchParams }: PageProps<"/exp
   await connection();
   const ctx = await requirePageCapability("desk.operate");
   const gym = await getCurrentGym();
-  const isMasked = await shouldMaskPhones(gym.id, ctx.role);
+  const isMasked = await shouldMaskPhones(gym.id, ctx);
   const baseUrl = await getAppBaseUrl();
   const now = new Date();
   

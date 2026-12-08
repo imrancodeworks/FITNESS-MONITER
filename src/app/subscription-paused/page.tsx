@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { logout } from "@/app/actions/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +10,8 @@ export default function SubscriptionPausedPage() {
       <h1 className="mt-3 text-3xl font-bold">This gym account is temporarily unavailable</h1>
       <p className="mt-4 leading-7 text-white/70">Gym access is paused while the subscription is inactive. Contact your gym owner or platform administrator to restore service.</p>
       <p className="mt-4 text-sm text-white/60">{supportEmail ? <>Support: <a className="text-[#DAF7A6] underline" href={`mailto:${supportEmail}`}>{supportEmail}</a></> : "For help, contact your gym owner or platform administrator."}</p>
-      <Link href="/logout" className="mt-7 inline-flex rounded-xl bg-[#C70039] px-5 py-3 font-semibold text-white hover:bg-[#a90030]">Log out</Link>
+      {/* A form, not a <Link>: production prefetches visible links, and prefetching GET /logout signed people out on sight. */}
+      <form action={logout}><button type="submit" className="mt-7 inline-flex rounded-xl bg-[#C70039] px-5 py-3 font-semibold text-white hover:bg-[#a90030]">Log out</button></form>
     </section>
   </main>;
 }

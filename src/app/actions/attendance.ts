@@ -1,47 +1,71 @@
 "use server";
-import { istDateKey } from "@/lib/ist-date";
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireCapability } from "@/lib/auth-guard";
 import { getCurrentGym } from "@/lib/gym";
+import { accessMemberInclude, syncMemberAccessSafely } from "@/lib/devices";
+import { recordGatePunch } from "@/lib/punch";
 
-export async function checkIn(memberId: string) {
+export type CheckInResult = { ok: true } | { ok: false; error: string };
+
+/**
+ * Front-desk check-in through the shared gate rule. A refusal is a normal outcome, returned (not
+ * thrown) so the desk sees the real reason: production builds hide thrown server-action messages.
+ */
+export async function checkIn(memberId: string): Promise<CheckInResult> {
   await requireCapability("desk.operate");
   const gym = await getCurrentGym();
 
-  const member = await prisma.member.findFirst({ where: { id: memberId, gymId: gym.id }, select: { id: true } });
+  const member = await prisma.member.findFirst({
+    where: { id: memberId, gymId: gym.id },
+    include: accessMemberInclude,
+  });
   if (!member) {
-    throw new Error("Member not found.");
+    return { ok: false, error: "Member not found." };
   }
 
   const now = new Date();
-  const dateStr = istDateKey(now);
 
   // Prevent duplicate active check-ins
   const existingActive = await prisma.attendance.findFirst({
     where: {
+      gymId: gym.id,
       memberId,
       checkOut: null,
       verifiedStatus: "ALLOWED",
-    }
+    },
+    select: { id: true },
   });
 
   if (existingActive) {
-    throw new Error("Member is already checked in.");
+    return { ok: false, error: "Member is already checked in." };
   }
 
-  await prisma.attendance.create({
-    data: {
-      gymId: gym.id,
-      memberId,
-      checkIn: now,
-      date: dateStr,
-    }
+  const result = await recordGatePunch({
+    gymId: gym.id,
+    member,
+    at: now,
+    direction: "IN",
+    checkInType: "MANUAL",
+    deviceSerial: null,
+    externalId: null,
+    now,
   });
+
+  if (result.outcome === "DENIED") {
+    await syncMemberAccessSafely(member.id);
+    revalidatePath("/attendance");
+    revalidatePath("/kiosk");
+    revalidatePath(`/members/${memberId}`);
+    return { ok: false, error: `Entry denied: ${result.decision?.reason ?? result.verifiedStatus ?? "Access denied"}` };
+  }
 
   revalidatePath("/members");
   revalidatePath(`/members/${memberId}`);
+  revalidatePath("/attendance");
+  revalidatePath("/kiosk");
+  return { ok: true };
 }
 
 export async function checkOut(attendanceId: string) {

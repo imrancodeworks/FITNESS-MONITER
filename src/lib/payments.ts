@@ -28,12 +28,12 @@ export function isUpiMode(mode: PaymentModeValue): boolean {
 /** Value written to the legacy `Payment.method` string column. */
 export function legacyMethodFor(mode: PaymentModeValue, isSplit: boolean): string {
   if (isSplit) return "SPLIT";
+  if ((mode as string) === "UPI") return "UPI"; // legacy rows
   switch (mode) {
     case "CASH":
       return "CASH";
     case "UPI_QR":
     case "UPI_AUTOPAY":
-    case "UPI" as any:
       return "UPI";
     case "CARD":
       return "CARD";

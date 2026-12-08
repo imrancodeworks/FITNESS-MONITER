@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { useClientValue } from "@/lib/use-client-value";
 import { QRCodeSVG } from "qrcode.react";
 import { QrCode, Copy, Check, Printer, ExternalLink, Sparkles } from "lucide-react";
 
@@ -10,14 +11,8 @@ interface RateCardQrPosterProps {
 }
 
 export default function RateCardQrPoster({ gymName, gymSlug }: RateCardQrPosterProps) {
-  const [origin, setOrigin] = useState("");
+  const origin = useClientValue(() => window.location.origin, "");
   const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      setOrigin(window.location.origin);
-    }
-  }, []);
 
   const publicUrl = origin ? `${origin}/join/${gymSlug}` : `/join/${gymSlug}`;
 

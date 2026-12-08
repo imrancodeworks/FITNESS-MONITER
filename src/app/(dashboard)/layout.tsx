@@ -9,7 +9,9 @@ import { getGymFeatureFlags } from "@/lib/feature-flags";
 import { getEntitledFeatureMap, getGymSubscriptionLifecycle, shouldShowGraceBanner } from "@/lib/entitlements";
 import { formatIst } from "@/lib/ist-date";
 import BackButton from "@/components/BackButton";
+import LiveRefresh from "@/components/LiveRefresh";
 import { DemoSandboxRibbon } from "@/components/demo/DemoSandboxRibbon";
+import { FEATURE_FLAGS, PLAN_LABELS, requiredPlanFor } from "@/lib/plan-catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +25,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
 
   // Branch switcher for chain owners / platform admins (hidden for solo gyms).
   let branches: SidebarBranches | null = null;
-  if (can(ctx.role, "branch.switch")) {
+  if (can(ctx, "branch.switch")) {
     const where = ctx.role === "SUPER_ADMIN" ? { isActive: true } : { isActive: true, organizationId: ctx.organizationId ?? "__none__" };
     const [options, org] = await Promise.all([
       prisma.gym.findMany({ where, orderBy: [{ branchCode: "asc" }, { name: "asc" }], take: 100, select: { id: true, name: true, branchCode: true, city: true } }),
@@ -61,12 +63,12 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex min-h-screen w-full flex-col bg-background lg:flex-row">
       <div className="print:hidden">
-        <Sidebar gym={sidebarGym} user={{ name: ctx.name, role: ctx.role }} branches={branches} features={enabledFeatures} entitled={entitledFeatures} />
+        <Sidebar gym={sidebarGym} user={{ name: ctx.name, role: ctx.role, capabilities: ctx.capabilities }} branches={branches} features={enabledFeatures} entitled={entitledFeatures} requiredPlans={Object.fromEntries(FEATURE_FLAGS.map((key) => [key, PLAN_LABELS[requiredPlanFor(key)]]))} />
       </div>
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64 print:pl-0">
         {gym.isDemo && <DemoSandboxRibbon tier={gym.planTier} />}
         {lifecycle.status === "GRACE" && shouldShowGraceBanner(ctx.role) && lifecycle.expiry && <div role="status" className="mx-4 mt-4 rounded-xl border border-[#FFC300]/40 bg-[#FFC300]/10 px-4 py-3 text-sm text-[#FFC300] md:mx-6 lg:mx-8"><strong>Renewal needed.</strong> Your subscription expired {formatIst(lifecycle.expiry, "dd MMM yyyy")} (IST). {lifecycle.graceDaysRemaining} grace {lifecycle.graceDaysRemaining === 1 ? "day" : "days"} remaining.</div>}
-        <main className="flex-1 animate-fade-in p-4 md:p-6 lg:p-8 print:p-0"><BackButton />{children}</main>
+        <main className="flex-1 animate-fade-in p-4 md:p-6 lg:p-8 print:p-0"><LiveRefresh /><BackButton />{children}</main>
       </div>
     </div>
   );

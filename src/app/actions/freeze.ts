@@ -27,7 +27,7 @@ export async function freezeMembershipAction(
       return { error: "Membership ID, start date, and end date are required." };
     }
 
-    const result = await freezeMembership(ctx.activeGymId, ctx.userId, ctx.role, {
+    const result = await freezeMembership(ctx.activeGymId, ctx.userId, ctx, {
       membershipId,
       startDate,
       endDate,
@@ -60,7 +60,7 @@ export async function unfreezeMembershipAction(
       return { error: "Freeze ID is required." };
     }
 
-    await unfreezeMembership(ctx.activeGymId, freezeId, ctx.userId, ctx.role);
+    await unfreezeMembership(ctx.activeGymId, freezeId, ctx.userId, ctx);
 
     if (memberId) {
       revalidatePath(`/members/${memberId}`);

@@ -96,7 +96,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
               const due = dueByMembership.get(c.membershipId) ?? 0;
               const href = due > 0
                 ? `/payments/new?membershipId=${c.membershipId}&claim=${c.id}`
-                : `/memberships/renew?memberId=${c.member.id}`;
+                : `/memberships/renew?memberId=${c.member.id}&claim=${c.id}`;
               return (
                 <li key={c.id} className="flex flex-col gap-3 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0">

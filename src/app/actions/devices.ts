@@ -24,7 +24,7 @@ function text(fd: FormData, key: string): string {
   return typeof v === "string" ? v.trim() : "";
 }
 
-const deviceSchema = z.object({
+const deviceSchema = z.strictObject({
   serialNumber: z.string().regex(/^[A-Za-z0-9_-]{4,40}$/, "Serial number: 4–40 letters, digits, - or _"),
   deviceName: z.string().min(2, "Give the device a name").max(60),
   deviceModel: z.string().max(80),

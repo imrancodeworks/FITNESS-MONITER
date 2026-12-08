@@ -21,7 +21,7 @@ import {
 import { prisma } from "@/lib/prisma";
 import { getCurrentGym } from "@/lib/gym";
 import { requirePageCapability } from "@/lib/auth-guard";
-import { can, type RoleValue } from "@/lib/permissions";
+import { can, type CapabilitySubject } from "@/lib/permissions";
 import { shouldMaskPhones, formatMemberPhone } from "@/lib/phone-mask";
 import { getAppBaseUrl } from "@/lib/receipt-link";
 import { accessMemberInclude, devicePushToken, isDeviceOnline } from "@/lib/devices";
@@ -71,7 +71,7 @@ export default async function AttendancePage({ searchParams }: PageProps<"/atten
   const ctx = await requirePageCapability("desk.operate");
   const gym = await getCurrentGym();
   const biometricSyncEnabled = await isFeatureEnabled(gym.id, "biometric_sync");
-  const canManageDevices = can(ctx.role, "devices.manage") && biometricSyncEnabled;
+  const canManageDevices = can(ctx, "devices.manage") && biometricSyncEnabled;
   const requestedTab: Tab = sp.tab === "denied" || sp.tab === "devices" ? sp.tab : "overview";
   const tab: Tab = requestedTab === "devices" && !canManageDevices ? "overview" : requestedTab;
   const daysParam = Number(typeof sp.days === "string" ? sp.days : 30);
@@ -169,7 +169,7 @@ export default async function AttendancePage({ searchParams }: PageProps<"/atten
       </div>
 
       {tab === "overview" && <OverviewTab gymId={gym.id} since={since} days={days} />}
-      {tab === "denied" && <DeniedTab gymId={gym.id} role={ctx.role} since={since} now={now} />}
+      {tab === "denied" && <DeniedTab gymId={gym.id} role={ctx} since={since} now={now} />}
       {tab === "devices" && <DevicesTab gymId={gym.id} now={now} />}
     </div>
   );
@@ -342,7 +342,7 @@ async function OverviewTab({ gymId, since, days }: { gymId: string; since: Date;
 
 // ─── Denied entries ─────────────────────────────────────────
 
-async function DeniedTab({ gymId, role, since, now }: { gymId: string; role: RoleValue; since: Date; now: Date }) {
+async function DeniedTab({ gymId, role, since, now }: { gymId: string; role: CapabilitySubject; since: Date; now: Date }) {
   const maskPhones = await shouldMaskPhones(gymId, role);
   const rows = await prisma.attendance.findMany({
     where: { gymId, checkIn: { gte: since }, verifiedStatus: { not: "ALLOWED" } },

@@ -3,6 +3,7 @@
 
 import { membershipBalance } from "@/lib/payments";
 import { istDayDiff } from "@/lib/time";
+import { istEndOfDay, istStartOfDay } from "@/lib/ist-date";
 
 export const ACCESS_STATUSES = ["ACTIVE", "SUSPENDED", "LOCKED_OUT"] as const;
 export type AccessStatus = (typeof ACCESS_STATUSES)[number];
@@ -59,6 +60,12 @@ export interface AccessMember {
   isArchived: boolean;
   accessStatus: string;
   gender?: string | null;
+  assignedSlot?: {
+    startMinuteIst: number;
+    endMinuteIst: number;
+    ladiesOnly?: boolean;
+    isActive?: boolean;
+  } | null;
   memberships: AccessMembership[];
 }
 
@@ -72,6 +79,11 @@ export interface AccessDecision {
   /** IST calendar days until the membership ends (negative when expired). */
   daysLeft: number | null;
   expiringSoon: boolean;
+  /**
+   * Denied only by a time-of-day rule (ladies-only window, assigned training slot): the member is
+   * still entitled, just not at this minute. Never a reason to lock them out of the devices.
+   */
+  timeWindow?: boolean;
 }
 
 export interface AccessOptions {
@@ -101,6 +113,12 @@ function deny(
   };
 }
 
+function isInsideIstWindow(minute: number, startMinuteIst: number, endMinuteIst: number): boolean {
+  return startMinuteIst <= endMinuteIst
+    ? minute >= startMinuteIst && minute < endMinuteIst
+    : minute >= startMinuteIst || minute < endMinuteIst;
+}
+
 /**
  * Decides whether a member may enter at `at`.
  * Note: a stored LOCKED_OUT status is derived and does not by itself deny —
@@ -115,19 +133,16 @@ export function evaluateAccess(member: AccessMember, at: Date, opts: AccessOptio
 
   if (member.isArchived) return deny("REJECTED_INACTIVE", "Member is archived", latest, at);
   if (member.accessStatus === "SUSPENDED") return deny("REJECTED_INACTIVE", "Access suspended by staff", latest, at);
-  if (opts.slotBookingEnabled && member.gender !== "FEMALE" && (opts.ladiesOnlyWindows ?? []).some((s) => {
-    const minute = (at.getUTCHours() * 60 + at.getUTCMinutes() + 330) % 1440;
-    return s.startMinuteIst <= s.endMinuteIst ? minute >= s.startMinuteIst && minute < s.endMinuteIst : minute >= s.startMinuteIst || minute < s.endMinuteIst;
-  })) return deny("REJECTED_INACTIVE", "Ladies-only training slot is active", latest, at);
-
-  const current = byEndDesc.find((m) => m.startDate <= at && at < m.endDate) ?? null;
+  const current = byEndDesc.find((m) => istStartOfDay(m.startDate) <= at && at <= istEndOfDay(m.endDate)) ?? null;
   if (!current) {
-    const upcoming = byEndDesc.find((m) => m.startDate > at);
+    const upcoming = byEndDesc.find((m) => istStartOfDay(m.startDate) > at);
     if (upcoming) return deny("REJECTED_INACTIVE", "Membership has not started yet", upcoming, at);
     return deny("REJECTED_EXPIRED", latest ? "Membership expired" : "No membership on record", latest, at);
   }
 
-  const isFrozen = current.freezes?.some((f) => f.status === "ACTIVE" && f.startDate <= at && at <= f.endDate);
+  const isFrozen = current.freezes?.some(
+    (f) => f.status === "ACTIVE" && istStartOfDay(f.startDate) <= at && at <= istEndOfDay(f.endDate),
+  );
   if (isFrozen) {
     return deny("REJECTED_INACTIVE", "Membership is frozen/paused", current, at);
   }
@@ -135,6 +150,18 @@ export function evaluateAccess(member: AccessMember, at: Date, opts: AccessOptio
   const { balance } = membershipBalance(current);
   if (blockOnUnpaid && balance > 0.009) {
     return deny("REJECTED_UNPAID", "Outstanding dues on current membership", current, at, balance);
+  }
+
+  // Time-of-day rules come last: they only matter for a member who is otherwise entitled, and the
+  // decision says so (timeWindow) so status sync never locks an entitled member out of the devices.
+  if (opts.slotBookingEnabled) {
+    const minute = (at.getUTCHours() * 60 + at.getUTCMinutes() + 330) % 1440;
+    if (member.gender !== "FEMALE" && (opts.ladiesOnlyWindows ?? []).some((s) => isInsideIstWindow(minute, s.startMinuteIst, s.endMinuteIst))) {
+      return { ...deny("REJECTED_INACTIVE", "Ladies-only training slot is active", current, at), timeWindow: true };
+    }
+    if (member.assignedSlot && member.assignedSlot.isActive !== false && !isInsideIstWindow(minute, member.assignedSlot.startMinuteIst, member.assignedSlot.endMinuteIst)) {
+      return { ...deny("REJECTED_INACTIVE", "Outside assigned training slot window", current, at), timeWindow: true };
+    }
   }
 
   const daysLeft = istDayDiff(at, current.endDate);
@@ -149,10 +176,14 @@ export function evaluateAccess(member: AccessMember, at: Date, opts: AccessOptio
   };
 }
 
-/** Stored access status implied by a decision (SUSPENDED is never auto-changed). */
+/**
+ * Stored access status implied by a decision (SUSPENDED is never auto-changed). A time-window
+ * denial keeps the member ACTIVE: device access groups cannot follow time-of-day slots, and the
+ * daily sweep runs at 00:05 IST, outside almost every slot.
+ */
 export function derivedAccessStatus(current: string, decision: AccessDecision): AccessStatus {
   if (current === "SUSPENDED") return "SUSPENDED";
-  return decision.allowed ? "ACTIVE" : "LOCKED_OUT";
+  return decision.allowed || decision.timeWindow ? "ACTIVE" : "LOCKED_OUT";
 }
 
 export function initials(name: string): string {

@@ -14,6 +14,7 @@ import {
   assertFeatureForAction,
 } from "../src/lib/feature-flags";
 import { setGymSetting } from "../src/lib/gym-settings";
+import { istStartOfDay } from "../src/lib/ist-date";
 import { writeAudit } from "../src/lib/audit";
 
 describe("Retention & Revenue-Leak Command Center (Task 1)", () => {
@@ -47,7 +48,7 @@ describe("Retention & Revenue-Leak Command Center (Task 1)", () => {
   });
 
   it("Money-Lost Meter SQL summary computes total INR at risk cleanly for a gym", async () => {
-    const gym = await prisma.gym.findFirst();
+    const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
     assert.ok(gym, "Expected a gym");
 
     const summary = await getMoneyLostSummary(gym.id);
@@ -66,7 +67,7 @@ describe("Retention & Revenue-Leak Command Center (Task 1)", () => {
   });
 
   it("3-Day Absence Radar returns active members absent >= 3 days with pagination", async () => {
-    const gym = await prisma.gym.findFirst();
+    const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
     assert.ok(gym, "Expected a gym");
 
     const result = await getAbsentActiveMembers(gym.id, { page: 1, pageSize: 10 });
@@ -80,12 +81,13 @@ describe("Retention & Revenue-Leak Command Center (Task 1)", () => {
       assert.ok(m.memberId);
       assert.ok(m.fullName);
       assert.ok(m.daysAbsent >= 3, `Expected daysAbsent >= 3, got ${m.daysAbsent}`);
-      assert.ok(m.endDate >= new Date(), "Member must have an active membership");
+      // Same boundary as the app: a membership is active through its last IST calendar day.
+      assert.ok(m.endDate >= istStartOfDay(new Date()), "Member must have an active membership");
     }
   });
 
   it("Win-Back Queue filters by dormant buckets (30d, 60d, 90d, all)", async () => {
-    const gym = await prisma.gym.findFirst();
+    const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
     assert.ok(gym, "Expected a gym");
 
     const [b30, b60, b90, bAll] = await Promise.all([
@@ -118,7 +120,7 @@ describe("Retention & Revenue-Leak Command Center (Task 1)", () => {
   });
 
   it("Retention follow-up creation writes to RetentionFollowUp and appends to AuditLog", async () => {
-    const gym = await prisma.gym.findFirst();
+    const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
     assert.ok(gym);
     const member = await prisma.member.findFirst({ where: { gymId: gym.id } });
     assert.ok(member);
@@ -174,7 +176,7 @@ describe("Retention & Revenue-Leak Command Center (Task 1)", () => {
   });
 
   it("Feature flag retention_radar blocks actions when disabled and allows when enabled", async () => {
-    const gym = await prisma.gym.findFirst();
+    const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
     assert.ok(gym);
 
     // Disable retention_radar

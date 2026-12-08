@@ -15,7 +15,7 @@ export default async function EditMemberPage({ params }: { params: Promise<{ id:
   const { id } = await params;
   const [member, masked] = await Promise.all([
     prisma.member.findFirst({ where: { id, gymId: gym.id, isArchived: false }, select: { id: true, memberId: true, fullName: true, phoneNumber: true, emailAddress: true, address: true, notes: true } }),
-    shouldMaskPhones(gym.id, ctx.role),
+    shouldMaskPhones(gym.id, ctx),
   ]);
   if (!member) notFound();
   return (

@@ -8,11 +8,9 @@ import {
 } from "@simplewebauthn/server";
 import { prisma } from "@/lib/prisma";
 import { webauthnOrigin, webauthnRpId } from "@/lib/env";
-import { evaluateAccess, type VerifiedStatus } from "@/lib/access";
-import { slotAccessOptions } from "@/lib/slot-access";
-import { accessMemberInclude } from "@/lib/devices";
-import { istDateKey } from "@/lib/time";
-import { writeAudit } from "@/lib/audit";
+import { type VerifiedStatus } from "@/lib/access";
+import { accessMemberInclude, syncMemberAccessSafely } from "@/lib/devices";
+import { recordGatePunch } from "@/lib/punch";
 
 const CHALLENGE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
@@ -61,7 +59,8 @@ export async function saveWebAuthnChallenge(
 export async function consumeWebAuthnChallenge(
   gymId: string,
   challengeStr: string,
-  type: "REGISTRATION" | "AUTHENTICATION"
+  type: "REGISTRATION" | "AUTHENTICATION",
+  memberId?: string
 ) {
   const now = new Date();
   return await prisma.$transaction(async (tx) => {
@@ -75,6 +74,10 @@ export async function consumeWebAuthnChallenge(
     });
 
     if (!row) {
+      throw new Error("Challenge expired or invalid. Please retry check-in.");
+    }
+    // A registration challenge is bound to the member it was issued for.
+    if (type === "REGISTRATION" && (!memberId || row.memberId !== memberId)) {
       throw new Error("Challenge expired or invalid. Please retry check-in.");
     }
 
@@ -129,22 +132,6 @@ export async function getMemberRegistrationOptions(gymId: string, memberId: stri
   return options;
 }
 
-/**
- * Verifies platform registration response and persists the public key credential.
- */
-export async function verifyMemberRegistration(
-  gymId: string,
-  memberId: string,
-  body: RegistrationResponseJSON,
-  deviceLabel?: string
-) {
-  const challenge = await consumeWebAuthnChallenge(gymId, body.response.clientDataJSON ? "" : "", "REGISTRATION");
-  // If clientDataJSON decoded challenge check is done by simplewebauthn:
-  // We locate the challenge by finding active registration challenge for this member
-  // Note: we can accept the challenge from options or pass expected challenge
-  throw new Error("Use verifyMemberRegistrationWithChallenge");
-}
-
 export async function verifyAndSaveRegistration(
   gymId: string,
   memberId: string,
@@ -152,7 +139,9 @@ export async function verifyAndSaveRegistration(
   body: RegistrationResponseJSON,
   deviceLabel?: string
 ) {
-  await consumeWebAuthnChallenge(gymId, challengeStr, "REGISTRATION");
+  const member = await prisma.member.findFirst({ where: { id: memberId, gymId }, select: { id: true } });
+  if (!member) throw new Error("Member not found in this gym.");
+  await consumeWebAuthnChallenge(gymId, challengeStr, "REGISTRATION", memberId);
 
   const rpID = webauthnRpId();
   const origin = webauthnOrigin();
@@ -225,25 +214,23 @@ export async function verifyFingerprintCheckIn(
   challengeStr: string,
   body: AuthenticationResponseJSON
 ): Promise<WebAuthnGateResult> {
-  await consumeWebAuthnChallenge(gymId, challengeStr, "AUTHENTICATION");
+  const challengeRow = await consumeWebAuthnChallenge(gymId, challengeStr, "AUTHENTICATION");
 
   const passkey = await prisma.memberPasskey.findUnique({
     where: { credentialId: body.id },
     include: {
       member: {
-        select: {
-          id: true,
-          fullName: true,
-          isArchived: true,
-          accessStatus: true,
-          ...accessMemberInclude,
-        },
+        include: accessMemberInclude,
       },
     },
   });
 
   if (!passkey || passkey.gymId !== gymId) {
     throw new Error("Unregistered or unrecognized passkey for this gym.");
+  }
+
+  if (challengeRow.memberId && passkey.memberId !== challengeRow.memberId) {
+    throw new Error("Challenge does not match this member's passkey.");
   }
 
   const rpID = webauthnRpId();
@@ -275,48 +262,36 @@ export async function verifyFingerprintCheckIn(
     },
   });
 
-  // Evaluate member gate access rules (evaluates active membership, balance, freeze)
+  // Evaluate member gate access rules and record ALLOWED or REJECTED_* + GATE_ENTRY_DENIED
+  // No externalId: a per-minute key turned a second tap after a denial into a DUPLICATE that read as
+  // "allowed". recordGatePunch already treats a repeat tap inside an open visit as a duplicate.
   const now = new Date();
-  const decision = evaluateAccess(passkey.member, now, await slotAccessOptions(gymId));
+  const punch = await recordGatePunch({
+    gymId,
+    member: passkey.member,
+    at: now,
+    direction: "IN",
+    checkInType: "MOBILE_SCAN",
+    deviceSerial: null,
+    externalId: null,
+    now,
+  });
 
-  const dateKey = istDateKey(now);
-  const externalId = `WEBAUTHN:${gymId}:${passkey.member.id}:${Math.floor(now.getTime() / 60000)}`;
-
-  let attendanceId: string | undefined;
-
-  if (decision.allowed) {
-    // Record Attendance
-    const existing = await prisma.attendance.findUnique({
-      where: { gymId_externalId: { gymId, externalId } },
-      select: { id: true },
-    });
-
-    if (existing) {
-      attendanceId = existing.id;
-    } else {
-      const att = await prisma.attendance.create({
-        data: {
-          gymId,
-          memberId: passkey.member.id,
-          checkIn: now,
-          date: dateKey,
-          checkInType: "MOBILE_SCAN",
-          punchDirection: "IN",
-          verifiedStatus: "ALLOWED",
-          externalId,
-        },
-      });
-      attendanceId = att.id;
-    }
+  if (punch.outcome === "DENIED") {
+    await syncMemberAccessSafely(passkey.member.id);
   }
 
+  // Only an explicit ALLOWED admits: never infer "allowed" from an outcome that carries no status.
+  const allowed = punch.outcome !== "DENIED" && punch.verifiedStatus === "ALLOWED";
+  const verifiedStatus: VerifiedStatus = punch.verifiedStatus ?? (allowed ? "ALLOWED" : "REJECTED_INACTIVE");
+
   return {
-    allowed: decision.allowed,
-    verifiedStatus: decision.status,
+    allowed,
+    verifiedStatus,
     memberName: passkey.member.fullName,
     memberId: passkey.member.id,
-    reason: decision.reason,
-    daysLeft: decision.daysLeft,
-    attendanceId,
+    reason: punch.decision?.reason ?? (allowed ? "Membership active" : "Access denied"),
+    daysLeft: punch.decision?.daysLeft ?? null,
+    attendanceId: punch.attendanceId,
   };
 }

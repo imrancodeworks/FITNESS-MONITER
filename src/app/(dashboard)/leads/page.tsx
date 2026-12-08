@@ -18,7 +18,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
   const sp = await searchParams;
   const view = sp.view === "table" ? "table" : "kanban";
   const gym = await getCurrentGym();
-  const isMasked = await shouldMaskPhones(gym.id, ctx.role);
+  const isMasked = await shouldMaskPhones(gym.id, ctx);
   await requireFeatureForPage(gym.id, "leads_board");
   const now = new Date();
   const closedSince = new Date(now.getTime() - CLOSED_LEAD_WINDOW_DAYS * 24 * 60 * 60 * 1000);

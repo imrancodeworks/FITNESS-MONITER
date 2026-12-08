@@ -2,13 +2,18 @@ import bcrypt from "bcryptjs";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { writeAudit } from "@/lib/audit";
+import { writePlatformAudit } from "@/lib/platform-audit";
 import { FEATURE_FLAGS } from "@/lib/feature-flags";
 import { defaultFeatureSettings, PLAN_CATALOG } from "@/lib/plan-catalog";
+import { ensurePlanRules } from "@/lib/plan-rules";
 import { istAddDays, istEndOfDay, istStartOfDay } from "@/lib/ist-date";
 
 export type TenantTier = "starter" | "pro" | "enterprise";
 export type TenantInput = { name: string; slug: string; ownerEmail: string; ownerName: string; tier: TenantTier; password: string };
 type Db = PrismaClient | Prisma.TransactionClient;
+/** Who provisioned the tenant, for the platform governance log. The CLI has no platform admin. */
+export type ProvisioningActor = { adminId: string | null; actorEmail: string; ipAddress?: string | null };
+export const CLI_PROVISIONING_ACTOR: ProvisioningActor = { adminId: null, actorEmail: "cli:tenant:create" };
 
 export function featureDefaultsForTier(tier: TenantTier): Record<(typeof FEATURE_FLAGS)[number], boolean> {
   return defaultFeatureSettings(tier === "starter" ? "STARTER" : tier === "pro" ? "GROWTH_PRO" : "ENTERPRISE");
@@ -27,7 +32,7 @@ export function validateTenantInput(input: TenantInput): TenantInput {
   return value;
 }
 
-export async function provisionTenantInTransaction(db: Db, input: TenantInput, passwordHash: string) {
+export async function provisionTenantInTransaction(db: Db, input: TenantInput, passwordHash: string, actor: ProvisioningActor = CLI_PROVISIONING_ACTOR) {
   const data = validateTenantInput({ ...input, password: input.password || "unused-for-dry-run" });
   const [bySlug, byEmail] = await Promise.all([
     db.gym.findUnique({ where: { slug: data.slug }, select: { id: true, name: true } }),
@@ -54,10 +59,12 @@ export async function provisionTenantInTransaction(db: Db, input: TenantInput, p
   const flags = featureDefaultsForTier(data.tier);
   await db.setting.createMany({ data: [...FEATURE_FLAGS.map((key) => ({ gymId: gym.id, key, value: String(flags[key]) })), { gymId: gym.id, key: "mask_member_phones_for_staff", value: "false" }] });
   await writeAudit(db, { gymId: gym.id, action: "GYM_PROVISIONED", entity: "Gym", entityId: gym.id, details: { tier: data.tier, plans: planRows.map((p) => p.name), featureFlags: flags } });
+  await writePlatformAudit(db, { adminId: actor.adminId, actorEmail: actor.actorEmail, action: "GYM_PROVISIONED", targetGymId: gym.id, ipAddress: actor.ipAddress ?? null, afterJson: { slug: gym.slug, planTier: gym.planTier, subscriptionStatus: gym.subscriptionStatus, managerEmail: data.ownerEmail, membershipPlans: planRows.length, featureFlags: flags } });
   return { created: true, gymId: gym.id, name: gym.name };
 }
 
-export async function provisionTenant(input: TenantInput, options: { dryRun?: boolean; db?: PrismaClient } = {}) {
+export async function provisionTenant(input: TenantInput, options: { dryRun?: boolean; db?: PrismaClient; actor?: ProvisioningActor } = {}) {
+  await ensurePlanRules();
   const data = { ...input, name: input.name.trim(), slug: input.slug.trim().toLowerCase(), ownerEmail: input.ownerEmail.trim().toLowerCase(), ownerName: input.ownerName.trim() };
   const db = options.db ?? prisma;
   const validated = validateTenantInput({ ...data, password: data.password || "Dry-run placeholder password" });
@@ -74,5 +81,5 @@ export async function provisionTenant(input: TenantInput, options: { dryRun?: bo
   }
   if (!data.password) throw new Error("An initial password is required for a real provisioning run.");
   const hash = await bcrypt.hash(validated.password, 12);
-  return db.$transaction(async (tx) => ({ ...(await provisionTenantInTransaction(tx, validated, hash)), dryRun: false }), { maxWait: 10_000, timeout: 30_000 });
+  return db.$transaction(async (tx) => ({ ...(await provisionTenantInTransaction(tx, validated, hash, options.actor)), dryRun: false }), { maxWait: 10_000, timeout: 30_000 });
 }

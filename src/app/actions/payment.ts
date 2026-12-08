@@ -196,7 +196,7 @@ export interface VoidPaymentState {
   error?: string;
 }
 
-const voidSchema = z.object({
+const voidSchema = z.strictObject({
   paymentId: z.string().uuid(),
   reason: z.string().trim().min(5, "Give a reason (at least 5 characters).").max(300),
 });

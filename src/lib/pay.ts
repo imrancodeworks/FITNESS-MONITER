@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { membershipBalance } from "@/lib/payments";
+import { istAddDays, istToday } from "@/lib/ist-date";
+import { expiryWarningDaysFor } from "@/lib/gym-settings";
 
 export type PayKind = "DUE" | "RENEWAL" | "SETTLED";
 
@@ -26,10 +28,12 @@ const membershipSelect = {
  * Works out what a member should pay right now for a signed pay link.
  * Computed live, so an old WhatsApp link never asks for a stale amount:
  *  - outstanding balance on the linked (or a newer) membership → DUE
- *  - fully paid and still the latest membership → RENEWAL at the plan price
- *  - already renewed and paid → SETTLED
+ *  - fully paid, still the latest membership and within the gym's expiry-warning days
+ *    (or expired) → RENEWAL at the plan price
+ *  - otherwise (dues just cleared, or already renewed and paid) → SETTLED, so a member who
+ *    has just paid is never asked for a second, full renewal fee by the same link
  */
-export async function resolvePayTarget(membershipId: string): Promise<PayTarget | null> {
+export async function resolvePayTarget(membershipId: string, now = new Date()): Promise<PayTarget | null> {
   const linked = await prisma.membership.findUnique({
     where: { id: membershipId },
     select: {
@@ -62,5 +66,8 @@ export async function resolvePayTarget(membershipId: string): Promise<PayTarget 
   }
 
   const renewal = linked.plan?.fee ?? linked.fee;
-  return { ...base, kind: renewal > 0 ? "RENEWAL" : "SETTLED", amount: renewal, membership: view(linked) };
+  // Same window as the gym's "Expiring soon" list (Settings → expiry warning days, default 7).
+  const renewalOpen = linked.endDate <= istAddDays(istToday(now), await expiryWarningDaysFor(linked.gym.id));
+  if (!renewalOpen || renewal <= 0) return { ...base, kind: "SETTLED", amount: 0, membership: view(linked) };
+  return { ...base, kind: "RENEWAL", amount: renewal, membership: view(linked) };
 }

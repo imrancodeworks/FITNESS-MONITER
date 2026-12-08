@@ -13,7 +13,7 @@ import { requestIp } from "@/lib/devices";
 
 describe("Feature Flags, Biometric & Receipt Security", () => {
   it("Disabled feature flag guards reject API access with 403 and block Server Actions", async () => {
-    const gym = await prisma.gym.findFirst();
+    const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
     assert.ok(gym, "Expected a gym");
 
     // Disable leads_board
@@ -55,7 +55,7 @@ describe("Feature Flags, Biometric & Receipt Security", () => {
   });
 
   it("HTML receipt output strictly entity-escapes XSS payloads in all interpolated fields", async () => {
-    const gym = await prisma.gym.findFirst();
+    const gym = await prisma.gym.findFirst({ where: { slug: { not: null }, isDemo: false }, orderBy: { createdAt: "asc" } });
     assert.ok(gym);
     const member = await prisma.member.findFirst({ where: { gymId: gym.id } });
     assert.ok(member);

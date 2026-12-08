@@ -1,0 +1,149 @@
+# Merge gates for main. Make these jobs required in:
+#   GitHub → Settings → Branches → Branch protection rule for "main"
+#   → Require status checks to pass: "Migrations, types, lint, security tests (UTC)",
+#     "Migrations, types, lint, security tests (Asia/Kolkata)", "Build", "Role × plan E2E".
+name: Quality gates
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: quality-gates-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "22"
+  DATABASE_URL: postgresql://postgres:postgres@localhost:5432/fitness_db?schema=public
+  DIRECT_URL: postgresql://postgres:postgres@localhost:5432/fitness_db?schema=public
+  APP_BASE_URL: http://localhost:8890
+  WEBAUTHN_RP_ID: localhost
+  WEBAUTHN_ORIGIN: http://localhost:8890
+  TRUSTED_PROXY_HOPS: "0"
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  gates:
+    name: Migrations, types, lint, security tests (${{ matrix.tz }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Business dates are IST everywhere; running the suite under both clocks catches any
+        # code that silently depends on the server's local time zone.
+        tz: [UTC, Asia/Kolkata]
+    env:
+      TZ: ${{ matrix.tz }}
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: fitness_db
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Generate throwaway secrets
+        run: |
+          for name in SESSION_SECRET RECEIPT_LINK_SECRET PLATFORM_ADMIN_SECRET CRON_SECRET TOKEN_ENCRYPTION_KEY; do
+            echo "$name=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          done
+      - run: npm ci
+      - name: Gate 1 — every migration applies; audit triggers enforce append-only
+        run: node scripts/ci/verify-migrations.cjs
+      - name: Seed fixture data
+        run: npx prisma db seed
+      - name: Gate 2 — type check
+        run: npx tsc --noEmit -p .
+      - name: Gate 3 — lint (zero errors)
+        run: npx eslint . --quiet
+      - name: Gate 4 — security, contract and business tests (must be 100%)
+        run: npm run test:security
+      - name: Gate 4b — audit triggers still enforcing after the suite
+        run: node scripts/ci/verify-migrations.cjs --skip-deploy
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Production build (standalone)
+        run: npm run build
+        env:
+          SESSION_SECRET: build-only-not-used-at-runtime-000000000000
+      - uses: actions/upload-artifact@v4
+        with:
+          name: standalone-build
+          path: |
+            .next/standalone
+            .next/static
+            !.next/standalone/node_modules/.cache
+          include-hidden-files: true
+          retention-days: 3
+
+  e2e:
+    name: Role × plan E2E
+    needs: [gates, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      TZ: Asia/Kolkata
+      CI: "true"
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: fitness_db
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Generate throwaway secrets
+        run: |
+          for name in SESSION_SECRET RECEIPT_LINK_SECRET PLATFORM_ADMIN_SECRET CRON_SECRET TOKEN_ENCRYPTION_KEY; do
+            echo "$name=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          done
+      - run: npm ci
+      - run: node scripts/ci/verify-migrations.cjs
+      - run: npx prisma db seed
+      - uses: actions/download-artifact@v4
+        with:
+          name: standalone-build
+          path: .next
+      - run: node scripts/copy-standalone-assets.js
+      - run: npx playwright install --with-deps chromium
+      - name: Role × plan matrix and HTTP contract probes
+        run: npx playwright test --project="Role matrix desktop" --project="Role matrix mobile 390" --project="API contracts"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: test-results
+          retention-days: 7

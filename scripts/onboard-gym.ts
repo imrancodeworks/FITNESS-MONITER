@@ -20,7 +20,7 @@ async function main(): Promise<number> {
     const { values, dryRun } = parseArgs(process.argv.slice(2));
     const required = ["name", "slug", "owner-email", "owner-name", "tier"];
     for (const key of required) if (!values[key]) throw new Error(`Missing --${key}.`);
-    const password = dryRun ? (process.env.TENANT_OWNER_PASSWORD ?? "dry-run-password-not-used") : process.env.TENANT_OWNER_PASSWORD;
+    const password = dryRun ? (process.env.TENANT_OWNER_PASSWORD || "dry-run-password-not-used") : process.env.TENANT_OWNER_PASSWORD;
     if (!password) throw new Error("Set TENANT_OWNER_PASSWORD in the process environment; it is never printed or logged.");
     const { provisionTenant } = await import("../src/lib/tenant-provisioning");
     const result = await provisionTenant({ name: values.name, slug: values.slug, ownerEmail: values["owner-email"], ownerName: values["owner-name"], tier: values.tier as "starter" | "pro" | "enterprise", password }, { dryRun });

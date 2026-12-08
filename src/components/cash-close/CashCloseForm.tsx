@@ -2,7 +2,9 @@
 import { ConfirmSubmit } from "@/components/ui/Confirm";
 
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState } from "react";
+import { useClientValue } from "@/lib/use-client-value";
+import { newIdempotencyKey } from "@/lib/idempotency";
 import { submitCashCloseAction, type CashCloseState } from "@/app/actions/cash-close";
 import { SubmitButton } from "@/components/SubmitButton";
 import { CheckCircle2, AlertCircle, Banknote, ShieldCheck } from "lucide-react";
@@ -16,12 +18,8 @@ export default function CashCloseForm({
     submitCashCloseAction,
     {}
   );
-  const [idempotencyKey, setIdempotencyKey] = useState("");
-
-  useEffect(() => {
-    // Generate fresh idempotency key on mount
-    setIdempotencyKey(`cc-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`);
-  }, []);
+  // Fresh idempotency key per mounted form (browser only, so no hydration mismatch).
+  const idempotencyKey = useClientValue(() => `cc-${newIdempotencyKey()}`, "");
 
   return (
     <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
@@ -50,7 +48,7 @@ export default function CashCloseForm({
           <button
             type="button"
             onClick={() => {
-              setIdempotencyKey(`cc-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`);
+              // Reloading mounts a fresh form with a new idempotency key.
               window.location.reload();
             }}
             className="mt-4 rounded-md border border-emerald-500/30 bg-emerald-900/30 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-900/50"

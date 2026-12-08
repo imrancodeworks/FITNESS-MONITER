@@ -43,6 +43,22 @@ export default defineConfig({
     { name: 'Step 4 mobile 390', use: { viewport: { width: 390, height: 844 }, isMobile: true }, testMatch: /step4-demo-mode\.spec\.ts$/ },
     { name: 'Plan locks desktop', use: { viewport: { width: 1440, height: 900 } }, testMatch: /plan-locks-limits\.spec\.ts$/ },
     { name: 'SaaS control plane desktop', use: { viewport: { width: 1440, height: 900 } }, testMatch: /saas-control-plane\.spec\.ts$/ },
+    // Role × plan regression matrix (SUPER_ADMIN, CHAIN_OWNER, BRANCH_MANAGER, FRONT_DESK, TRAINER, MEMBER × STARTER, GROWTH_PRO, ENTERPRISE).
+    { name: 'Role matrix desktop', use: { viewport: { width: 1440, height: 900 } }, testMatch: /role-plan-matrix.spec.ts$/ },
+    { name: 'Role matrix mobile 390', use: { viewport: { width: 390, height: 844 }, isMobile: true }, testMatch: /role-plan-matrix.spec.ts$/ },
+    // HTTP contract probes: every JSON route refuses unknown fields.
+    { name: 'API contracts', use: { viewport: { width: 1440, height: 900 } }, testMatch: /api-contracts.spec.ts$/ },
+    // TEN-07: every action and id-taking URL called with another tenant's ids.
+    { name: 'Tenant isolation', use: { viewport: { width: 1440, height: 900 } }, testMatch: /tenant-isolation.spec.ts$/ },
+    // TEN-02/03/04: first-login password, subscription lifecycle screens, opt-in modules.
+    // RBAC, anti-escalation and session security (SEC-01 … SEC-05).
+    { name: 'Session security', use: { viewport: { width: 1440, height: 900 } }, testMatch: /session-security.spec.ts$/ },
+    { name: 'Core operations', use: { viewport: { width: 1440, height: 900 } }, testMatch: /core-operations.spec.ts$/ },
+    { name: 'Ops resilience', use: { viewport: { width: 1440, height: 900 } }, testMatch: /ops-resilience.spec.ts$/ },
+    { name: 'Tenancy lifecycle', use: { viewport: { width: 1440, height: 900 } }, testMatch: /tenancy-lifecycle.spec.ts$/ },
+    { name: 'Section 5 access', use: { viewport: { width: 1440, height: 900 } }, testMatch: /section5-access.spec.ts$/ },
+    { name: 'Growth modules', use: { viewport: { width: 1440, height: 900 } }, testMatch: /growth-modules.spec.ts$/ },
+    { name: 'Enterprise modules', use: { viewport: { width: 1440, height: 900 } }, testMatch: /enterprise-modules.spec.ts$/ },
     { name: 'SaaS control plane mobile 390', use: { viewport: { width: 390, height: 844 }, isMobile: true }, testMatch: /saas-control-plane\.spec\.ts$/ },
   ],
   webServer: {

@@ -24,10 +24,11 @@ export interface SweepGymReport {
  * a sticky manual override). Changed members get their device access group
  * queued. Members are processed in id-ordered batches so memory stays flat,
  * and one member's failure never stops the sweep. Active gyms only.
+ * `onlyGymIds` narrows the sweep (tests); the scheduled job always sweeps every gym.
  */
-export async function sweepAccessStatus(ctx: JobContext): Promise<SweepGymReport[]> {
+export async function sweepAccessStatus(ctx: JobContext, onlyGymIds?: string[]): Promise<SweepGymReport[]> {
   const reports: SweepGymReport[] = [];
-  const gyms = await prisma.gym.findMany({ where: { isActive: true }, select: { id: true }, orderBy: { id: "asc" } });
+  const gyms = await prisma.gym.findMany({ where: { isActive: true, ...(onlyGymIds ? { id: { in: onlyGymIds } } : {}) }, select: { id: true }, orderBy: { id: "asc" } });
   for (const gym of gyms) {
     const slotOptions = await slotAccessOptions(gym.id);
     const r: SweepGymReport = { gymId: gym.id, scanned: 0, locked: 0, unlocked: 0, commandsQueued: 0, errors: 0 };
@@ -47,10 +48,15 @@ export async function sweepAccessStatus(ctx: JobContext): Promise<SweepGymReport
         try {
           const next = derivedAccessStatus(m.accessStatus, evaluateAccess(m, ctx.now, slotOptions));
           if (next === m.accessStatus) continue;
+          if (!ctx.dryRun) {
+            // Compare-and-set: staff may have suspended (or reinstated) this member since the batch
+            // was read. Never overwrite that with a stale decision; the next sweep re-evaluates.
+            const changed = await prisma.member.updateMany({ where: { id: m.id, accessStatus: m.accessStatus }, data: { accessStatus: next } });
+            if (!changed.count) continue;
+          }
           if (next === "LOCKED_OUT") r.locked++;
           else if (next === "ACTIVE") r.unlocked++;
           if (ctx.dryRun) continue;
-          await prisma.member.update({ where: { id: m.id }, data: { accessStatus: next } });
           r.commandsQueued += await enqueueAccessCommands(m, next !== "ACTIVE");
         } catch (err) {
           r.errors++;

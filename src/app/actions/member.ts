@@ -19,6 +19,8 @@ import { BillingError, createMembershipWithPayment, uniqueViolationOn } from "@/
 import { createOnboardingMilestones } from "@/lib/task5";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { assertActiveMemberQuota, QuotaExceededError } from "@/lib/entitlements";
+import { normalizeIndianPhone } from "@/lib/phone";
+import type { Prisma } from "@prisma/client";
 
 export interface MemberFormState {
   error?: string;
@@ -38,7 +40,7 @@ const optionalText = (max: number) =>
     .optional()
     .transform((v) => (v ?? "").trim().slice(0, max) || null);
 
-const createSchema = z.object({
+const createSchema = z.strictObject({
   memberId: z.string().trim().min(1, "Member ID is required.").max(30),
   fullName: z.string().trim().min(2, "Enter the member's full name.").max(100),
   phoneNumber: z.string().trim().min(6, "Enter a valid phone number.").max(20),
@@ -66,6 +68,26 @@ function str(fd: FormData, key: string): string | undefined {
 
 class LeadAlreadyConverted extends Error {}
 class FeatureDisabledError extends Error {}
+/** A user-facing refusal raised inside the registration transaction. */
+class RegistrationRefused extends Error {
+  constructor(message: string, readonly field?: string) { super(message); }
+}
+
+/**
+ * Indian mobiles are stored as the 10-digit national number, so "+91 98765 43210" and
+ * "9876543210" are one member, not two. Anything else (a foreign number) is kept as typed.
+ */
+function canonicalPhone(raw: string): string {
+  return normalizeIndianPhone(raw)?.national ?? raw.trim();
+}
+
+/** True when another member of this gym already has this number in any common spelling. */
+async function phoneTaken(tx: Prisma.TransactionClient, gymId: string, raw: string, exceptMemberId?: string): Promise<boolean> {
+  const n = normalizeIndianPhone(raw);
+  const spellings = n ? [n.national, n.e164, n.digits, `0${n.national}`, `+91 ${n.national}`, `+91-${n.national}`] : [raw.trim()];
+  const found = await tx.member.findFirst({ where: { gymId, phoneNumber: { in: spellings }, ...(exceptMemberId ? { id: { not: exceptMemberId } } : {}) }, select: { id: true } });
+  return Boolean(found);
+}
 
 /**
  * Registration: member + first membership + optional first payment + lead
@@ -130,16 +152,17 @@ export async function createMember(_prev: MemberFormState, formData: FormData): 
           where: { id: d.referredByMemberId, gymId: gym.id, isArchived: false },
           select: { id: true },
         });
-        if (!referrer) throw new Error("Referring member not found in this gym.");
+        if (!referrer) throw new RegistrationRefused("Referring member not found in this gym.", "referredByMemberId");
         referringMemberId = referrer.id;
       }
 
+      if (await phoneTaken(tx, gym.id, d.phoneNumber)) throw new RegistrationRefused("A member with this phone number already exists.", "phoneNumber");
       const member = await tx.member.create({
         data: {
           gymId: gym.id,
           memberId: d.memberId,
           fullName: d.fullName,
-          phoneNumber: d.phoneNumber,
+          phoneNumber: canonicalPhone(d.phoneNumber),
           emailAddress: d.emailAddress || null,
           address: d.address,
           notes: d.notes,
@@ -161,7 +184,7 @@ export async function createMember(_prev: MemberFormState, formData: FormData): 
         after: {
           memberId: d.memberId,
           fullName: d.fullName,
-          phoneNumber: d.phoneNumber,
+          phoneNumber: canonicalPhone(d.phoneNumber),
           leadId: d.leadId,
           referredByMemberId: referringMemberId,
         },
@@ -213,6 +236,7 @@ export async function createMember(_prev: MemberFormState, formData: FormData): 
     if (err instanceof FeatureDisabledError) return { error: err.message };
     if (err instanceof BillingError) return { error: err.message, field: err.field };
     if (err instanceof LeadAlreadyConverted) return { error: "This lead was already converted to a member." };
+    if (err instanceof RegistrationRefused) return { error: err.message, field: err.field };
     if (d.idempotencyKey) {
       // A concurrent duplicate submit may have won the race.
       const existing = await existingFor(d.idempotencyKey);
@@ -235,7 +259,7 @@ export async function createMember(_prev: MemberFormState, formData: FormData): 
   redirect(`/members/${memberDbId}?done=created`);
 }
 
-const updateProfileSchema = z.object({
+const updateProfileSchema = z.strictObject({
   id: z.string().min(1).max(64),
   fullName: z.string().trim().min(2, "Enter the member's full name.").max(100),
   phoneNumber: z.string().trim().min(6, "Enter a valid phone number.").max(20).optional(),
@@ -268,17 +292,20 @@ export async function updateMemberProfile(_prev: MemberFormState, formData: Form
   }
   const d = parsed.data;
   const { shouldMaskPhones } = await import("@/lib/phone-mask");
-  const masked = await shouldMaskPhones(gym.id, session.role);
+  const masked = await shouldMaskPhones(gym.id, session);
   try {
     await prisma.$transaction(async (tx) => {
       const before = await tx.member.findFirst({ where: { id: d.id, gymId: gym.id }, select: { id: true, fullName: true, emailAddress: true, address: true, notes: true } });
       if (!before) throw new Error("Member not found.");
-      const data = { fullName: d.fullName, emailAddress: d.emailAddress || null, address: d.address, notes: d.notes, ...(!masked && d.phoneNumber ? { phoneNumber: d.phoneNumber } : {}) };
+      const changePhone = !masked && Boolean(d.phoneNumber);
+      if (changePhone && (await phoneTaken(tx, gym.id, d.phoneNumber!, before.id))) throw new RegistrationRefused("A member with this phone number already exists.", "phoneNumber");
+      const data = { fullName: d.fullName, emailAddress: d.emailAddress || null, address: d.address, notes: d.notes, ...(changePhone ? { phoneNumber: canonicalPhone(d.phoneNumber!) } : {}) };
       await tx.member.updateMany({ where: { id: before.id, gymId: gym.id }, data });
       await writeAudit(tx, { gymId: gym.id, action: "MEMBER_PROFILE_UPDATED", actor: { userId: session.userId, role: session.role }, entity: "Member", entityId: before.id, memberId: before.id, before: { fullName: before.fullName, emailAddress: before.emailAddress }, after: { fullName: data.fullName, emailAddress: data.emailAddress, phoneChanged: "phoneNumber" in data } });
     });
   } catch (err) {
     if (uniqueViolationOn(err, "phoneNumber")) return { error: "A member with this phone number already exists.", field: "phoneNumber" };
+    if (err instanceof RegistrationRefused) return { error: err.message, field: err.field };
     if (err instanceof Error && err.message === "Member not found.") return { error: err.message };
     log.error("actions.member", "profile update failed", err);
     return { error: "Could not save changes. Please try again." };
