@@ -379,6 +379,14 @@ export async function updateDiscountCap(formData: FormData): Promise<void> {
   revalidatePath("/settings");
 }
 
+/** Whether "Start today" renewals keep the days left on the running plan. */
+export async function updateRenewalSettings(formData: FormData): Promise<void> {
+  const ctx = await requireCapability("settings.manage");
+  const gym = await getCurrentGym();
+  await saveGymSettings(ctx, gym.id, { carryOverUnusedDays: formData.get("carryOverUnusedDays") === "true" ? "true" : "false" }, "RENEWAL_SETTINGS_UPDATED");
+  revalidatePath("/settings");
+}
+
 const payrollSettingsInput = z.strictObject({
   payrollBonusAmount: z.coerce.number().min(0, "Bonus cannot be negative").max(10_000_000),
   payrollBonusLabel: z.string().trim().max(120),

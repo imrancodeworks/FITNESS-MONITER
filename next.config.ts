@@ -15,6 +15,9 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   output: "standalone",
   productionBrowserSourceMaps: false,
+  // The Excel library's unzip dependency names an optional Amazon package the bundler cannot
+  // resolve; load it with Node's own require instead.
+  serverExternalPackages: ["exceljs", "unzipper"],
   // Don't advertise the framework (and so its version's known issues) on every response.
   poweredByHeader: false,
   // eSSL / ZKTeco firmware hard-codes the "/iclock/…" path (some builds append

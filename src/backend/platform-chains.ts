@@ -1,6 +1,6 @@
 import { Prisma, type PlanTier, type PrismaClient } from "@prisma/client";
 import { companySchemasEnabled, runInCompany } from "@/backend/tenancy/context";
-import { acrossCompanies, claimCompanySchema, locate, releaseCompanySchema } from "@/backend/tenancy/registry";
+import { acrossCompanies, claimCompanySchema, forgetLocations, locate, releaseCompanySchema } from "@/backend/tenancy/registry";
 import { mergeCompany } from "@/backend/tenancy/move";
 import { effectiveBranchLimit } from "@/shared/plan-catalog";
 import { ensurePlanRules } from "@/backend/plan-rules";
@@ -53,9 +53,12 @@ async function bringIntoChain(chainSchema: string, organizationId: string, gymId
   ]);
   if (!chain || !joining) throw new ChainRuleError("Gym not found.");
   if (joining.isDemo) throw new ChainRuleError("The demo gym cannot join a chain.");
-  if (joining.organizationId || others !== 1) throw new ChainRuleError("That gym belongs to another chain. Remove it there first.");
+  if (joining.organizationId) throw new ChainRuleError("That gym belongs to another chain. Remove it there first.");
+  // A gym that once left a chain still shares that chain's tables, so only that chain can take it back.
+  if (others !== 1) throw new ChainRuleError("That gym shares its data space with another chain's branches, so it can only rejoin that chain.");
   assertRoomForBranch(chain.maxBranches, chain.gyms.map((g) => g.planTier), joining.planTier);
   await mergeCompany(source, chainSchema);
+  forgetLocations();
 }
 
 export async function listChains(db: Db = prisma): Promise<Awaited<ReturnType<typeof chainsIn>>> {
@@ -141,7 +144,6 @@ export async function mutateChain(organizationId: string, input: ChainMutation, 
     const schema = await locate("Organization", "id", organizationId);
     if (schema) {
       if (input.action === "add-branch") await bringIntoChain(schema, organizationId, input.gymId);
-      if (input.action === "remove-branch") throw new ChainRuleError("A branch shares its chain's tables and cannot be separated here. Suspend that branch instead.");
       return runInCompany(schema, () => mutateChain(organizationId, input, admin, ip, gymDb));
     }
   }

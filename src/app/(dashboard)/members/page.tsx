@@ -1,6 +1,8 @@
+import { pickCurrentMembership } from "@/shared/access";
 import { istAddDays, istToday, istTodayKey } from "@/shared/ist-date";
 import { requirePageCapability } from "@/backend/auth-guard";
 import { getCurrentGym } from "@/backend/gym";
+import { expiryWarningDaysFor } from "@/backend/gym-settings";
 import { prisma } from "@/backend/prisma";
 import { ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import Link from "next/link";
@@ -15,6 +17,7 @@ export default async function AllMembersPage({ searchParams }: PageProps<"/membe
   await connection();
   const ctx = await requirePageCapability("desk.operate");
   const gym = await getCurrentGym();
+  const warningDays = await expiryWarningDaysFor(gym.id);
   const sp = await searchParams;
   const page = Math.max(1, parseInt(typeof sp.page === "string" ? sp.page : "1", 10) || 1);
   const requestedTake = parseInt(typeof sp.take === "string" ? sp.take : "25", 10) || 25;
@@ -51,7 +54,7 @@ export default async function AllMembersPage({ searchParams }: PageProps<"/membe
           ],
         }
       : {}),
-    ...statusWhere(status, today),
+    ...statusWhere(status, today, warningDays),
   };
 
   const [totalCount, members] = await Promise.all([
@@ -68,8 +71,8 @@ export default async function AllMembersPage({ searchParams }: PageProps<"/membe
         phoneNumber: true,
         createdAt: true,
         memberships: {
-          orderBy: { startDate: "desc" },
-          take: 1,
+          orderBy: { endDate: "desc" },
+          take: 12,
           select: {
             id: true,
             startDate: true,
@@ -157,7 +160,7 @@ export default async function AllMembersPage({ searchParams }: PageProps<"/membe
                   </td>
                 </tr>
               ) : members.map((member) => {
-                const currentMembership = member.memberships[0];
+                const currentMembership = pickCurrentMembership(member.memberships);
                 let status = "No Plan";
                 let paymentStatus = "-";
                 let statusColor = "bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-300";
@@ -166,7 +169,8 @@ export default async function AllMembersPage({ searchParams }: PageProps<"/membe
                 if (currentMembership) {
                   // Calendar days in IST: a plan ending today is still active today.
                   const now = today;
-                  if (currentMembership.endDate < now) {
+                  // The end date is the last paid day, so the plan is still active throughout it.
+                  if (currentMembership.endDate < istToday(now)) {
                     status = "Expired";
                     statusColor = "bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-300";
                   } else if (currentMembership.startDate > now) {
@@ -276,13 +280,14 @@ function isStatusFilter(value: unknown): value is MemberStatusFilter {
 }
 
 /** Status of a member's memberships on the IST calendar day `today` (end dates are inclusive). */
-function statusWhere(status: MemberStatusFilter, today: Date): Prisma.MemberWhereInput {
+function statusWhere(status: MemberStatusFilter, today: Date, warningDays: number): Prisma.MemberWhereInput {
   const current = { startDate: { lte: today }, endDate: { gte: today } };
   switch (status) {
     case "active":
       return { memberships: { some: current } };
     case "expiring":
-      return { memberships: { some: { ...current, endDate: { gte: today, lte: istAddDays(today, 7) } }, none: { startDate: { gt: today } } } };
+      // Same rule as the dashboard and Expiring Soon: ending within the gym's warning window, not renewed past it.
+      return { memberships: { some: { ...current, endDate: { gte: today, lte: istAddDays(today, warningDays) } }, none: { endDate: { gt: istAddDays(today, warningDays) } } } };
     case "expired":
       return { memberships: { some: {}, every: { endDate: { lt: today } } } };
     case "upcoming":

@@ -204,7 +204,7 @@ test("G6-02: Public rate card QR (/join/[gymSlug]), rate limit & referral reward
   for (let i = 0; i < 10; i++) {
     const r = await callAction(
       request,
-      submitRateCardAct,
+      { ...submitRateCardAct, page: `/join/${gymRow.slug}` }, // the page a visitor submits from
       [null, form({ gymSlug: gymRow.slug!, name: `QR Visitor ${i}`, phone: phone(), fitnessGoal: "Fat Loss", website: "" })],
       BASE
     );
@@ -214,7 +214,7 @@ test("G6-02: Public rate card QR (/join/[gymSlug]), rate limit & referral reward
   // 11th on STARTER refused
   const res11 = await callAction(
     request,
-    submitRateCardAct,
+    { ...submitRateCardAct, page: `/join/${gymRow.slug}` },
     [null, form({ gymSlug: gymRow.slug!, name: "QR Visitor 11", phone: phone(), website: "" })],
     BASE
   );
@@ -223,7 +223,7 @@ test("G6-02: Public rate card QR (/join/[gymSlug]), rate limit & referral reward
   // Honeypot spam rejected
   const spamRes = await callAction(
     request,
-    submitRateCardAct,
+    { ...submitRateCardAct, page: `/join/${gymRow.slug}` },
     [null, form({ gymSlug: gymRow.slug!, name: "Bot", phone: phone(), website: "https://spam.example" })],
     BASE
   );

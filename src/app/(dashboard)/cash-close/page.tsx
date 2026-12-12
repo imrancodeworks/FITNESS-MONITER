@@ -7,6 +7,7 @@ import { prisma } from "@/backend/prisma";
 import { 
   getCurrentShiftWindow, 
   calculateShiftExpectedCash, 
+  calculateShiftCashPaidOut,
   getCashCloseHistory,
   type CashCloseHistoryRow 
 } from "@/backend/cash-close";
@@ -54,6 +55,7 @@ export default async function CashClosePage({ searchParams }: PageProps) {
       shiftWindow.windowStart,
       shiftWindow.windowEnd
     );
+    liveShiftExpected = Math.round((liveShiftExpected - (await calculateShiftCashPaidOut(prisma, gym.id, shiftWindow.windowStart, shiftWindow.windowEnd))) * 100) / 100;
     historyData = await getCashCloseHistory(gym.id, { page, pageSize: 25 });
   }
 
@@ -95,7 +97,7 @@ export default async function CashClosePage({ searchParams }: PageProps) {
               ₹{liveShiftExpected.toLocaleString("en-IN")}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Sum of non-reversed cash receipts in this shift.
+              Cash received minus cash paid for expenses and salaries in this shift.
             </p>
           </div>
         </div>
@@ -166,6 +168,7 @@ export default async function CashClosePage({ searchParams }: PageProps) {
                           </td>
                           <td className="px-4 py-3 text-right text-muted-foreground tabular-nums">
                             ₹{row.expectedCash.toLocaleString("en-IN")}
+                            {row.cashPaidOut > 0 && <div className="text-xs">after ₹{row.cashPaidOut.toLocaleString("en-IN")} paid out</div>}
                           </td>
                           <td className="px-4 py-3 text-right tabular-nums">
                             {isBalanced && (

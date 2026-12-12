@@ -1,3 +1,4 @@
+import { membershipBalance } from "@/shared/payments";
 import { formatIst } from "@/shared/ist-date";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -42,7 +43,9 @@ export default async function MemberHomePage() {
       : { label: "Active", cls: "bg-emerald-400 text-slate-950", icon: ShieldCheck }
     : { label: VERIFIED_STATUS_LABELS[access.status], cls: "bg-rose-500 text-white", icon: ShieldAlert };
   const needsRenewal = !access.allowed || access.expiringSoon;
-  const payLink = latestMembership && member.gym.upiId ? safeLink(() => publicPayUrl(base, latestMembership.id)) : null;
+  // The pay button points at whatever is still owed, even when a later renewal is already paid.
+  const dueMembership = member.memberships.find((m) => membershipBalance(m).balance > 0.009) ?? latestMembership;
+  const payLink = dueMembership && member.gym.upiId ? safeLink(() => publicPayUrl(base, dueMembership.id)) : null;
 
   // Month calendar (Monday-first) in IST.
   const [y, m] = streak.monthKey.split("-").map(Number) as [number, number];

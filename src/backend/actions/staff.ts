@@ -1,4 +1,5 @@
 "use server";
+import { rejoinDates } from "@/shared/payroll";
 import { resetRateLimit } from "@/backend/rate-limit";
 import { log } from "@/backend/logger";
 
@@ -92,7 +93,7 @@ function clip(value: unknown): string {
 async function manageableTarget(ctx: StaffContext, userId: string, operation: string) {
   const target = await prisma.user.findUnique({
     where: { id: clip(userId) },
-    select: { id: true, name: true, email: true, role: true, gymId: true, trainerId: true, isActive: true },
+    select: { id: true, name: true, email: true, role: true, gymId: true, trainerId: true, isActive: true, leftOn: true },
   });
   if (!target) throw new AuthorizationError("Staff member not found.");
   // Another branch first, answered exactly like an unknown id: nothing about a foreign
@@ -252,7 +253,11 @@ export async function setStaffActive(userId: string, active: boolean): Promise<S
     const target = await manageableTarget(ctx, userId, active ? "reactivateStaff" : "deactivateStaff");
     await prisma.$transaction(async (tx) => {
       await assertStaffChangeWithinQuota(tx, { gymId: target.gymId, role: target.role, wasActive: target.isActive, willBeActive: active });
-      await tx.user.update({ where: { id: target.id }, data: { isActive: active, sessionVersion: { increment: 1 } } });
+      await tx.user.update({ where: { id: target.id }, data: {
+        isActive: active, sessionVersion: { increment: 1 },
+        // Pay stops after the day they are switched off; coming back later starts a new joining date.
+        ...(active ? (target.isActive ? {} : rejoinDates(target.leftOn)) : { leftOn: new Date() }),
+      } });
       await writeAudit(tx, { gymId: target.gymId, action: active ? "STAFF_REACTIVATED" : "STAFF_DEACTIVATED", actor: { userId: ctx.userId, role: ctx.role }, entity: "User", entityId: target.id, details: { staffId: target.id } });
     });
     revalidateStaff();

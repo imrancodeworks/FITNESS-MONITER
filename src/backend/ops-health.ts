@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/backend/prisma";
 import { istDateKey } from "@/shared/ist-date";
+import { acrossCompanies, companySchemas, forEachCompany } from "@/backend/tenancy/registry";
 import { ensurePlanRules, planRulesLoadedAt } from "@/backend/plan-rules";
 import { PLAN_CATALOG } from "@/shared/plan-catalog";
 
@@ -113,14 +115,22 @@ export async function getDeepHealth(now = new Date()) {
       FROM "JobRun" r ORDER BY r."job", r."startedAt" DESC`,
     prisma.jobRun.count({ where: { attempt: { gt: 1 }, startedAt: { gte: new Date(now.getTime() - 7 * 86_400_000) } } }),
     prisma.jobRun.count({ where: { status: "FAILED", startedAt: { gte: new Date(now.getTime() - 48 * 3600_000) } } }),
-    prisma.notificationLog.groupBy({ by: ["status"], where: { sentAt: { gte: since24h } }, _count: { _all: true } }),
-    prisma.notificationLog.count({ where: { status: "PENDING", sentAt: { lt: new Date(now.getTime() - PENDING_NOTIFICATION_STUCK_MS) } } }),
+    // Message logs live with each company, so ask every one of them.
+    forEachCompany(() => prisma.notificationLog.groupBy({ by: ["status"], where: { sentAt: { gte: since24h } }, _count: { _all: true } })).then((all) => all.flat()),
+    forEachCompany(() => prisma.notificationLog.count({ where: { status: "PENDING", sentAt: { lt: new Date(now.getTime() - PENDING_NOTIFICATION_STUCK_MS) } } })).then((all) => all.reduce((a, b) => a + b, 0)),
     prisma.rateLimit.findMany({ where: { key: { startsWith: `${UI_ERROR_KEY_PREFIX}` , endsWith: `:${today}` } }, select: { key: true, count: true } }),
   ]);
 
   // Schema integrity
   const migrations = migrationRows[0] ?? { applied: 0, failed: 0 };
   if (migrations.failed > 0) alerts.push({ level: "critical", code: "MIGRATION_FAILED", message: `${migrations.failed} migration(s) failed or unfinished.` });
+  // A company whose tables were not upgraded with the last release would break only for that customer.
+  if ((await companySchemas()).length > 0) {
+    const counts = await acrossCompanies<{ schema: string | null; applied: number }>((table, schema) =>
+      Prisma.sql`SELECT ${schema}::text AS "schema", count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL)::int AS "applied" FROM ${table("_prisma_migrations")}`);
+    const behind = counts.filter((c) => c.schema !== null && c.applied < migrations.applied);
+    if (behind.length > 0) alerts.push({ level: "critical", code: "COMPANY_SCHEMA_BEHIND", message: `${behind.length} company database(s) are missing updates. Run: npm run db:migrate:companies` });
+  }
   const triggers = new Set(triggerRows.map((row) => row.tgname));
   for (const name of AUDIT_TRIGGERS) {
     if (!triggers.has(name)) alerts.push({ level: "critical", code: "AUDIT_TRIGGER_MISSING", message: `Append-only trigger ${name} is missing or disabled.` });
@@ -138,7 +148,7 @@ export async function getDeepHealth(now = new Date()) {
 
   // Notifications
   const notifications: Record<string, number> = { SENT: 0, FAILED: 0, SKIPPED_UNCONFIGURED: 0, PENDING: 0 };
-  for (const row of notificationRows) notifications[row.status] = typeof row._count === "object" ? row._count._all ?? 0 : 0;
+  for (const row of notificationRows) notifications[row.status] = (notifications[row.status] ?? 0) + (typeof row._count === "object" ? row._count._all ?? 0 : 0);
   alerts.push(...assessNotifications(notifications, stuckPending));
 
   // Interface errors

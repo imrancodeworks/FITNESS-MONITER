@@ -268,7 +268,7 @@ describe("Task 3: Growth Modules Test Suite", () => {
       assert.ok(membership);
 
       // Verify exact 7 days duration
-      const expectedEnd = istAddDays(today, 7);
+      const expectedEnd = istAddDays(today, 6); // valid on 7 days, today included
       assert.equal(
         formatIst(membership.endDate, "yyyy-MM-dd"),
         formatIst(expectedEnd, "yyyy-MM-dd")

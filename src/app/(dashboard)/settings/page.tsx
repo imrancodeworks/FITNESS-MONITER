@@ -7,6 +7,7 @@ import {
   addMembershipPlan,
   updateFeatureSettings,
   updateDiscountCap,
+  updateRenewalSettings,
   updateRetentionTemplates,
   updateGrowthSettings,
   updatePayrollSettings
@@ -166,6 +167,22 @@ export default async function SettingsPage() {
                 </p>
               </div>
               <ConfirmSubmit title="Save discount cap?" editLabel="Edit" okLabel="Yes, save" className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-10 px-4"><Save className="mr-2 h-4 w-4" /> Save Discount Cap</ConfirmSubmit>
+            </form>
+          </section>
+
+          <section className="bg-card text-card-foreground border border-border rounded-xl shadow-sm">
+            <div className="p-6 border-b border-border/50">
+              <h2 className="text-xl font-semibold">Early Renewal</h2>
+            </div>
+            <form action={updateRenewalSettings} className="p-6 space-y-4">
+              <label className="flex items-start gap-3 text-sm">
+                <input type="checkbox" name="carryOverUnusedDays" value="true" defaultChecked={settings.carryOverUnusedDays === "true"} className="mt-0.5 h-4 w-4" />
+                <span>
+                  <span className="font-medium">Keep unused days when a renewal starts today</span>
+                  <span className="block text-xs text-muted-foreground">On: days left on the running plan are added to the new one. Off: the new plan replaces them.</span>
+                </span>
+              </label>
+              <ConfirmSubmit title="Save renewal setting?" editLabel="Edit" okLabel="Yes, save" className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-10 px-4"><Save className="mr-2 h-4 w-4" /> Save Renewal Setting</ConfirmSubmit>
             </form>
           </section>
 

@@ -10,7 +10,7 @@ import { needsFollowUpToday } from "../src/shared/crm";
 import { encryptSecret, decryptSecret } from "../src/backend/crypto";
 import { getInstagramPostsRoi } from "../src/backend/instagram";
 import { getDormantMembers, getMoneyLostSummary, getAbsentActiveMembers } from "../src/backend/retention";
-import { calculateShiftExpectedCash, recordCashDrawerClose } from "../src/backend/cash-close";
+import { calculateShiftCashPaidOut, calculateShiftExpectedCash, recordCashDrawerClose } from "../src/backend/cash-close";
 import { EXPENSE_CATEGORIES, EXPENSE_PAYMENT_MODES, getProfitLoss, getProfitLossTrend } from "../src/backend/profit-loss";
 import { istAddDays, istAddMonths, istDateKey, istEndOfDay, istMidnight, istStartOfDay, istToday } from "../src/shared/ist-date";
 import { createOnboardingMilestones, recordPosSaleTx } from "../src/backend/task5";
@@ -169,7 +169,7 @@ describe("G6-04: Retention boundaries (3 days absent, 30/60/90 dormant, frozen e
 });
 
 describe("G6-06: Blind cash close split payment cash-only math & concurrency", () => {
-  it("counts cash payment + split cash portion + POS cash sale, excludes voids & expenses, and serializes concurrent closes", async () => {
+  it("counts cash payment + split cash portion + POS cash sale, takes off cash expenses, excludes voids, and serializes concurrent closes", async () => {
     const m = await newMember(gymA.id);
     const lastClose = await prisma.cashDrawerClose.findFirst({ where: { gymId: gymA.id }, orderBy: { closedAt: "desc" }, select: { closedAt: true } });
     const wStart = lastClose ? lastClose.closedAt : istStartOfDay(new Date());
@@ -187,7 +187,7 @@ describe("G6-06: Blind cash close split payment cash-only math & concurrency", (
     await prisma.payment.create({
       data: { gymId: gymA.id, memberId: m.id, amount: 999, mode: "CASH", method: "CASH", isReversed: true, date: new Date(), recordedById: managerA.id },
     });
-    // Cash GymExpense (500) -> excluded from expectedCash inflows
+    // Cash GymExpense (500) -> not an inflow; the close takes it off what should be in the drawer
     await prisma.gymExpense.create({
       data: { gymId: gymA.id, category: "OTHER", title: "Cleaning", amount: 500, paymentMode: "CASH", expenseDate: istToday(), recordedById: managerA.id, idempotencyKey: randomUUID() },
     });
@@ -206,8 +206,11 @@ describe("G6-06: Blind cash close split payment cash-only math & concurrency", (
     ]);
     assert.notEqual(c1.duplicate, c2.duplicate);
     const saved = await prisma.cashDrawerClose.findUniqueOrThrow({ where: { id: c1.closeId } });
-    assert.equal(saved.expectedCash, expected);
-    assert.equal(saved.variance, -50);
+    const paidOut = await prisma.$transaction((tx) => calculateShiftCashPaidOut(tx, gymA.id, wStart, saved.windowEnd));
+    assert.ok(paidOut >= 500);
+    assert.equal(saved.cashPaidOut, paidOut);
+    assert.equal(saved.expectedCash, expected - paidOut);
+    assert.equal(saved.variance, paidOut - 50);
   });
 });
 

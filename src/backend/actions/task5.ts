@@ -268,9 +268,12 @@ export async function grantAmenityCredits(input: { memberId: string; amenityType
     }).safeParse(input);
     if (!parsed.success) return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Invalid amenity credit details." };
     const d = parsed.data;
+    if (new Date(d.expiresAt) <= new Date()) return { ok: false as const, error: "Pick an expiry date in the future." };
     const balance = await prisma.$transaction(async (tx) => {
       const member = await tx.member.findFirst({ where: { id: d.memberId, gymId: gym.id }, select: { id: true } });
       if (!member) return null;
+      // Credits that already expired stay expired: a new grant must not bring them back to life.
+      await tx.amenityCreditBalance.updateMany({ where: { gymId: gym.id, memberId: d.memberId, amenityType: d.amenityType, expiresAt: { lte: new Date() } }, data: { remainingCredits: 0 } });
       const b = await tx.amenityCreditBalance.upsert({
         where: { gymId_memberId_amenityType: { gymId: gym.id, memberId: d.memberId, amenityType: d.amenityType } },
         create: { gymId: gym.id, memberId: d.memberId, amenityType: d.amenityType, remainingCredits: d.credits, expiresAt: new Date(d.expiresAt) },

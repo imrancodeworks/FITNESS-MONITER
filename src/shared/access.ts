@@ -196,3 +196,16 @@ export function initials(name: string): string {
       .join("") || "?"
   );
 }
+
+/**
+ * The plan to show for a member: the one running today; otherwise the next one booked;
+ * otherwise the last one that ended. A renewal booked early never hides the running plan.
+ */
+export function pickCurrentMembership<T extends { startDate: Date; endDate: Date }>(memberships: T[], at: Date = new Date()): T | undefined {
+  const latestFirst = [...memberships].sort((a, b) => b.endDate.getTime() - a.endDate.getTime());
+  return (
+    latestFirst.find((m) => istStartOfDay(m.startDate) <= at && at <= istEndOfDay(m.endDate)) ??
+    latestFirst.filter((m) => istStartOfDay(m.startDate) > at).at(-1) ??
+    latestFirst[0]
+  );
+}

@@ -40,7 +40,7 @@ From **Super admin → Gyms → create**, or `npm run company:create` (password 
 
 Create the chain, then add gyms as branches. A gym's rows are copied into the chain's tables and its old table set is retired (kept, not deleted). Staff of that gym sign in again.
 
-A branch **cannot be removed** from a chain afterwards, because the chain shares one set of tables. Suspend it instead.
+A branch can be removed from a chain. It then runs on its own inside the same set of tables, its data still kept apart by gym, and it can rejoin that chain but not a different one.
 
 ## Not covered
 

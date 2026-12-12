@@ -32,7 +32,7 @@ test.beforeAll(async () => {
   await gym.capture();
   await gym.setTier("ENTERPRISE");
   await db.payrollPayment.deleteMany({ where: { gymId: MATRIX_GYM_ID } });
-  trainerId = (await db.trainer.create({ data: { gymId: MATRIX_GYM_ID, name: trainerName, phone: "+919800000001" } })).id;
+  trainerId = (await db.trainer.create({ data: { gymId: MATRIX_GYM_ID, name: trainerName, phone: "+919800000001", joinedOn: new Date(`${month}-01T00:00:00+05:30`) } })).id; // whole month, so the figures do not depend on the day the test runs
   itemId = (await db.posItem.create({ data: { gymId: MATRIX_GYM_ID, name: itemName, category: "SHAKE", unitPrice: 120 } })).id;
   memberDbId = (await db.member.create({ data: { gymId: MATRIX_GYM_ID, memberId: `LOOP-${RUN}`, fullName: `Loop Member ${RUN}`, phoneNumber: `+9198${String(Date.now()).slice(-8)}` } })).id;
 });

@@ -94,6 +94,7 @@ export default async function UnpaidMembersPage({ searchParams }: PageProps<"/un
     ) alloc ON alloc."membershipId" = m.id
     WHERE m."gymId" = ${gym.id}
       AND COALESCE(alloc.paid, 0) = 0
+      AND EXISTS (SELECT 1 FROM "Member" live WHERE live.id = m."memberId" AND live."isArchived" = false)
       AND (m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0)) > 0
       ${searchClause}
     ORDER BY "outstandingBalance" DESC

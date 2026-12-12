@@ -86,6 +86,11 @@ test("each company gets its own tables and never sees another's", async ({ brows
   await desk.getByRole("button", { name: /^sign in$/i }).click();
   await expect(desk).toHaveURL(/\/account\/password/);
 
+  // The member download is streamed after the request handler returns; it must still read this company.
+  const csv = await (await pageA.request.get("/api/export/members")).text();
+  expect(csv).toContain(`Alpha Member ${run}`);
+  expect(csv).not.toContain(`Beta Member ${run}`);
+
   await pageA.goto("/members");
   await expect(pageA.locator("main")).toContainText(`Alpha Member ${run}`);
   await expect(pageA.locator("main")).not.toContainText(`Beta Member ${run}`);
@@ -96,4 +101,13 @@ test("each company gets its own tables and never sees another's", async ({ brows
   await expect(pageA.locator("body")).not.toContainText(`Beta Member ${run}`);
   await pageB.goto("/members");
   await expect(pageB.locator("main")).not.toContainText(`Alpha Member ${run}`);
+
+  // A plan booked by mistake can be removed (no money recorded against it), and its dues go with it.
+  await pageB.getByRole("main").getByRole("link", { name: /view details/i }).first().click();
+  await pageB.getByText("Cancel plan…").click();
+  await pageB.getByLabel("Reason").fill("Booked by mistake");
+  await pageB.getByRole("button", { name: "Cancel plan", exact: true }).click();
+  await pageB.getByRole("alertdialog").getByRole("button", { name: "Yes, cancel plan" }).click();
+  await expect(pageB.getByText("No active membership found.")).toBeVisible();
+  expect(await inSchema(b.schema, `SELECT id FROM $s."Membership"`)).toHaveLength(0);
 });

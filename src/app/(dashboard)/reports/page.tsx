@@ -35,7 +35,7 @@ export default async function ReportsPage() {
         WHERE p."isReversed" = false AND p."gymId" = ${gym.id}
         GROUP BY pa."membershipId"
       ) alloc ON alloc."membershipId" = m.id
-      WHERE m."gymId" = ${gym.id}`,
+      WHERE m."gymId" = ${gym.id} AND EXISTS (SELECT 1 FROM "Member" live WHERE live.id = m."memberId" AND live."isArchived" = false)`,
   ]);
 
   const totalCharges =

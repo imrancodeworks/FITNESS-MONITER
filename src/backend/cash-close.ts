@@ -42,6 +42,21 @@ export async function getCurrentShiftWindow(
   };
 }
 
+/** Cash that left the drawer in the window: expenses and salaries recorded as paid in cash. */
+export async function calculateShiftCashPaidOut(tx: Prisma.TransactionClient, gymId: string, windowStart: Date, windowEnd: Date): Promise<number> {
+  const result = await tx.$queryRaw<{ paidOut: number }[]>`
+    SELECT (
+      COALESCE((SELECT SUM(e."amount") FROM "GymExpense" e
+        WHERE e."gymId" = ${gymId} AND e."paymentMode" = 'CASH' AND e."isReversed" = false
+          AND e."createdAt" > ${windowStart} AND e."createdAt" <= ${windowEnd}), 0)
+      + COALESCE((SELECT SUM(r."totalAmount") FROM "PayrollPayment" r
+        WHERE r."gymId" = ${gymId} AND r."paymentMode" = 'CASH'
+          AND r."paidAt" > ${windowStart} AND r."paidAt" <= ${windowEnd}), 0)
+    )::float AS "paidOut"
+  `;
+  return result[0]?.paidOut ?? 0;
+}
+
 /**
  * Computes exact cash collections from non-reversed CASH payments in the shift window.
  * Strictly executed in SQL without loading rows into Node memory.
@@ -62,10 +77,10 @@ export async function calculateShiftExpectedCash(
         END
       ) FROM "Payment" p
         WHERE p."gymId" = ${gymId} AND p."isReversed" = false
-          AND p."createdAt" >= ${windowStart} AND p."createdAt" <= ${windowEnd}), 0)
+          AND p."createdAt" > ${windowStart} AND p."createdAt" <= ${windowEnd}), 0)
       + COALESCE((SELECT SUM(s."totalAmount") FROM "PosSale" s
         WHERE s."gymId" = ${gymId} AND s."paymentMode" = 'CASH' AND s."isReversed" = false
-          AND s."soldAt" >= ${windowStart} AND s."soldAt" <= ${windowEnd}), 0)
+          AND s."soldAt" > ${windowStart} AND s."soldAt" <= ${windowEnd}), 0)
     )::float AS "expectedCash"
   `;
 
@@ -122,8 +137,10 @@ export async function recordCashDrawerClose(
     const { windowStart, windowEnd } = await getCurrentShiftWindow(gymId, tx);
 
     // 3. Server-side expected cash calculation
-    const expectedCash = await calculateShiftExpectedCash(tx, gymId, windowStart, windowEnd);
-    const variance = validated.countedCash - expectedCash;
+    const cashPaidOut = await calculateShiftCashPaidOut(tx, gymId, windowStart, windowEnd);
+    // Negative means more was paid out than taken in: the difference came from cash kept from earlier.
+    const expectedCash = Math.round(((await calculateShiftExpectedCash(tx, gymId, windowStart, windowEnd)) - cashPaidOut) * 100) / 100;
+    const variance = Math.round((validated.countedCash - expectedCash) * 100) / 100;
     const shiftDateIst = istDateKey(windowEnd);
 
     // 4. Create immutable shift close record
@@ -136,6 +153,7 @@ export async function recordCashDrawerClose(
         windowEnd,
         countedCash: validated.countedCash,
         expectedCash,
+        cashPaidOut,
         variance,
         notes: validated.notes?.trim() || null,
         idempotencyKey: validated.idempotencyKey,
@@ -154,6 +172,7 @@ export async function recordCashDrawerClose(
         shiftDateIst,
         countedCash: validated.countedCash,
         expectedCash,
+        cashPaidOut,
         variance,
         notes: validated.notes?.trim() || null,
         windowStart: windowStart.toISOString(),
@@ -178,6 +197,7 @@ export interface CashCloseHistoryRow {
   windowEnd: Date;
   countedCash: number;
   expectedCash: number;
+  cashPaidOut: number;
   variance: number;
   notes: string | null;
   closedAt: Date;
@@ -212,6 +232,7 @@ export async function getCashCloseHistory(
         windowEnd: true,
         countedCash: true,
         expectedCash: true,
+        cashPaidOut: true,
         variance: true,
         notes: true,
         closedAt: true,

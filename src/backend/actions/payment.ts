@@ -21,7 +21,7 @@ import {
   BillingError,
   collectPayment,
   uniqueViolationOn,
-  voidPayment as voidPaymentTx,
+  cancelMembership as cancelMembershipTx, voidPayment as voidPaymentTx,
   type CollectedPayment,
 } from "@/backend/billing";
 
@@ -230,5 +230,38 @@ export async function voidPayment(_prev: VoidPaymentState, formData: FormData): 
   revalidatePayments(memberId);
   revalidatePath(`/receipts/${parsed.data.paymentId}`);
   after(() => syncMemberAccessSafely(memberId));
+  return { ok: true };
+}
+
+const cancelPlanSchema = z.strictObject({
+  membershipId: z.string().uuid(),
+  reason: z.string().trim().min(5, "Give a reason (at least 5 characters).").max(300),
+});
+
+/** Managers only: removes a membership booked by mistake (no money may be held against it). */
+export async function cancelMembershipPlan(_prev: VoidPaymentState, formData: FormData): Promise<VoidPaymentState> {
+  let ctx;
+  try {
+    ctx = await requireCapability("finance.view");
+  } catch (err) {
+    if (err instanceof AuthorizationError) return { error: err.message };
+    throw err;
+  }
+  const gym = await getCurrentGym();
+  const parsed = cancelPlanSchema.safeParse({ membershipId: str(formData, "membershipId"), reason: str(formData, "reason") });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid request." };
+
+  let memberId: string;
+  try {
+    ({ memberId } = await prisma.$transaction((tx) =>
+      cancelMembershipTx(tx, gym.id, { userId: ctx.userId, role: ctx.role }, parsed.data.membershipId, parsed.data.reason),
+    ));
+  } catch (err) {
+    if (err instanceof BillingError) return { error: err.message };
+    throw err;
+  }
+
+  revalidatePayments(memberId);
+  after(() => syncMemberAccessSafely(memberId, { force: true }));
   return { ok: true };
 }

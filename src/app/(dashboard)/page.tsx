@@ -13,7 +13,6 @@ import {
   Calendar
 } from "lucide-react";
 import Link from "next/link";
-import { addDays } from "date-fns";
 import { connection } from "next/server";
 import { requirePageCapability } from "@/backend/auth-guard";
 import { can } from "@/shared/permissions";
@@ -21,7 +20,7 @@ import { expiryWarningDaysFor } from "@/backend/gym-settings";
 import MoneyLostMeter from "@/frontend/components/dashboard/MoneyLostMeter";
 import { isFeatureEnabled } from "@/backend/feature-flags";
 import { getMoneyLostSummary } from "@/backend/retention";
-import { istEndOfDay, istStartOfDay } from "@/shared/ist-date";
+import { istEndOfDay, istStartOfDay, istAddDays } from "@/shared/ist-date";
 import OnboardingTasksWidget from "@/frontend/components/member/OnboardingTasksWidget";
 
 export default async function DashboardPage({ searchParams }: PageProps<"/">) {
@@ -53,19 +52,31 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
       ), member_stats AS (
         SELECT COUNT(*)::int AS "totalMembers" FROM "Member"
         WHERE "gymId" = ${gym.id} AND "isArchived" = false
+      ), owned AS (
+        SELECT m."memberId", m."startDate", m."endDate",
+          m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0) AS due, COALESCE(a.paid, 0) AS paid
+        FROM "Membership" m
+        JOIN "Member" mem ON mem.id = m."memberId" AND mem."isArchived" = false
+        LEFT JOIN allocated a ON a."membershipId" = m.id
+        WHERE m."gymId" = ${gym.id}
+      ), per_member AS (
+        -- One row per member, so a renewal never counts the same person twice.
+        SELECT "memberId",
+          BOOL_OR("startDate" <= ${now} AND "endDate" >= ${today}) AS running,
+          MAX("endDate") AS last_day,
+          BOOL_OR("startDate" > ${now}) AS booked
+        FROM owned GROUP BY "memberId"
       ), membership_stats AS (
         SELECT
-          COUNT(*) FILTER (WHERE m."startDate" <= ${now} AND m."endDate" >= ${today} AND (m."endDate" > ${addDays(today, warningDays)} OR r.renewed))::int AS "activeCount",
-          COUNT(*) FILTER (WHERE m."startDate" <= ${now} AND m."endDate" >= ${today} AND m."endDate" <= ${addDays(today, warningDays)} AND NOT r.renewed)::int AS "expiringSoonCount",
-          COUNT(*) FILTER (WHERE m."endDate" < ${today})::int AS "expiredCount",
-          COUNT(*) FILTER (WHERE m."startDate" > ${now})::int AS "notStartedCount",
-          COALESCE(SUM(GREATEST(0, m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0) - COALESCE(a.paid, 0))), 0)::float8 AS "outstandingTotal",
-          COUNT(*) FILTER (WHERE m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0) - COALESCE(a.paid, 0) <= 0)::int AS "fullyPaidCount",
-          COUNT(*) FILTER (WHERE COALESCE(a.paid, 0) > 0 AND m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0) - COALESCE(a.paid, 0) > 0)::int AS "partiallyPaidCount",
-          COUNT(*) FILTER (WHERE COALESCE(a.paid, 0) = 0 AND m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0) > 0)::int AS "unpaidCount"
-        FROM "Membership" m LEFT JOIN allocated a ON a."membershipId" = m.id
-        CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM "Membership" later WHERE later."memberId" = m."memberId" AND later."endDate" > ${addDays(today, warningDays)}) AS renewed) r
-        WHERE m."gymId" = ${gym.id}
+          (SELECT COUNT(*) FROM per_member WHERE running AND last_day > ${istAddDays(today, warningDays)})::int AS "activeCount",
+          (SELECT COUNT(*) FROM per_member WHERE running AND last_day <= ${istAddDays(today, warningDays)})::int AS "expiringSoonCount",
+          (SELECT COUNT(*) FROM per_member WHERE last_day < ${today})::int AS "expiredCount",
+          (SELECT COUNT(*) FROM per_member WHERE booked AND NOT running)::int AS "notStartedCount",
+          COALESCE(SUM(GREATEST(0, due - paid)), 0)::float8 AS "outstandingTotal",
+          COUNT(*) FILTER (WHERE due - paid <= 0)::int AS "fullyPaidCount",
+          COUNT(*) FILTER (WHERE paid > 0 AND due - paid > 0)::int AS "partiallyPaidCount",
+          COUNT(*) FILTER (WHERE paid = 0 AND due > 0)::int AS "unpaidCount"
+        FROM owned
       )
       SELECT member_stats."totalMembers", membership_stats.*,
         CASE WHEN ${showFinance}::boolean THEN

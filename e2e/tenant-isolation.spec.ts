@@ -128,6 +128,7 @@ function forgedCalls(): Record<string, unknown[][]> {
     rejectPaymentClaim: [[B.claim]],
     recordPayment: [[{}, form({ membershipId: B.membership, mode: "CASH", isSplitPayment: "false", amount: "1", date: today(), idempotencyKey: randomUUID() })], [{}, form({ ptPackageId: B.pt, mode: "CASH", isSplitPayment: "false", amount: "1", date: today(), idempotencyKey: randomUUID() })]],
     voidPayment: [[{}, form({ paymentId: B.payment, reason: "Isolation probe" })]],
+    cancelMembershipPlan: [[{}, form({ membershipId: B.membership, reason: "Isolation probe" })]],
     voidGymExpense: [[form({ id: B.expense, month: today().slice(0, 7) })]],
     markGoogleReviewAskedAction: [[B.member]],
     logRetentionFollowUpAction: [[{}, form({ memberId: B.member, type: "ABSENCE", channel: "WHATSAPP", notes: "Isolation probe" })]],
@@ -150,8 +151,8 @@ function forgedCalls(): Record<string, unknown[][]> {
     logPtSession: [[B.pt]], undoLastPtSession: [[B.pt]], cancelPtPackage: [[B.pt]],
     recordPosCart: [[{ cartKey: randomUUID(), paymentMode: "CASH", reference: "", lines: [{ itemId: B.posItem, quantity: 1 }] }]],
     updatePosItem: [[{ itemId: B.posItem, unitPrice: 1, isActive: false }]],
-    saveSalary: [[{ type: "TRAINER", id: B.trainer, salary: 1, commissionPercent: 1 }], [{ type: "STAFF", id: B.staff, salary: 1, commissionPercent: null }]],
-    runPayroll: [[{ month: today().slice(0, 7), paymentMode: "CASH", bonusNote: "", items: [{ key: `TRAINER:${B.trainer}`, bonus: 1 }, { key: `STAFF:${B.staff}`, bonus: 1 }] }]],
+    saveSalary: [[{ type: "TRAINER", id: B.trainer, salary: 1, commissionPercent: 1, payType: "MONTHLY", dailyRate: 0, joinedOn: today(), leftOn: null }], [{ type: "STAFF", id: B.staff, salary: 1, commissionPercent: null, payType: "DAILY", dailyRate: 1, joinedOn: today(), leftOn: null }]],
+    runPayroll: [[{ month: today().slice(0, 7), paymentMode: "CASH", bonusNote: "", items: [{ key: `TRAINER:${B.trainer}`, bonus: 1, days: null }, { key: `STAFF:${B.staff}`, bonus: 1, days: 31 }] }]],
     undoPayrollPayment: [[payrollB]],
   };
 }
@@ -162,7 +163,7 @@ const SESSION_ONLY: Record<string, string> = {
   memberLogout: "own member session", pickMemberAccount: "signed token", submitPaymentClaim: "signed pay-link token", changeOwnPassword: "own account",
   addDevice: "creates in session gym", createInstagramPostAction: "creates in session gym", syncInstagramPostsAction: "session gym", submitCashCloseAction: "session gym",
   importAttendanceAction: "session gym (file rows matched within gym)", updateGymSettings: "session gym", updateAdmissionFee: "session gym", updatePaymentSettings: "session gym",
-  addMembershipPlan: "session gym", updatePayrollSettings: "session gym", updateFeatureSettings: "session gym", updateGrowthSettings: "session gym", updateRetentionTemplates: "session gym", updateDiscountCap: "session gym",
+  addMembershipPlan: "session gym", updatePayrollSettings: "session gym", updateFeatureSettings: "session gym", updateGrowthSettings: "session gym", updateRetentionTemplates: "session gym", updateDiscountCap: "session gym", updateRenewalSettings: "session gym",
   createPosItem: "session gym", createGymSlot: "session gym", createTrainer: "session gym", recordGymExpense: "session gym", saveRolePermissions: "session gym",
   $$RSC_SERVER_ACTION_0: "inline page action: ids are server-bound and encrypted, it delegates to a named action probed above", $$RSC_SERVER_ACTION_1: "inline page action (see above)",
 };

@@ -10,7 +10,8 @@ import { assertFeatureForAction } from "@/backend/feature-flags";
 import { writeAudit } from "@/backend/audit";
 import { istMonthRange } from "@/backend/trainer-stats";
 import { getPayroll } from "@/backend/payroll";
-import { MAX_PAYROLL_AMOUNT, payrollTotal } from "@/shared/payroll";
+import { MAX_PAYROLL_AMOUNT, payrollTotal, salaryForDays } from "@/shared/payroll";
+import { parseIstDay } from "@/shared/ist-date";
 import { round2 } from "@/shared/payments";
 import { istDateKey } from "@/shared/time";
 
@@ -27,6 +28,10 @@ const salaryInput = z.strictObject({
   id: z.string().min(1).max(60),
   salary: amount,
   commissionPercent: z.number().finite().min(0, "Commission must be 0–100%").max(100, "Commission must be 0–100%").nullable(),
+  payType: z.enum(["MONTHLY", "DAILY"]),
+  dailyRate: amount,
+  joinedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick the joining date"),
+  leftOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a real date").nullable(),
 });
 
 const runInput = z.strictObject({
@@ -34,7 +39,7 @@ const runInput = z.strictObject({
   paymentMode: z.enum(["CASH", "UPI", "BANK_TRANSFER", "CARD"]),
   bonusNote: z.string().trim().max(120),
   items: z
-    .array(z.strictObject({ key: z.string().min(1).max(80), bonus: amount }))
+    .array(z.strictObject({ key: z.string().min(1).max(80), bonus: amount, days: z.number().int("Days must be a whole number").min(0).max(31).nullable() }))
     .min(1, "Select at least one employee")
     .max(500),
 });
@@ -66,6 +71,11 @@ export async function saveSalary(input: z.input<typeof salaryInput>): Promise<Pa
     if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid salary" };
     const { type, id, commissionPercent } = parsed.data;
     const salary = round2(parsed.data.salary);
+    const joinedOn = parseIstDay(parsed.data.joinedOn);
+    const leftOn = parsed.data.leftOn ? parseIstDay(parsed.data.leftOn) : null;
+    if (!joinedOn || (parsed.data.leftOn && !leftOn)) return { ok: false, error: "Pick real calendar dates." };
+    if (leftOn && leftOn < joinedOn) return { ok: false, error: "The last working day cannot be before the joining date." };
+    const terms = { payType: parsed.data.payType, dailyRate: round2(parsed.data.dailyRate), joinedOn, leftOn };
     const found = await prisma.$transaction(async (tx) => {
       const before =
         type === "TRAINER"
@@ -74,11 +84,11 @@ export async function saveSalary(input: z.input<typeof salaryInput>): Promise<Pa
       if (!before) return false;
       if (type === "TRAINER") {
         // Past PT deals keep the commission booked at sale; a new % applies to new packages only.
-        await tx.trainer.update({ where: { id }, data: { baseMonthlySalary: salary, ...(commissionPercent === null ? {} : { ptCommissionPercent: commissionPercent }) } });
+        await tx.trainer.update({ where: { id }, data: { ...terms, baseMonthlySalary: salary, ...(commissionPercent === null ? {} : { ptCommissionPercent: commissionPercent }) } });
       } else {
-        await tx.user.update({ where: { id }, data: { monthlySalary: salary } });
+        await tx.user.update({ where: { id }, data: { ...terms, monthlySalary: salary } });
       }
-      await writeAudit(tx, { gymId, action: "SALARY_UPDATED", actor, entity: type === "TRAINER" ? "Trainer" : "User", entityId: id, before, after: { salary, commissionPercent } });
+      await writeAudit(tx, { gymId, action: "SALARY_UPDATED", actor, entity: type === "TRAINER" ? "Trainer" : "User", entityId: id, before, after: { salary, commissionPercent, ...terms } });
       return true;
     });
     if (!found) return { ok: false, error: "Employee not found." };
@@ -103,14 +113,17 @@ export async function runPayroll(input: z.input<typeof runInput>): Promise<Payro
     if (d.month > istDateKey(new Date()).slice(0, 7)) return { ok: false, error: "You cannot run payroll for a future month." };
 
     const rows = new Map((await getPayroll(gymId, istMonthRange(d.month))).map((r) => [r.key, r]));
-    const data = [...new Map(d.items.map((i) => [i.key, i])).values()].flatMap(({ key, bonus }) => {
+    const data = [...new Map(d.items.map((i) => [i.key, i])).values()].flatMap(({ key, bonus, days }) => {
       const r = rows.get(key);
       if (!r || r.paid) return [];
-      const total = payrollTotal(r.salary, r.commission, round2(bonus));
+      // The manager may correct the days actually worked; the rate always comes from the record.
+      const daysPaid = Math.min(days ?? r.days, r.monthDays);
+      const salary = days === null ? r.salary : salaryForDays({ payType: r.payType, monthlyRate: r.monthlyRate, dailyRate: r.dailyRate, joinedOn: new Date(), leftOn: null }, d.month, daysPaid);
+      const total = payrollTotal(salary, r.commission, round2(bonus));
       if (total <= 0) return [];
       return [{
         gymId, month: d.month, payeeType: r.type, payeeId: r.id, payeeName: r.name,
-        baseSalary: r.salary, commission: r.commission, bonus: round2(bonus), bonusNote: bonus > 0 ? d.bonusNote || null : null,
+        baseSalary: salary, daysPaid, commission: r.commission, bonus: round2(bonus), bonusNote: bonus > 0 ? d.bonusNote || null : null,
         totalAmount: total, paymentMode: d.paymentMode, paidById: actor.userId,
       }];
     });

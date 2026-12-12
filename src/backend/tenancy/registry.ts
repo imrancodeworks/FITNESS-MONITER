@@ -63,6 +63,12 @@ export async function isActiveCompany(schema: string): Promise<boolean> {
   return known.set.has(schema);
 }
 
+/** Drops remembered locations, after rows have moved from one company to another. */
+export function forgetLocations(): void {
+  located.clear();
+  known = { at: 0, set: new Set() };
+}
+
 /** Takes a prepared schema; creates one now if none is waiting (needs a database user that may create schemas). */
 export async function claimCompanySchema(): Promise<string> {
   const taken = await controlDb.$queryRaw<{ schema: string }[]>`

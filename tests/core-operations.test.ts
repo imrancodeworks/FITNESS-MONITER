@@ -10,7 +10,7 @@ import { freezeMembership, unfreezeMembership } from "../src/backend/membership-
 import { previewMemberImport } from "../src/backend/member-import";
 import { memberCsvCell, memberExportLine } from "../src/backend/member-export";
 import { resolvePayTarget } from "../src/backend/pay";
-import { istAddDays, istAddMonths, istDateKey, istStartOfDay, istToday } from "../src/shared/ist-date";
+import { istAddDays, istAddMonths, istDateKey, istPlanEnd, istStartOfDay, istToday } from "../src/shared/ist-date";
 
 /**
  * Section 4 — core gym operations and financial integrity, against the real billing,
@@ -91,13 +91,13 @@ describe("4.1 registration: MONTHS and DAYS plans, admission fee", () => {
     const start = istAddDays(istToday(), 3);
     const months = await membershipFor(m1.id, { start, admissionFee: 500 });
     const rowM = await prisma.membership.findUniqueOrThrow({ where: { id: months.membershipId } });
-    assert.equal(rowM.endDate.getTime(), istAddMonths(start, 1).getTime());
+    assert.equal(rowM.endDate.getTime(), istPlanEnd(start, { months: 1 }).getTime());
     assert.equal((await balanceOf(rowM.id)).totalDue, 12300);
 
     const m2 = await newMember(gymA.id);
     const days = await membershipFor(m2.id, { planId: dayPass.id, start });
     const rowD = await prisma.membership.findUniqueOrThrow({ where: { id: days.membershipId } });
-    assert.equal(rowD.endDate.getTime(), istAddDays(start, 10).getTime());
+    assert.equal(rowD.endDate.getTime(), istAddDays(start, 9).getTime(), "a 10-day pass is valid on 10 days");
     assert.equal(rowD.fee, 590);
   });
 });
@@ -250,7 +250,7 @@ describe("4.2 renewals, voids and dues", () => {
     const renewed = await prisma.$transaction((tx) => createMembershipWithPayment(tx, gymA, manager, { memberId: active.id, planId: monthly.id, start: { kind: "after-current" }, discount: 0, admissionFee: 0, idempotencyKey: null, action: "MEMBERSHIP_RENEWED", payment: null }));
     const next = await prisma.membership.findUniqueOrThrow({ where: { id: renewed.membershipId } });
     assert.equal(next.startDate.getTime(), istAddDays(currentEnd, 1).getTime(), "starts the day after the last day");
-    assert.equal(next.endDate.getTime(), istAddMonths(next.startDate, 1).getTime());
+    assert.equal(next.endDate.getTime(), istPlanEnd(next.startDate, { months: 1 }).getTime());
 
     const lapsed = await newMember(gymA.id);
     await membershipFor(lapsed.id, { planId: dayPass.id, start: istAddDays(istToday(), -40) });

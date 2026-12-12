@@ -85,6 +85,17 @@ export function istAddMonths(date: Date, months: number): Date {
   return fromWall(target);
 }
 
+/**
+ * Last day (inclusive) of a plan that begins on `start`. A 1-day pass starting today ends today;
+ * 1 month from 12 Dec ends 11 Jan. When the target month is too short to hold the day
+ * (31 Jan + 1 month) the plan runs to that month's last day.
+ */
+export function istPlanEnd(start: Date, length: { months: number } | { days: number }): Date {
+  if ("days" in length) return istAddDays(start, length.days - 1);
+  const end = istAddMonths(start, length.months);
+  return wall(end).getUTCDate() < wall(start).getUTCDate() ? end : istAddDays(end, -1);
+}
+
 // ─── Display ────────────────────────────────────────────────
 
 /**

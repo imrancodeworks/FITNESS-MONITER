@@ -1,6 +1,7 @@
 "use server";
+import { rejoinDates } from "@/shared/payroll";
 import { log } from "@/backend/logger";
-import { istAddDays, istMidnight } from "@/shared/ist-date";
+import { istDateKey, istPlanEnd, istMidnight, parseIstDay } from "@/shared/ist-date";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -66,6 +67,9 @@ export async function createTrainer(_prev: TrainerFormState, fd: FormData): Prom
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid trainer details" };
   const phone = normalizeIndianPhone(text(fd, "phone"));
   if (!phone) return { error: "Enter a valid 10-digit Indian mobile number." };
+  const joinedText = text(fd, "joinedOn");
+  const joinedOn = joinedText ? parseIstDay(joinedText) : new Date();
+  if (!joinedOn) return { error: "Pick a real joining date." };
 
   const trainer = await prisma.trainer.create({
     data: {
@@ -76,6 +80,7 @@ export async function createTrainer(_prev: TrainerFormState, fd: FormData): Prom
       specialization: parsed.data.specialization || null,
       baseMonthlySalary: parsed.data.baseMonthlySalary,
       ptCommissionPercent: parsed.data.ptCommissionPercent,
+      joinedOn,
     },
     select: { id: true },
   });
@@ -95,9 +100,9 @@ export async function toggleTrainerActive(trainerId: string): Promise<void> {
   const ctx = await requireCapability("pt.manage");
   const gymId = await getCurrentGymId();
   await assertFeatureForAction(gymId, "trainer_payroll");
-  const t = await prisma.trainer.findFirst({ where: { id: trainerId, gymId }, select: { isActive: true } });
+  const t = await prisma.trainer.findFirst({ where: { id: trainerId, gymId }, select: { isActive: true, leftOn: true } });
   if (!t) return;
-  await prisma.trainer.update({ where: { id: trainerId }, data: { isActive: !t.isActive } });
+  await prisma.trainer.update({ where: { id: trainerId }, data: { isActive: !t.isActive, ...(t.isActive ? { leftOn: new Date() } : rejoinDates(t.leftOn)) } });
   await audit({
     gymId,
     action: t.isActive ? "TRAINER_DEACTIVATED" : "TRAINER_REACTIVATED",
@@ -151,7 +156,7 @@ export async function assignPtPackage(_prev: TrainerFormState, fd: FormData): Pr
       memberId: member.id,
       totalSessions: d.totalSessions,
       startDate,
-      endDate: istAddDays(startDate, d.validityDays),
+      endDate: istPlanEnd(startDate, { days: d.validityDays }),
       packageFee: d.packageFee,
       // Snapshot so later changes to the trainer's % never rewrite past deals.
       trainerCommissionAmount: ptCommission(d.packageFee, trainer.ptCommissionPercent),
@@ -194,6 +199,9 @@ export async function logPtSession(packageId: string, notes?: string): Promise<P
       }
       if (pkg.status !== "ACTIVE") throw new PtError(`This package is ${pkg.status.toLowerCase()}.`);
       if (pkg.completedSessions >= pkg.totalSessions) throw new PtError("All sessions are already used.");
+      const today = istDateKey(new Date());
+      if (today < istDateKey(pkg.startDate)) throw new PtError("This package has not started yet.");
+      if (today > istDateKey(pkg.endDate)) throw new PtError("This package's validity has ended. Sell a new package to continue.");
 
       const n = pkg.completedSessions + 1;
       const done = n === pkg.totalSessions;

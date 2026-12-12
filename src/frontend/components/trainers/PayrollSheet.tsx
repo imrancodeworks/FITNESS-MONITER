@@ -7,7 +7,7 @@ import Modal from "@/frontend/components/ui/Modal";
 import { useConfirm } from "@/frontend/components/ui/Confirm";
 import { runPayroll, saveSalary, undoPayrollPayment, type PayrollResult } from "@/backend/actions/payroll";
 import { actionErrorMessage } from "@/shared/action-error";
-import { payrollTotal, type PayrollRow } from "@/shared/payroll";
+import { payrollTotal, salaryForDays, type PayrollRow, type PayType } from "@/shared/payroll";
 import { formatINR } from "@/shared/payments";
 import { cn } from "@/shared/utils";
 
@@ -40,9 +40,16 @@ export default function PayrollSheet({ month, monthLabel, rows, canRun, defaultB
   const unpaid = rows.filter((r) => !r.paid);
   const bonusText = (r: PayrollRow) => bonuses[r.key] ?? String(defaultBonus);
   const bonusOf = (r: PayrollRow) => (r.paid ? r.paid.bonus : Math.max(0, Number(bonusText(r)) || 0));
-  const salaryOf = (r: PayrollRow) => r.paid?.baseSalary ?? r.salary;
+  // Days actually worked; anyone not listed gets the days they were employed this month.
+  const [workedDays, setWorkedDays] = useState<Record<string, string>>({});
+  const changedDays = (r: PayrollRow) => (workedDays[r.key] === undefined || workedDays[r.key] === "" ? null : Math.min(r.monthDays, Math.max(0, Math.floor(Number(workedDays[r.key]) || 0))));
+  const salaryOf = (r: PayrollRow) => {
+    if (r.paid) return r.paid.baseSalary;
+    const days = changedDays(r);
+    return days === null ? r.salary : salaryForDays({ payType: r.payType, monthlyRate: r.monthlyRate, dailyRate: r.dailyRate, joinedOn: new Date(), leftOn: null }, month, days);
+  };
   const commissionOf = (r: PayrollRow) => r.paid?.commission ?? r.commission;
-  const totalOf = (r: PayrollRow) => r.paid?.total ?? payrollTotal(r.salary, r.commission, bonusOf(r));
+  const totalOf = (r: PayrollRow) => r.paid?.total ?? payrollTotal(salaryOf(r), r.commission, bonusOf(r));
   const selected = unpaid.filter((r) => !skipped.has(r.key) && totalOf(r) > 0);
   const sum = (list: PayrollRow[]) => list.reduce((a, r) => a + totalOf(r), 0);
 
@@ -70,7 +77,7 @@ export default function PayrollSheet({ month, monthLabel, rows, canRun, defaultB
       okLabel: "OK, record payment",
     });
     if (answer !== "ok") return;
-    act(() => runPayroll({ month, paymentMode: mode, bonusNote, items: selected.map((r) => ({ key: r.key, bonus: bonusOf(r) })) }));
+    act(() => runPayroll({ month, paymentMode: mode, bonusNote, items: selected.map((r) => ({ key: r.key, bonus: bonusOf(r), days: changedDays(r) })) }));
   };
 
   const undo = async (r: PayrollRow) => {
@@ -192,6 +199,15 @@ export default function PayrollSheet({ month, monthLabel, rows, canRun, defaultB
                         </button>
                       )}
                     </span>
+                    <div className="flex items-center justify-end gap-1 text-xs text-slate-400">
+                      {r.payType === "DAILY" && <span>{formatINR(r.dailyRate)} ×</span>}
+                      {canRun && !r.paid ? (
+                        <input type="number" min={0} max={r.monthDays} step={1} aria-label={`Days worked by ${r.name}`} value={workedDays[r.key] ?? String(r.days)} onChange={(e) => setWorkedDays((d) => ({ ...d, [r.key]: e.target.value }))} className="h-7 w-14 rounded border border-slate-700 bg-slate-950/60 px-1 text-right text-slate-100" />
+                      ) : (
+                        <span>{r.days}</span>
+                      )}
+                      <span>{r.payType === "DAILY" ? "days" : `of ${r.monthDays} days`}</span>
+                    </div>
                   </td>
                   <td className="tabular px-4 py-3 text-right text-slate-200">
                     {r.type === "TRAINER" ? formatINR(commissionOf(r)) : "—"}
@@ -256,10 +272,15 @@ export default function PayrollSheet({ month, monthLabel, rows, canRun, defaultB
 function SalaryForm({ row, onClose, onSaved }: { row: PayrollRow; onClose: () => void; onSaved: (r: PayrollResult) => void }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
+  const [payType, setPayType] = useState<PayType>(row.payType);
   const save = (fd: FormData) =>
     start(async () => {
       try {
-        const res = await saveSalary({ type: row.type, id: row.id, salary: Number(fd.get("salary")), commissionPercent: row.type === "TRAINER" ? Number(fd.get("commission")) : null });
+        const res = await saveSalary({
+          type: row.type, id: row.id, commissionPercent: row.type === "TRAINER" ? Number(fd.get("commission")) : null,
+          payType, salary: Number(fd.get("salary") ?? row.monthlyRate), dailyRate: Number(fd.get("dailyRate") ?? row.dailyRate),
+          joinedOn: String(fd.get("joinedOn")), leftOn: String(fd.get("leftOn") ?? "") || null,
+        });
         if (res.ok) onSaved(res);
         else setError(res.error ?? "Could not save.");
       } catch (e) {
@@ -270,9 +291,33 @@ function SalaryForm({ row, onClose, onSaved }: { row: PayrollRow; onClose: () =>
     <Modal title={`Salary · ${row.name}`} onClose={onClose}>
       <form className="space-y-3" action={save}>
         <label className="block space-y-1 text-xs text-slate-300">
-          Fixed monthly salary (₹)
-          <input name="salary" type="number" min={0} step="0.01" required autoFocus defaultValue={row.salary} className={cn(input, "w-full")} />
+          Paid
+          <select value={payType} onChange={(e) => setPayType(e.target.value as PayType)} className={cn(input, "w-full")}>
+            <option value="MONTHLY">Monthly salary</option>
+            <option value="DAILY">Per day worked</option>
+          </select>
         </label>
+        {payType === "MONTHLY" ? (
+          <label key="m" className="block space-y-1 text-xs text-slate-300">
+            Fixed monthly salary (₹)
+            <input name="salary" type="number" min={0} step="0.01" required autoFocus defaultValue={row.monthlyRate} className={cn(input, "w-full")} />
+          </label>
+        ) : (
+          <label key="d" className="block space-y-1 text-xs text-slate-300">
+            Rate per day (₹)
+            <input name="dailyRate" type="number" min={0} step="0.01" required autoFocus defaultValue={row.dailyRate} className={cn(input, "w-full")} />
+          </label>
+        )}
+        <div className="grid grid-cols-2 gap-2">
+          <label className="block space-y-1 text-xs text-slate-300">
+            Joining date
+            <input name="joinedOn" type="date" required defaultValue={row.joinedOn ?? ""} className={cn(input, "w-full")} />
+          </label>
+          <label className="block space-y-1 text-xs text-slate-300">
+            Last working day (if left)
+            <input name="leftOn" type="date" defaultValue={row.leftOn ?? ""} className={cn(input, "w-full")} />
+          </label>
+        </div>
         {row.type === "TRAINER" && (
           <label className="block space-y-1 text-xs text-slate-300">
             PT commission (%), for packages sold from now on

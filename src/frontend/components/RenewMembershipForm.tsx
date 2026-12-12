@@ -1,7 +1,7 @@
 "use client";
 import { ConfirmSubmit } from "@/frontend/components/ui/Confirm";
 
-import { istTodayKey, istDateKey, istAddDays, formatIst } from "@/shared/ist-date";
+import { istTodayKey, istDateKey, istAddDays, formatIst, istDayDiff } from "@/shared/ist-date";
 
 import { useActionState, useState, useMemo } from "react";
 import { renewMembership, type MembershipFormState } from "@/backend/actions/membership";
@@ -22,11 +22,14 @@ export default function RenewMembershipForm({
   member,
   plans,
   claim,
+  carryOver,
 }: {
   member: { id: string; fullName: string; memberId: string; memberships: Membership[] };
   plans: Plan[];
   /** A member's pending tap-to-pay UPI claim being used to pay for this renewal. */
   claim?: { id: string; utr: string; amount: number };
+  /** Settings: unused days are added to a renewal that starts today. */
+  carryOver: boolean;
 }) {
   const [state, formAction, isPending] = useActionState<MembershipFormState, FormData>(renewMembership, {});
   const currentMembership = member.memberships[0];
@@ -41,6 +44,7 @@ export default function RenewMembershipForm({
   const balance = totalDue - (typeof amountPaid === 'number' ? amountPaid : 0);
 
   const today = istTodayKey();
+  const daysLeft = currentMembership ? istDayDiff(new Date(), new Date(currentMembership.endDate)) + 1 : 0;
   let nextDayAfterCurrent = today;
   if (currentMembership) {
     // Same rule as the server: never earlier than today.
@@ -91,6 +95,9 @@ export default function RenewMembershipForm({
               <div>
                 <p className="font-medium text-sm">Immediate Renewal</p>
                 <p className="text-xs text-zinc-500">Starts today ({formatIst(new Date(), 'dd MMM yyyy')})</p>
+                {daysLeft > 0 && (
+                  <p className="text-xs text-amber-500">The current plan still has {daysLeft} {daysLeft === 1 ? "day" : "days"} left. {carryOver ? "They will be added to the new plan." : "They will not be added on; choose After Current Expiry to keep them."}</p>
+                )}
               </div>
             </label>
             

@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, useFormStatus } from "react-dom";
+import { Loader2 } from "lucide-react";
 
 export type ConfirmResult = "ok" | "cancel" | "edit";
 export interface ConfirmOptions {
@@ -78,11 +79,14 @@ interface ConfirmSubmitProps extends Omit<ConfirmOptions, "lines"> {
 export function ConfirmSubmit({ children, className, disabled, summarize, ...options }: ConfirmSubmitProps) {
   const [dialog, ask] = useConfirm();
   const [busy, setBusy] = useState(false);
+  // While the form is being saved the button spins and cannot be pressed again.
+  const { pending } = useFormStatus();
   return (
     <>
       <button
         type="submit"
-        disabled={disabled || busy}
+        disabled={disabled || busy || pending}
+        aria-busy={pending}
         className={className}
         onClick={async (event) => {
           // Covers mouse clicks AND Enter-key implicit submission (the browser clicks the default submit button).
@@ -96,6 +100,7 @@ export function ConfirmSubmit({ children, className, disabled, summarize, ...opt
           else if (result === "edit") form.querySelector<HTMLElement>("input:not([type=hidden]):not([disabled]), select, textarea")?.focus();
         }}
       >
+        {pending && <Loader2 className="mr-2 inline h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />}
         {children}
       </button>
       {dialog}

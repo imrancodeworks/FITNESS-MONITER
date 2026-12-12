@@ -1,6 +1,7 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { istAddMonths, istMidnight, istDateKey } from "@/shared/ist-date";
 import { prisma } from "@/backend/prisma";
+import { unpaidSalaries } from "@/backend/payroll";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -52,7 +53,7 @@ export async function getProfitLoss(gymId: string, month: string, db: Db = prism
   const { start, end } = istMonthRange(normalizedMonth);
   const previousMonth = istDateKey(istAddMonths(start, -1)).slice(0, 7);
   const previousRange = istMonthRange(previousMonth);
-  const [periods, categories, dues] = await Promise.all([
+  const [periods, categories, dues, unpaid] = await Promise.all([
     db.$queryRaw<Array<{ period: string; membership: number | string; pt: number | string; pos: number | string; operating: number | string; salary: number | string; commission: number | string; staff: number | string }>>(Prisma.sql`
       WITH periods AS (
         SELECT 'current'::text AS period, ${normalizedMonth}::text AS month_key
@@ -86,11 +87,9 @@ export async function getProfitLoss(gymId: string, month: string, db: Db = prism
         GROUP BY 1
       ),
       salaries AS (
-        -- What Payroll paid for the month, plus the current salary of active trainers not yet paid.
+        -- What Payroll recorded as trainer salary; salary not yet recorded is added in code.
         SELECT m.month_key,
-          COALESCE((SELECT SUM(r."baseSalary") FROM "PayrollPayment" r WHERE r."gymId"=${gymId} AND r."payeeType"='TRAINER' AND r."month"=m.month_key), 0)
-          + COALESCE((SELECT SUM(t."baseMonthlySalary") FROM "Trainer" t WHERE t."gymId"=${gymId} AND t."isActive"=true
-              AND NOT EXISTS (SELECT 1 FROM "PayrollPayment" r WHERE r."gymId"=${gymId} AND r."payeeType"='TRAINER' AND r."payeeId"=t."id" AND r."month"=m.month_key)), 0) AS amount
+          COALESCE((SELECT SUM(r."baseSalary") FROM "PayrollPayment" r WHERE r."gymId"=${gymId} AND r."payeeType"='TRAINER' AND r."month"=m.month_key), 0) AS amount
         FROM periods m
       )
       SELECT p.period, COALESCE(pm.membership,0)::float8 AS membership, COALESCE(pm.pt,0)::float8 AS pt,
@@ -115,17 +114,18 @@ export async function getProfitLoss(gymId: string, month: string, db: Db = prism
         WHERE EXISTS (SELECT 1 FROM "Membership" scoped WHERE scoped."id" = a."membershipId" AND scoped."gymId" = ${gymId})
         GROUP BY a."membershipId"
       ) paid ON paid."membershipId" = m."id"
-      WHERE m."gymId" = ${gymId}
+      WHERE m."gymId" = ${gymId} AND EXISTS (SELECT 1 FROM "Member" live WHERE live.id = m."memberId" AND live."isArchived" = false)
     `),
+    unpaidSalaries(gymId, [normalizedMonth, previousMonth], db),
   ]);
   const current = periods.find((row) => row.period === "current");
   const previous = periods.find((row) => row.period === "previous");
   const membershipRevenue = numeric(current?.membership); const ptRevenue = numeric(current?.pt); const posRevenue = numeric(current?.pos);
-  const operatingExpenseTotal = numeric(current?.operating); const trainerBaseSalary = numeric(current?.salary); const trainerCommissions = numeric(current?.commission);
+  const operatingExpenseTotal = numeric(current?.operating); const trainerBaseSalary = numeric(current?.salary) + unpaid.get(normalizedMonth)!.trainer; const trainerCommissions = numeric(current?.commission);
   const revenue = membershipRevenue + ptRevenue + posRevenue; const trainerPayroll = trainerBaseSalary + trainerCommissions;
-  const staffPayroll = numeric(current?.staff);
+  const staffPayroll = numeric(current?.staff) + unpaid.get(normalizedMonth)!.staff;
   const totalOutflow = operatingExpenseTotal + trainerPayroll + staffPayroll; const netProfit = revenue - totalOutflow;
-  const previousNetProfit = numeric(previous?.membership) + numeric(previous?.pt) + numeric(previous?.pos) - numeric(previous?.operating) - numeric(previous?.salary) - numeric(previous?.commission) - numeric(previous?.staff);
+  const previousNetProfit = numeric(previous?.membership) + numeric(previous?.pt) + numeric(previous?.pos) - numeric(previous?.operating) - numeric(previous?.salary) - numeric(previous?.commission) - numeric(previous?.staff) - unpaid.get(previousMonth)!.trainer - unpaid.get(previousMonth)!.staff;
   return {
     month: normalizedMonth, revenue, membershipRevenue, ptRevenue, posRevenue, expenseTotal: operatingExpenseTotal, operatingExpenseTotal,
     trainerBaseSalary, trainerCommissions, trainerPayroll, staffPayroll,
@@ -179,9 +179,7 @@ export async function getProfitLossTrend(gymId: string, month: string, count: 6 
     ),
     salary_month AS (
       SELECT to_char(mm.month_wall, 'YYYY-MM') AS month_key,
-        COALESCE((SELECT SUM(r."baseSalary") FROM "PayrollPayment" r WHERE r."gymId" = ${gymId} AND r."payeeType" = 'TRAINER' AND r."month" = to_char(mm.month_wall, 'YYYY-MM')), 0)
-        + COALESCE((SELECT SUM(t."baseMonthlySalary") FROM "Trainer" t WHERE t."gymId" = ${gymId} AND t."isActive" = true
-            AND NOT EXISTS (SELECT 1 FROM "PayrollPayment" r WHERE r."gymId" = ${gymId} AND r."payeeType" = 'TRAINER' AND r."payeeId" = t."id" AND r."month" = to_char(mm.month_wall, 'YYYY-MM'))), 0) AS amount
+        COALESCE((SELECT SUM(r."baseSalary") FROM "PayrollPayment" r WHERE r."gymId" = ${gymId} AND r."payeeType" = 'TRAINER' AND r."month" = to_char(mm.month_wall, 'YYYY-MM')), 0) AS amount
       FROM months mm
     )
     SELECT to_char(m.month_wall, 'YYYY-MM') AS month,
@@ -192,8 +190,10 @@ export async function getProfitLossTrend(gymId: string, month: string, count: 6 
       LEFT JOIN expense_month em USING (month_wall) LEFT JOIN commission_month cm USING (month_wall)
     ORDER BY m.month_wall
   `);
+  const unpaid = await unpaidSalaries(gymId, rows.map((row) => row.month), db);
   return rows.map((row) => {
-    const revenue = numeric(row.revenue); const expenses = numeric(row.expenses); const netProfit = revenue - expenses;
+    const owed = unpaid.get(row.month)!;
+    const revenue = numeric(row.revenue); const expenses = numeric(row.expenses) + owed.trainer + owed.staff; const netProfit = revenue - expenses;
     return { month: row.month, revenue, expenses, netProfit, marginPct: revenue > 0 ? (netProfit / revenue) * 100 : 0 };
   });
 }

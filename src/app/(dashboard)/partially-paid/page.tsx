@@ -65,6 +65,7 @@ export default async function PartiallyPaidPage({ searchParams }: PageProps<"/pa
     ) alloc ON alloc."membershipId" = m.id
     WHERE m."gymId" = ${gym.id}
       AND (m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0)) - alloc.paid > 0
+      AND EXISTS (SELECT 1 FROM "Member" live WHERE live.id = m."memberId" AND live."isArchived" = false)
       ${searchClause}
     ORDER BY "outstandingBalance" DESC
     LIMIT ${pageSize} OFFSET ${skip}`;

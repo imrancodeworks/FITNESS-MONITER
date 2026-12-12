@@ -13,7 +13,7 @@ import {
   validateReference,
   type PaymentModeValue,
 } from "@/shared/payments";
-import { istAddDays, istAddMonths, istToday } from "@/shared/ist-date";
+import { istAddDays, istDayDiff, istPlanEnd, istToday } from "@/shared/ist-date";
 import { getGymSetting } from "@/backend/gym-settings";
 
 /**
@@ -365,11 +365,29 @@ export async function createMembershipWithPayment(
   const offsetDays = Math.abs(startDate.getTime() - today.getTime()) / 86_400_000;
   if (offsetDays > MAX_CUSTOM_START_OFFSET_DAYS) throw new BillingError("Start date is too far from today.", "startDate");
 
+  // "Start today" with days still left: when the gym carries them over, the running plan ends
+  // yesterday and those days are added to the new one, so none are lost and none count twice.
+  let carry: { id: string; days: number; endDate: Date } | null = null;
+  if (input.start.kind === "immediate" && (await getGymSetting(gym.id, "carryOverUnusedDays", tx)) === "true") {
+    const plans = await tx.membership.findMany({
+      where: { memberId: input.memberId, gymId: gym.id, endDate: { gte: today } },
+      select: { id: true, startDate: true, endDate: true, freezes: { where: { endDate: { gte: today } }, select: { id: true } } },
+    });
+    const running = plans.filter((p) => p.startDate.getTime() <= today.getTime());
+    if (plans.length > running.length) throw new BillingError("A renewal is already booked. Choose After Current Expiry, or cancel the booked plan first.", "renewalOption");
+    if (running.length) {
+      const last = running.reduce((a, b) => (b.endDate > a.endDate ? b : a));
+      if (running.some((p) => p.startDate.getTime() === today.getTime())) throw new BillingError("The current plan started today. Choose After Current Expiry, or cancel that plan first.", "renewalOption");
+      if (running.some((p) => p.freezes.length)) throw new BillingError("The current plan is paused. Unfreeze it first.", "renewalOption");
+      carry = { id: last.id, days: istDayDiff(today, last.endDate) + 1, endDate: last.endDate };
+      await tx.membership.updateMany({ where: { id: { in: running.map((p) => p.id) }, gymId: gym.id }, data: { endDate: istAddDays(today, -1) } });
+    }
+  }
+
   // Calendar arithmetic on the IST calendar (not the server's timezone).
   const isDayPass = plan.durationUnit === "DAYS" || (!plan.durationMonths && Boolean(plan.durationDays));
-  const endDate = isDayPass
-    ? istAddDays(startDate, plan.durationDays!)
-    : istAddMonths(startDate, plan.durationMonths ?? 1);
+  const planEnd = istPlanEnd(startDate, isDayPass ? { days: plan.durationDays! } : { months: plan.durationMonths ?? 1 });
+  const endDate = carry ? istAddDays(planEnd, carry.days) : planEnd;
 
   const fee = round2(plan.fee);
   const admissionFee = round2(Math.max(0, input.admissionFee));
@@ -407,6 +425,7 @@ export async function createMembershipWithPayment(
       fee,
       admissionFee,
       discount,
+      carriedDays: carry?.days ?? 0,
       idempotencyKey: input.idempotencyKey,
     },
     select: { id: true },
@@ -426,6 +445,8 @@ export async function createMembershipWithPayment(
       startOption: input.start.kind,
       startDate,
       endDate,
+      carriedDays: carry?.days ?? 0,
+      carriedFrom: carry ? { membershipId: carry.id, endDate: carry.endDate } : null,
       fee,
       admissionFee,
       discount,
@@ -508,6 +529,52 @@ export async function voidPayment(
     after: { isReversed: true, reversalReason: reason },
   });
   return { memberId: before.memberId, amount: before.amount };
+}
+
+// ─── Cancel a membership ────────────────────────────────────
+
+/**
+ * Removes a plan booked by mistake, so it stops showing as dues or active time. Only possible
+ * while no money is held against it: live payments must be cancelled first. The audit log keeps
+ * the full record.
+ */
+export async function cancelMembership(
+  tx: Tx,
+  gymId: string,
+  actor: AuditActor,
+  membershipId: string,
+  reason: string,
+): Promise<{ memberId: string }> {
+  const locked = await tx.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "Membership" WHERE "id" = ${membershipId} AND "gymId" = ${gymId} FOR UPDATE`;
+  if (locked.length === 0) throw new BillingError("Membership not found.");
+  const before = await tx.membership.findUniqueOrThrow({
+    where: { id: membershipId },
+    include: { plan: { select: { name: true } }, allocations: { select: { amount: true, payment: { select: { isReversed: true } } } }, freezes: true },
+  });
+  if (before.allocations.some((a) => !a.payment.isReversed)) {
+    throw new BillingError("Money is recorded against this plan. Cancel those payments first, then cancel the plan.");
+  }
+  await tx.paymentAllocation.deleteMany({ where: { membershipId } });
+  await tx.membershipFreeze.deleteMany({ where: { membershipId, gymId } });
+  await tx.paymentClaim.updateMany({ where: { membershipId, gymId, status: "PENDING" }, data: { status: "REJECTED", reviewedAt: new Date() } });
+  await tx.membership.delete({ where: { id: membershipId } });
+  // A plan that absorbed unused days hands them back to the plan they came from.
+  if (before.carriedDays > 0) {
+    const source = await tx.membership.findFirst({ where: { gymId, memberId: before.memberId, endDate: istAddDays(before.startDate, -1) }, orderBy: { startDate: "desc" }, select: { id: true, endDate: true } });
+    if (source) await tx.membership.update({ where: { id: source.id }, data: { endDate: istAddDays(source.endDate, before.carriedDays) } });
+  }
+  await writeAudit(tx, {
+    gymId,
+    action: "MEMBERSHIP_CANCELLED",
+    actor,
+    memberId: before.memberId,
+    entity: "Membership",
+    entityId: membershipId,
+    before: { planName: before.plan?.name, startDate: before.startDate, endDate: before.endDate, fee: before.fee, admissionFee: before.admissionFee, discount: before.discount, freezes: before.freezes.length },
+    after: { cancelled: true, reason },
+  });
+  return { memberId: before.memberId };
 }
 
 // ─── Error mapping ──────────────────────────────────────────

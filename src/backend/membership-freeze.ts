@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/backend/prisma";
 import { istStartOfDay, istEndOfDay, istDayDiff, istAddDays, parseIstDay } from "@/shared/ist-date";
 import { writeAudit } from "@/backend/audit";
@@ -109,6 +110,9 @@ export async function freezeMembership(
     if (membership.endDate < today) {
       throw new Error("Cannot freeze an expired membership.");
     }
+    if (start < istStartOfDay(membership.startDate)) {
+      throw new Error("The freeze cannot start before the membership does.");
+    }
     // A pause must begin while the plan is still running; otherwise it would only add free days.
     if (start > membership.endDate) {
       throw new Error("The freeze must start on or before the membership's last day.");
@@ -158,6 +162,8 @@ export async function freezeMembership(
       data: { endDate: newEndDate },
     });
 
+    await shiftLaterMemberships(tx, membership, originalEndDate, newEndDate);
+
     // 7. Audit log entry
     await writeAudit(tx, {
       gymId,
@@ -191,6 +197,40 @@ export async function freezeMembership(
       duplicate: false,
     };
   });
+}
+
+/**
+ * A renewal already booked behind the paused plan moves with it, so the member never loses days to
+ * an overlap. Pausing pushes back every later plan that would now overlap; resuming early pulls
+ * forward the ones that were booked back to back.
+ */
+async function shiftLaterMemberships(
+  tx: Prisma.TransactionClient,
+  paused: { id: string; gymId: string; memberId: string; startDate: Date },
+  oldEnd: Date,
+  newEnd: Date,
+): Promise<void> {
+  const later = await tx.membership.findMany({
+    where: { gymId: paused.gymId, memberId: paused.memberId, id: { not: paused.id }, startDate: { gt: paused.startDate } },
+    orderBy: { startDate: "asc" },
+    select: { id: true, startDate: true, endDate: true, freezes: { where: { status: "ACTIVE" }, select: { id: true, startDate: true, endDate: true } } },
+  });
+  let previousOldEnd = oldEnd;
+  let previousNewEnd = newEnd;
+  for (const next of later) {
+    const gap = istDayDiff(previousOldEnd, next.startDate);
+    const pushForward = newEnd > oldEnd && next.startDate <= previousNewEnd;
+    const pullBack = newEnd < oldEnd && gap === 1;
+    if (!pushForward && !pullBack) break;
+    const days = istDayDiff(next.startDate, istAddDays(previousNewEnd, 1));
+    const endDate = istAddDays(next.endDate, days);
+    await tx.membership.update({ where: { id: next.id }, data: { startDate: istAddDays(next.startDate, days), endDate } });
+    for (const f of next.freezes) {
+      await tx.membershipFreeze.update({ where: { id: f.id }, data: { startDate: istAddDays(f.startDate, days), endDate: istAddDays(f.endDate, days) } });
+    }
+    previousOldEnd = next.endDate;
+    previousNewEnd = endDate;
+  }
 }
 
 export interface UnfreezeResult {
@@ -268,6 +308,8 @@ export async function unfreezeMembership(
       where: { id: freeze.membershipId },
       data: { endDate: revertedEndDate },
     });
+
+    if (unusedDays > 0) await shiftLaterMemberships(tx, freeze.membership, originalEndDate, revertedEndDate);
 
     // Write audit log
     await writeAudit(tx, {

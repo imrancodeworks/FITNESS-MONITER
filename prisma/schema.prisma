@@ -229,6 +229,10 @@ model User {
   amenityUsageLogsRecorded      AmenityUsageLog[]
   expensesRecorded              GymExpense[]
 
+  payType   String    @default("MONTHLY")
+  dailyRate Float     @default(0)
+  joinedOn  DateTime?
+  leftOn    DateTime?
   @@index([gymId, isActive])
 }
 
@@ -285,6 +289,7 @@ model Member {
   /// When true, check-ins are valid at every branch of the same organization.
   isRoamingAllowed Boolean @default(false)
 
+  @@unique([id, gymId])
   @@unique([gymId, memberId])
   @@unique([gymId, biometricId])
   @@unique([gymId, accessCardNo])
@@ -312,6 +317,7 @@ model MembershipPlan {
 
   memberships Membership[]
 
+  @@unique([id, gymId])
   @@index([gymId, isActive])
 }
 
@@ -341,6 +347,8 @@ model Membership {
   /// same renewal / registration can never create a second membership.
   idempotencyKey String?
 
+  carriedDays Int @default(0)
+  @@unique([id, gymId])
   @@unique([gymId, idempotencyKey])
   @@index([gymId, endDate])
   @@index([gymId, memberId, endDate])
@@ -768,6 +776,11 @@ model Trainer {
   ptLogs     PTSessionLog[]
   user       User?
 
+  payType   String    @default("MONTHLY")
+  dailyRate Float     @default(0)
+  joinedOn  DateTime?
+  leftOn    DateTime?
+  @@unique([id, gymId])
   @@index([gymId, isActive])
 }
 
@@ -915,6 +928,7 @@ model CashDrawerClose {
   idempotencyKey String
   closedAt       DateTime @default(now())
 
+  cashPaidOut Float @default(0)
   @@unique([gymId, idempotencyKey])
   @@index([gymId, closedAt])
   @@index([gymId, shiftDateIst])
@@ -1136,6 +1150,7 @@ model PayrollPayment {
   paidById    String
   paidAt      DateTime           @default(now())
 
+  daysPaid Int?
   @@unique([gymId, month, payeeType, payeeId])
 }
 

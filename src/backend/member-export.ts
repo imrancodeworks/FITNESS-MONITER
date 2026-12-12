@@ -1,3 +1,5 @@
+import { istEndOfDay, istStartOfDay } from "@/shared/ist-date";
+import { membershipBalance } from "@/shared/payments";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "@/backend/prisma";
 import { writeAudit } from "@/backend/audit";
@@ -19,16 +21,18 @@ export async function getMemberExportBatch(gymId: string, lastId?: string, today
     ...(lastId ? { cursor: { id: lastId }, skip: 1 } : {}),
     orderBy: { id: "asc" }, take: Math.max(1, Math.min(take, MEMBER_EXPORT_BATCH_SIZE)),
     select: { id: true, memberId: true, fullName: true, phoneNumber: true, memberships: {
-      where: { startDate: { lte: today }, endDate: { gte: today } }, orderBy: { endDate: "desc" }, take: 1,
-      select: { endDate: true, fee: true, admissionFee: true, discount: true, allocations: { where: { payment: { isReversed: false } }, select: { amount: true } } },
+      orderBy: { endDate: "desc" }, take: 60,
+      select: { startDate: true, endDate: true, fee: true, admissionFee: true, discount: true, allocations: { where: { payment: { isReversed: false } }, select: { amount: true } } },
     } },
   });
 }
 
 export function memberExportLine(member: Awaited<ReturnType<typeof getMemberExportBatch>>[number]): string {
-  const active = member.memberships[0];
-  const balance = active ? active.fee + (active.admissionFee ?? 0) - (active.discount ?? 0) - active.allocations.reduce((sum, allocation) => sum + allocation.amount, 0) : 0;
-  return [member.memberId, member.fullName, member.phoneNumber, active ? formatIst(active.endDate, "yyyy-MM-dd") : "", Math.max(0, balance).toFixed(2)].map(memberCsvCell).join(",");
+  const today = new Date();
+  const active = member.memberships.find((m) => istStartOfDay(m.startDate) <= today && today <= istEndOfDay(m.endDate));
+  // Everything still owed, including older plans, so the download agrees with the Unpaid screens.
+  const balance = member.memberships.reduce((sum, m) => sum + Math.max(0, membershipBalance(m).balance), 0);
+  return [member.memberId, member.fullName, member.phoneNumber, active ? formatIst(active.endDate, "yyyy-MM-dd") : "", balance.toFixed(2)].map(memberCsvCell).join(",");
 }
 
 export async function recordMemberExportAudit(db: Db, gymId: string, actor: { userId: string; role: string }) {

@@ -1,9 +1,8 @@
-import { istDayDiff, formatIst, istStartOfDay } from "@/shared/ist-date";
+import { istDayDiff, formatIst, istStartOfDay, istAddDays } from "@/shared/ist-date";
 import { requirePageCapability } from "@/backend/auth-guard";
 import { expiryWarningDaysFor } from "@/backend/gym-settings";
 import { getCurrentGym } from "@/backend/gym";
 import { prisma } from "@/backend/prisma";
-import { addDays } from "date-fns";
 import Link from "next/link";
 import { AlertTriangle, ChevronLeft, ChevronRight, Eye, RefreshCw } from "lucide-react";
 import { connection } from "next/server";
@@ -58,7 +57,7 @@ export default async function ExpiringSoonPage({ searchParams }: PageProps<"/exp
   const warningDays = await expiryWarningDaysFor(gym.id);
   // End dates are midnight IST of the last valid day, so compare days, not clock times.
   const today = istStartOfDay(now);
-  const warningDate = addDays(today, warningDays);
+  const warningDate = istAddDays(today, warningDays);
 
   const where = {
     gymId: gym.id,

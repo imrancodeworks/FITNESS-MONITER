@@ -1,6 +1,7 @@
 import { formatIst } from "@/shared/ist-date";
 import { requirePageCapability } from "@/backend/auth-guard";
 import { getCurrentGym } from "@/backend/gym";
+import { getGymSetting } from "@/backend/gym-settings";
 import { prisma } from "@/backend/prisma";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -30,7 +31,7 @@ export default async function RenewMembershipPage({ searchParams }: { searchPara
     where: { id: memberId, gymId: gym.id },
     include: {
       memberships: {
-        orderBy: { startDate: 'desc' },
+        orderBy: { endDate: 'desc' },
         take: 1,
         include: { plan: true }
       }
@@ -77,7 +78,7 @@ export default async function RenewMembershipPage({ searchParams }: { searchPara
             Renewing with the member&apos;s UPI payment, UTR <span className="font-mono font-semibold">{claim.utr}</span>. Confirm it appears in your UPI/bank statement before saving.
           </p>
         )}
-        <RenewMembershipForm member={member} plans={plans} claim={claim ?? undefined} />
+        <RenewMembershipForm member={member} plans={plans} claim={claim ?? undefined} carryOver={(await getGymSetting(gym.id, "carryOverUnusedDays")) === "true"} />
       </div>
     </div>
   );

@@ -65,6 +65,10 @@ function AddTrainerForm({ onDone, defaultCommission }: { onDone: () => void; def
           <input name="baseMonthlySalary" type="number" min={0} step={500} defaultValue={0} className={input} />
         </label>
         <label className="space-y-1">
+          <span className="text-xs font-medium text-slate-400">Joining date (empty = today)</span>
+          <input name="joinedOn" type="date" className={input} />
+        </label>
+        <label className="space-y-1">
           <span className="text-xs font-medium text-slate-400">PT commission (%)</span>
           <input name="ptCommissionPercent" type="number" min={0} max={100} step={0.5} defaultValue={defaultCommission} className={input} />
         </label>

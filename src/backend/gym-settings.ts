@@ -51,6 +51,7 @@ export const SETTING_KEYS = [
   "googleReviewUrl",
   "instagramBusinessAccountId",
   "instagramAccessToken",
+  "carryOverUnusedDays",
 ] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 

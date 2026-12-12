@@ -1,11 +1,12 @@
-import { formatIst } from "@/shared/ist-date";
+import { formatIst, istToday } from "@/shared/ist-date";
 import { requirePageCapability } from "@/backend/auth-guard";
 import { prisma } from "@/backend/prisma";
 import Link from "next/link";
 import { CompletionBanner } from "@/frontend/components/ui/Confirm";
 import { notFound } from "next/navigation";
 import { User, Calendar, CreditCard, Clock, CheckCircle2, AlertCircle, Fingerprint, ShieldAlert } from "lucide-react";
-import { VERIFIED_STATUS_LABELS, evaluateAccess } from "@/shared/access";
+import CancelMembershipForm from "@/frontend/components/member/CancelMembershipForm";
+import { VERIFIED_STATUS_LABELS, evaluateAccess, pickCurrentMembership } from "@/shared/access";
 import MemberAccessForm from "@/frontend/components/attendance/MemberAccessForm";
 import WhatsAppButton from "@/frontend/components/WhatsAppButton";
 import { waMeLink } from "@/shared/messages";
@@ -115,8 +116,9 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
     }
   }
 
-  const currentMembership = member.memberships[0];
-  const membershipHistory = member.memberships.slice(1);
+  const currentMembership = pickCurrentMembership(member.memberships);
+  const membershipHistory = member.memberships.filter((m) => m.id !== currentMembership?.id);
+  const today = istToday();
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
@@ -264,6 +266,7 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
                     activeFreeze={currentMembership.freezes?.find((f) => f.status === "ACTIVE") ?? null}
                     canManage={can(ctx, "finance.view")}
                   />
+                  {can(ctx, "finance.view") && <CancelMembershipForm membershipId={currentMembership.id} />}
                 </div>
               );
             })() : (
@@ -360,7 +363,7 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
             <div className="rounded-xl border border-border bg-card overflow-hidden">
               <div className="bg-zinc-50/50 dark:bg-zinc-900/50 px-6 py-4 border-b border-border flex items-center gap-2">
                 <Clock className="h-5 w-5 text-zinc-500" />
-                <h3 className="font-semibold text-lg">Past Memberships</h3>
+                <h3 className="font-semibold text-lg">Other Plans</h3>
               </div>
               <div className="p-0 overflow-x-auto">
                 <table className="w-full text-sm text-left whitespace-nowrap">
@@ -369,14 +372,22 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
                       <th className="px-6 py-3 font-medium">Plan</th>
                       <th className="px-6 py-3 font-medium">Dates</th>
                       <th className="px-6 py-3 font-medium text-right">Fee</th>
+                      <th className="px-6 py-3 font-medium text-right">Balance</th>
+                      {can(ctx, "finance.view") && <th className="px-6 py-3"><span className="sr-only">Actions</span></th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
                     {membershipHistory.map(mh => (
                       <tr key={mh.id}>
-                        <td className="px-6 py-3">{mh.plan?.name || "Custom"}</td>
+                        <td className="px-6 py-3">{mh.plan?.name || "Custom"}{mh.startDate > today && <span className="ml-2 text-xs text-blue-400">Booked</span>}</td>
                         <td className="px-6 py-3 text-zinc-500">{formatIst(mh.startDate, 'dd MMM yy')} - {formatIst(mh.endDate, 'dd MMM yy')}</td>
                         <td className="px-6 py-3 text-right">₹{mh.fee}</td>
+                        <td className="px-6 py-3 text-right">
+                          {membershipBalance(mh).balance > 0.009 ? (
+                            <Link prefetch={false} href={`/payments/new?membershipId=${mh.id}`} className="text-amber-400 hover:underline">{formatINR(membershipBalance(mh).balance)}</Link>
+                          ) : "Paid"}
+                        </td>
+                        {can(ctx, "finance.view") && <td className="px-6 py-3"><CancelMembershipForm membershipId={mh.id} /></td>}
                       </tr>
                     ))}
                   </tbody>
