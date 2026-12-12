@@ -1,3 +1,4 @@
+import { inGymCompany } from "@/backend/tenancy/registry";
 import { NextRequest, NextResponse } from "next/server";
 import { readJsonRequest, WebAuthnAuthOptionsBody } from "@/backend/route-schemas";
 import { guardFeatureForApi } from "@/backend/feature-flags";
@@ -14,6 +15,7 @@ export async function POST(req: NextRequest) {
     const parsed = WebAuthnAuthOptionsBody.safeParse(body.value);
     if (!parsed.success) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
     const { gymId, memberId } = parsed.data;
+    return await inGymCompany(gymId, async () => {
     const lifecycle = await getGymSubscriptionLifecycle(gymId);
     if (lifecycle.status === "SUSPENDED" || lifecycle.status === "NOT_FOUND") {
       return NextResponse.json({ error: "SUBSCRIPTION_SUSPENDED" }, { status: 403, headers: { "Cache-Control": "no-store" } });
@@ -35,6 +37,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       options,
       challenge: options.challenge,
+    });
     });
   } catch (err) {
     return NextResponse.json(

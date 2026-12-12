@@ -1,5 +1,6 @@
 import type { PlanTier, Prisma, PrismaClient } from "@prisma/client";
-import { prisma } from "@/backend/prisma";
+import { controlDb, prisma } from "@/backend/prisma";
+import { companySchemasEnabled } from "@/backend/tenancy/context";
 import { hitRateLimit } from "@/backend/rate-limit";
 import { log } from "@/backend/logger";
 import { writePlatformAudit } from "@/backend/platform-audit";
@@ -65,7 +66,8 @@ function effectiveRule(tier: PlanTier, row: PlanRuleRow | null) {
 type Db = PrismaClient | Prisma.TransactionClient;
 
 async function load(db: Db = prisma): Promise<void> {
-  const rows = await db.platformPlanRule.findMany();
+  // A company transaction only sees its own schema; the rules live in the shared one.
+  const rows = await (companySchemasEnabled() ? controlDb : db).platformPlanRule.findMany();
   const byTier = new Map(rows.map((row) => [row.planTier, row]));
   for (const tier of PLAN_TIERS) {
     const row = byTier.get(tier);

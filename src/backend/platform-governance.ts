@@ -1,12 +1,15 @@
 import { randomBytes } from "node:crypto";
 import { resetRateLimit } from "@/backend/rate-limit";
 import bcrypt from "bcryptjs";
-import type { PlanTier, Prisma, PrismaClient } from "@prisma/client";
+import { Prisma, type PlanTier, type PrismaClient } from "@prisma/client";
 import { defaultFeatureSettings, isFeatureFlag, PLAN_CATALOG, resolveEntitledFeatures, type FeatureFlag } from "@/shared/plan-catalog";
 import { provisionTenantInTransaction, type TenantTier } from "@/backend/tenant-provisioning";
 import { istAddDays, istEndOfDay, istStartOfDay, parseIstDay } from "@/shared/ist-date";
 import { getGymSubscriptionState } from "@/backend/entitlements";
-import { prisma } from "@/backend/prisma";
+import { controlDb as prisma, prisma as gymDb } from "@/backend/prisma";
+import { companySchemasEnabled, runInCompany } from "@/backend/tenancy/context";
+import { acrossCompanies, claimCompanySchema, inGymCompany, locate, releaseCompanySchema } from "@/backend/tenancy/registry";
+import { claimLoginEmail } from "@/backend/tenancy/directory";
 import { sanitizeAuditJson } from "@/backend/audit-viewer";
 import { writePlatformAudit, type PlatformAuditEntry } from "@/backend/platform-audit";
 import { lockTenantQuotaChanges } from "@/backend/entitlements";
@@ -15,7 +18,32 @@ import { ensurePlanRules } from "@/backend/plan-rules";
 type Db = PrismaClient | Prisma.TransactionClient;
 const PAGE_SIZE = 50;
 function transaction<T>(db: Db, callback: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
-  return db === prisma ? prisma.$transaction(callback) : callback(db as Prisma.TransactionClient);
+  return "$transaction" in db ? (db as PrismaClient).$transaction(callback) : callback(db);
+}
+
+interface GymRow {
+  id: string; name: string; slug: string | null; email: string | null; planTier: PlanTier; subscriptionStatus: "TRIAL" | "ACTIVE" | "GRACE" | "SUSPENDED";
+  subscriptionEndsAt: Date | null; maxActiveMembers: number; maxStaffUsers: number; organizationId: string | null;
+}
+
+/** Every customer gym, wherever its tables are (TENANT_SCHEMAS). */
+export function allCompanyGyms(): Promise<GymRow[]> {
+  return acrossCompanies<GymRow>((from) => Prisma.sql`
+    SELECT "id", "name", "slug", "email", "planTier"::text AS "planTier", "subscriptionStatus"::text AS "subscriptionStatus",
+      "subscriptionEndsAt", "maxActiveMembers", "maxStaffUsers", "organizationId" FROM ${from("Gym")} g WHERE NOT "isDemo"
+      AND NOT ("id" = 'default-gym' AND NOT EXISTS (SELECT 1 FROM ${from("User")} u WHERE u."gymId" = g."id"))`);
+}
+
+function overviewOf(gyms: GymRow[], starts: Date, expiringLimit: Date) {
+  const count = (status: GymRow["subscriptionStatus"]) => gyms.filter((g) => g.subscriptionStatus === status).length;
+  const expiring = gyms.filter((g) => (g.subscriptionStatus === "ACTIVE" || g.subscriptionStatus === "TRIAL") && !!g.subscriptionEndsAt && g.subscriptionEndsAt >= starts && g.subscriptionEndsAt <= expiringLimit)
+    .sort((a, b) => a.subscriptionEndsAt!.getTime() - b.subscriptionEndsAt!.getTime());
+  return {
+    totalGyms: gyms.length, active: count("ACTIVE"), trial: count("TRIAL"), grace: count("GRACE"), suspended: count("SUSPENDED"),
+    expiringSevenDays: expiring.length,
+    monthlyRecurringRevenue: gyms.filter((g) => g.subscriptionStatus === "ACTIVE").reduce((total, g) => total + PLAN_CATALOG[g.planTier].monthlyInr, 0),
+    expiringSoon: expiring.slice(0, 20).map((g) => ({ id: g.id, name: g.name, slug: g.slug, planTier: g.planTier, subscriptionStatus: g.subscriptionStatus, subscriptionEndsAt: g.subscriptionEndsAt })),
+  };
 }
 
 export async function getPlatformOverview(now = new Date(), db: Db = prisma) {
@@ -23,6 +51,7 @@ export async function getPlatformOverview(now = new Date(), db: Db = prisma) {
   const priceStarter = PLAN_CATALOG.STARTER.monthlyInr, priceGrowth = PLAN_CATALOG.GROWTH_PRO.monthlyInr, priceEnterprise = PLAN_CATALOG.ENTERPRISE.monthlyInr;
   const starts = istStartOfDay(now);
   const expiringLimit = istEndOfDay(istAddDays(starts, 7));
+  if (companySchemasEnabled() && db === prisma) return overviewOf(await allCompanyGyms(), starts, expiringLimit);
   const [rows, expiringSoon] = await Promise.all([
     db.$queryRaw<{ totalGyms: bigint; active: bigint; trial: bigint; grace: bigint; suspended: bigint; expiringSevenDays: bigint; monthlyRecurringRevenue: bigint }[]>`
       SELECT COUNT(*) FILTER (WHERE NOT "isDemo") AS "totalGyms",
@@ -46,6 +75,15 @@ export async function listPlatformGyms(input: { q?: string; planTier?: PlanTier;
   const page = Math.max(1, Math.floor(input.page ?? 1));
   const where: Prisma.GymWhereInput = { isDemo: false };
   const q = input.q?.trim().slice(0, 80);
+  if (companySchemasEnabled()) {
+    const needle = q?.toLowerCase();
+    const matches = (await allCompanyGyms())
+      .filter((g) => !needle || g.name.toLowerCase().includes(needle) || !!g.slug?.startsWith(needle) || !!g.email?.startsWith(needle))
+      .filter((g) => !input.planTier || g.planTier === input.planTier)
+      .filter((g) => !["TRIAL", "ACTIVE", "GRACE", "SUSPENDED"].includes(input.subscriptionStatus ?? "") || g.subscriptionStatus === input.subscriptionStatus)
+      .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+    return { gyms: matches.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: matches.length, page, pageSize: PAGE_SIZE, totalPages: Math.max(1, Math.ceil(matches.length / PAGE_SIZE)) };
+  }
   // Case-insensitive: operators type "gold" for "Gold's Gym". Slugs are stored lower-case (prefix index).
   if (q) where.OR = [{ name: { contains: q, mode: "insensitive" } }, { slug: { startsWith: q.toLowerCase() } }, { email: { startsWith: q.toLowerCase() } }];
   if (input.planTier) where.planTier = input.planTier;
@@ -58,17 +96,21 @@ export async function listPlatformGyms(input: { q?: string; planTier?: PlanTier;
 }
 
 export async function getPlatformGymDetail(gymId: string) {
-  const gym = await prisma.gym.findUnique({ where: { id: gymId }, select: { id: true, name: true, slug: true, email: true, planTier: true, subscriptionStatus: true, subscriptionStartsAt: true, subscriptionEndsAt: true, graceEndsAt: true, maxActiveMembers: true, maxStaffUsers: true, featureOverridesJson: true, billingNotes: true, lastRenewedAt: true, isDemo: true, branchCode: true, organization: { select: { id: true, name: true } } } });
+  return inGymCompany(gymId, () => gymDetail(gymId));
+}
+
+async function gymDetail(gymId: string) {
+  const gym = await gymDb.gym.findUnique({ where: { id: gymId }, select: { id: true, name: true, slug: true, email: true, planTier: true, subscriptionStatus: true, subscriptionStartsAt: true, subscriptionEndsAt: true, graceEndsAt: true, maxActiveMembers: true, maxStaffUsers: true, featureOverridesJson: true, billingNotes: true, lastRenewedAt: true, isDemo: true, branchCode: true, organization: { select: { id: true, name: true } } } });
   if (!gym) return null;
   const [activeMembers, activeStaff, liveState] = await Promise.all([
-    prisma.member.count({ where: { gymId, isArchived: false } }),
-    prisma.user.count({ where: { gymId, isActive: true, role: { in: ["BRANCH_MANAGER", "FRONT_DESK", "TRAINER"] } } }),
+    gymDb.member.count({ where: { gymId, isArchived: false } }),
+    gymDb.user.count({ where: { gymId, isActive: true, role: { in: ["BRANCH_MANAGER", "FRONT_DESK", "TRAINER"] } } }),
     getGymSubscriptionState(gymId),
   ]);
   return { ...gym, activeMembers, activeStaff, liveState };
 }
 
-export async function createPlatformGym(input: { name: string; slug: string; ownerEmail: string; ownerName: string; password: string; planTier: PlanTier; status: "TRIAL" | "ACTIVE"; endsOn: string }, admin: { id: string; email: string }, ip: string | null, db: Db = prisma) {
+export async function createPlatformGym(input: { name: string; slug: string; ownerEmail: string; ownerName: string; password: string; planTier: PlanTier; status: "TRIAL" | "ACTIVE"; endsOn: string }, admin: { id: string; email: string }, ip: string | null, db: Db = prisma): Promise<{ id: string; name: string; slug: string | null }> {
   const endDay = parseIstDay(input.endsOn);
   if (!endDay) throw new Error("Choose a valid expiry date in IST.");
   const startsAt = istStartOfDay(new Date());
@@ -77,6 +119,7 @@ export async function createPlatformGym(input: { name: string; slug: string; own
   const tier = input.planTier === "GROWTH_PRO" ? "pro" : input.planTier.toLowerCase() as TenantTier;
   const passwordHash = await bcrypt.hash(input.password, 12);
   await ensurePlanRules();
+  if (companySchemasEnabled() && db === prisma) return createInOwnSchema(input, admin, ip);
   return transaction(db, async (tx) => {
     const duplicate = await tx.gym.findUnique({ where: { slug: input.slug }, select: { id: true } });
     const duplicateEmail = await tx.user.findUnique({ where: { email: input.ownerEmail.toLowerCase() }, select: { id: true } });
@@ -86,6 +129,23 @@ export async function createPlatformGym(input: { name: string; slug: string; own
     await writePlatformAudit(tx, { adminId: admin.id, actorEmail: admin.email, action: "PLATFORM_GYM_CREATED", targetGymId: gym.id, ipAddress: ip, afterJson: { planTier: gym.planTier, subscriptionStatus: gym.subscriptionStatus, subscriptionEndsAt: gym.subscriptionEndsAt } });
     return { id: gym.id, name: gym.name, slug: gym.slug };
   });
+}
+
+/** A new company gets its own tables. Slug and owner email stay unique across all of them. */
+async function createInOwnSchema(input: Parameters<typeof createPlatformGym>[0], admin: { id: string; email: string }, ip: string | null): Promise<{ id: string; name: string; slug: string | null }> {
+  const email = input.ownerEmail.toLowerCase();
+  const taken = (await locate("Gym", "slug", input.slug)) || (await prisma.gym.findUnique({ where: { slug: input.slug }, select: { id: true } }));
+  if (taken) throw new Error("Gym slug or manager email is already in use.");
+  const schema = await claimCompanySchema();
+  let releaseEmail: (() => Promise<void>) | null = null;
+  try {
+    releaseEmail = await claimLoginEmail(email, schema).catch(() => { throw new Error("Gym slug or manager email is already in use."); });
+    return await runInCompany(schema, () => createPlatformGym(input, admin, ip, gymDb));
+  } catch (err) {
+    await releaseEmail?.();
+    await releaseCompanySchema(schema);
+    throw err;
+  }
 }
 
 function validOverrides(value: Prisma.JsonValue): Partial<Record<FeatureFlag, boolean>> {
@@ -117,11 +177,15 @@ async function resetGymAdminPassword(gymId: string, email: string, admin: { id: 
   return { tempPassword };
 }
 
-export async function mutatePlatformGym(input: { gymId: string; action: "extend"; days: 30 | 90 | 365 } | { gymId: string; action: "extend-custom"; endsOn: string } | { gymId: string; action: "tier"; planTier: PlanTier } | { gymId: string; action: "suspend" | "reactivate"; reason: string } | { gymId: string; action: "limits"; maxActiveMembers: number; maxStaffUsers: number; note?: string } | { gymId: string; action: "override"; featureKey: string; enabled: boolean | null } | { gymId: string; action: "reset-password"; email: string }, admin: { id: string; email: string }, ip: string | null, db: Db = prisma) {
+export async function mutatePlatformGym(input: { gymId: string; action: "extend"; days: 30 | 90 | 365 } | { gymId: string; action: "extend-custom"; endsOn: string } | { gymId: string; action: "tier"; planTier: PlanTier } | { gymId: string; action: "suspend" | "reactivate"; reason: string } | { gymId: string; action: "limits"; maxActiveMembers: number; maxStaffUsers: number; note?: string } | { gymId: string; action: "override"; featureKey: string; enabled: boolean | null } | { gymId: string; action: "reset-password"; email: string }, admin: { id: string; email: string }, ip: string | null, db: Db = prisma): Promise<unknown> {
   if ((input.action === "suspend" || input.action === "reactivate") && input.reason.trim().length < 4) throw new Error("A reason of at least 4 characters is required.");
   if (input.action === "extend" && ![30, 90, 365].includes(input.days)) throw new Error("Choose a supported extension period.");
   if (input.action === "tier" && !["STARTER", "GROWTH_PRO", "ENTERPRISE"].includes(input.planTier)) throw new Error("Choose a supported plan tier.");
   await ensurePlanRules();
+  if (companySchemasEnabled() && db === prisma) {
+    const schema = await locate("Gym", "id", input.gymId);
+    if (schema) return runInCompany(schema, () => mutatePlatformGym(input, admin, ip, gymDb));
+  }
   if (input.action === "reset-password") return resetGymAdminPassword(input.gymId, input.email, admin, ip, db);
   return transaction(db, async (tx) => {
     const current = await tx.gym.findUnique({ where: { id: input.gymId }, select: { id: true, name: true, planTier: true, subscriptionStatus: true, subscriptionStartsAt: true, subscriptionEndsAt: true, graceEndsAt: true, maxActiveMembers: true, maxStaffUsers: true, featureOverridesJson: true, billingNotes: true } });

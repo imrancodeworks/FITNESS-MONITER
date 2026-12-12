@@ -8,6 +8,8 @@ import { homePathFor } from "@/shared/permissions";
 import { SubmitButton } from "@/frontend/components/SubmitButton";
 import { headers } from "next/headers";
 import { clientIp } from "@/backend/client-ip";
+import { runInCompany } from "@/backend/tenancy/context";
+import { companyForEmail } from "@/backend/tenancy/directory";
 import { hitRateLimit, isRateLimited, resetRateLimit } from "@/backend/rate-limit";
 
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
@@ -47,20 +49,23 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       } else if (ip && (await hitRateLimit(`login:ip:${ip}`, LOGIN_MAX_PER_IP, LOGIN_WINDOW_MS)).limited) {
         outcome = { kind: "error", code: "TooManyAttempts" };
       } else {
+        // Every query from here on goes to the company this email belongs to.
+        outcome = await runInCompany(await companyForEmail(email), async (): Promise<typeof outcome> => {
         const user = await prisma.user.findUnique({ where: { email } });
         // Always run bcrypt so response time does not reveal whether the email exists.
         const passwordMatch = await bcrypt.compare(password, user?.password ?? DUMMY_BCRYPT_HASH);
         if (!user || !passwordMatch) {
           await hitRateLimit(emailKey, LOGIN_MAX_FAILURES, LOGIN_WINDOW_MS);
-          outcome = { kind: "error", code: "InvalidCredentials" };
+          return { kind: "error", code: "InvalidCredentials" };
         } else if (!user.isActive) {
-          outcome = { kind: "error", code: "AccountDisabled" };
+          return { kind: "error", code: "AccountDisabled" };
         } else {
           await resetRateLimit(emailKey);
           await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
           await createSession(user.id, user.role, user.sessionVersion);
-          outcome = { kind: "ok", home: user.mustChangePassword ? "/account/password" : homePathFor(user.role) };
+          return { kind: "ok", home: user.mustChangePassword ? "/account/password" : homePathFor(user.role) };
         }
+        });
       }
     } catch (e: unknown) {
       // Never swallow silently: this is what made the old "Login 500" undiagnosable.

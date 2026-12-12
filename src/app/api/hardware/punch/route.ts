@@ -76,8 +76,9 @@ export async function POST(req: NextRequest) {
     const summary: Record<string, number> = {};
     for (const r of results) summary[r.outcome] = (summary[r.outcome] ?? 0) + 1;
     return NextResponse.json(
-      { ok: true, device: lookup.device.serialNumber, summary, results, invalid },
-      { headers: { "Cache-Control": "no-store" } },
+      // A punch that failed must not be taken as delivered: 503 makes the bridge resend (safe, punches are idempotent).
+      { ok: !summary.ERROR, device: lookup.device.serialNumber, summary, results, invalid },
+      { status: summary.ERROR ? 503 : 200, headers: { "Cache-Control": "no-store" } },
     );
   } catch (err) {
     log.error("api.hardware.punch", "failed", err);

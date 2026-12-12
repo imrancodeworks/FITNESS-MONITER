@@ -9,6 +9,8 @@ import { hitRateLimit } from "@/backend/rate-limit";
 import { log } from "@/backend/logger";
 import { isFeatureEnabled } from "@/backend/feature-flags";
 import { prisma } from "@/backend/prisma";
+import { runInCompany } from "@/backend/tenancy/context";
+import { locate } from "@/backend/tenancy/registry";
 import {
   createMemberSession,
   destroyMemberSession,
@@ -46,7 +48,7 @@ export async function requestMemberOtp(_prev: MemberLoginState, fd: FormData): P
   const info = "If this number is registered with your gym, a 6-digit code is on its way on WhatsApp.";
   const members = await membersByPhone(phone.national);
   if (members.length) {
-    const enabled = await isFeatureEnabled(members[0]!.gymId, "member_app_otp");
+    const enabled = await runInCompany(members[0]!.company, () => isFeatureEnabled(members[0]!.gymId, "member_app_otp"));
     if (!enabled) return { step: "phone", error: "Member portal is not enabled for your gym." };
     const issued = await issueOtp(phone.national);
     if (!issued.ok) return { step: "code", phone: phone.national, error: "Too many codes requested. Wait 15 minutes, then try again." };
@@ -69,7 +71,7 @@ export async function verifyMemberOtp(_prev: MemberLoginState, fd: FormData): Pr
   const allMembers = await membersByPhone(phone);
   const members = [];
   for (const m of allMembers) {
-    if (await isFeatureEnabled(m.gymId, "member_app_otp")) {
+    if (await runInCompany(m.company, () => isFeatureEnabled(m.gymId, "member_app_otp"))) {
       members.push(m);
     }
   }
@@ -98,10 +100,11 @@ export async function verifyMemberOtp(_prev: MemberLoginState, fd: FormData): Pr
 export async function pickMemberAccount(token: string): Promise<void> {
   const memberId = verifyAccountPick(token);
   if (!memberId) redirect("/m/login?expired=1");
-  const member = await prisma.member.findUnique({ where: { id: memberId }, select: { gymId: true } });
-  if (!member || !(await isFeatureEnabled(member.gymId, "member_app_otp"))) {
-    redirect("/m/login?expired=1");
-  }
+  const allowed = await runInCompany(await locate("Member", "id", memberId), async () => {
+    const member = await prisma.member.findUnique({ where: { id: memberId }, select: { gymId: true } });
+    return !!member && (await isFeatureEnabled(member.gymId, "member_app_otp"));
+  });
+  if (!allowed) redirect("/m/login?expired=1");
   await createMemberSession(memberId);
   redirect("/m");
 }

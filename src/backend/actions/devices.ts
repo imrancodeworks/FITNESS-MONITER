@@ -3,6 +3,9 @@
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { controlDb } from "@/backend/prisma";
+import { companySchemasEnabled } from "@/backend/tenancy/context";
+import { locate } from "@/backend/tenancy/registry";
 import { prisma } from "@/backend/prisma";
 import { requireCapability } from "@/backend/auth-guard";
 import { getCurrentGym } from "@/backend/gym";
@@ -42,6 +45,11 @@ export async function addDevice(_prev: FormState, fd: FormData): Promise<FormSta
     ipAddress: text(fd, "ipAddress"),
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid device details" };
+
+  // Devices identify themselves by serial number alone, so it must be unique across companies.
+  if (companySchemasEnabled() && ((await locate("BiometricDevice", "serialNumber", parsed.data.serialNumber)) || (await controlDb.biometricDevice.findUnique({ where: { serialNumber: parsed.data.serialNumber }, select: { id: true } })))) {
+    return { error: "A device with this serial number is already registered." };
+  }
 
   try {
     await prisma.biometricDevice.create({

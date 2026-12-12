@@ -3,6 +3,7 @@ import { resetRateLimit } from "@/backend/rate-limit";
 import { log } from "@/backend/logger";
 
 import { randomInt } from "node:crypto";
+import { claimLoginEmail } from "@/backend/tenancy/directory";
 import bcrypt from "bcryptjs";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
@@ -169,15 +170,16 @@ export async function createStaff(_prev: StaffFormState, fd: FormData): Promise<
 
     const password = tempPassword();
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
-    const user = await prisma.$transaction(async (tx) => {
+    const release = await claimLoginEmail(email).catch(() => null);
+    if (!release) return { error: "That email is already in use." };
+    await prisma.$transaction(async (tx) => {
       await assertStaffChangeWithinQuota(tx, { gymId: gym.id, role, willBeActive: true });
       const created = await tx.user.create({
         data: { name, email, role, gymId: gym.id, organizationId: gym.organizationId, trainerId: role === "TRAINER" && trainerId ? trainerId : null, password: passwordHash, mustChangePassword: true },
         select: { id: true },
       });
       await writeAudit(tx, { gymId: gym.id, action: "STAFF_CREATED", actor: { userId: ctx.userId, role: ctx.role }, entity: "User", entityId: created.id, details: { staffId: created.id, email, role, gymId: gym.id } });
-      return created;
-    });
+    }).catch(async (err) => { await release(); throw err; });
     revalidateStaff();
     return { ok: true, message: `${name} can now sign in.`, tempPassword: password, email };
   } catch (err) {

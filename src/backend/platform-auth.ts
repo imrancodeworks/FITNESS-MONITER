@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { decryptSecret } from "@/backend/crypto";
 import { clientIp } from "@/backend/client-ip";
-import { prisma } from "@/backend/prisma";
+import { controlDb as prisma } from "@/backend/prisma";
 import { verifyTotp } from "@/backend/totp";
 import { ensurePlanRules } from "@/backend/plan-rules";
 import type { AuthenticationResponseJSON } from "@simplewebauthn/server";

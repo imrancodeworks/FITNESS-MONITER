@@ -38,6 +38,14 @@ const SELF_AUTHENTICATED_PREFIXES = [
   '/icons/',
 ];
 
+/** Tells the server which page or route is being served (used to pick the company). Overwrites anything a client sent. */
+function pass(request: NextRequest) {
+  const forwarded = new Headers(request.headers);
+  forwarded.set('x-app-pathname', request.nextUrl.pathname);
+  forwarded.set('x-app-search', request.nextUrl.search);
+  return NextResponse.next({ request: { headers: forwarded } });
+}
+
 function isSelfAuthenticated(pathname: string): boolean {
   return SELF_AUTHENTICATED_PREFIXES.some((p) =>
     p.endsWith('/') ? pathname.startsWith(p) : pathname === p || pathname.startsWith(`${p}/`) || pathname.startsWith(`${p}.`),
@@ -51,7 +59,7 @@ export default async function proxy(request: NextRequest) {
       return new NextResponse('Not Found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
     }
     const isLoginRoute = pathname === '/super-admin/login' || pathname === '/super-admin/api/login' || pathname === '/super-admin/api/login/options';
-    if (isLoginRoute) return NextResponse.next();
+    if (isLoginRoute) return pass(request);
 
     // Only the isolated platform cookie is considered here. Gym cookies are not
     // parsed or accepted anywhere under this URL space.
@@ -63,13 +71,11 @@ export default async function proxy(request: NextRequest) {
       }
       return NextResponse.redirect(new URL('/super-admin/login', request.url));
     }
-    return NextResponse.next();
+    return pass(request);
   }
 
   if (isSelfAuthenticated(request.nextUrl.pathname)) {
-    const forwarded = new Headers(request.headers);
-    forwarded.set('x-app-pathname', pathname);
-    return NextResponse.next({ request: { headers: forwarded } });
+    return pass(request);
   }
 
   const sessionCookie = request.cookies.get(SESSION_COOKIE)?.value;
@@ -98,9 +104,7 @@ export default async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL('/', request.url));
   }
 
-  const forwarded = new Headers(request.headers);
-  forwarded.set('x-app-pathname', pathname);
-  return NextResponse.next({ request: { headers: forwarded } });
+  return pass(request);
 }
 
 export const config = {

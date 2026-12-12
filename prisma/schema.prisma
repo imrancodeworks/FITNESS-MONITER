@@ -1138,3 +1138,20 @@ model PayrollPayment {
 
   @@unique([gymId, month, payeeType, payeeId])
 }
+
+/// Shared schema only: which company schema a login email belongs to (TENANT_SCHEMAS).
+model CompanyLogin {
+  email         String   @id
+  companySchema String
+  createdAt     DateTime @default(now())
+
+  @@index([companySchema])
+}
+
+/// Shared schema only: the company schemas (TENANT_SCHEMAS).
+model Company {
+  schema    String    @id
+  claimedAt DateTime?
+  retiredAt DateTime?
+  createdAt DateTime  @default(now())
+}

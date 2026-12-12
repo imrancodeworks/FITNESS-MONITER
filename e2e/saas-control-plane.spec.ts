@@ -45,7 +45,10 @@ test("platform provisions, upgrades, suspends and reactivates a Starter tenant",
     await page.getByRole("alertdialog").getByRole("button", { name: "OK" }).click();
     await page.waitForURL(/\/super-admin\/gyms\//);
     const detailPath = new URL(page.url()).pathname;
-    const gym = await db.gym.findUniqueOrThrow({ where: { slug }, select: { id: true } });
+    // With TENANT_SCHEMAS the new gym lives in its own schema, named by the manager's login.
+    const company = process.env.TENANT_SCHEMAS === "1" ? (await db.companyLogin.findUniqueOrThrow({ where: { email: managerEmail } })).companySchema : "public";
+    const [gym] = await db.$queryRawUnsafe<{ id: string }[]>(`SELECT id FROM "${company}"."Gym" WHERE slug = $1`, slug);
+    if (!gym) throw new Error("The new gym was not found.");
     gymId = gym.id;
 
     managerContext = await browser.newContext({ viewport: testInfo.project.use.viewport as { width: number; height: number } });

@@ -1,3 +1,4 @@
+import { inGymCompany } from "@/backend/tenancy/registry";
 import { NextRequest, NextResponse } from "next/server";
 import { readJsonRequest, WebAuthnRegisterVerifyBody } from "@/backend/route-schemas";
 import { guardFeatureForApi } from "@/backend/feature-flags";
@@ -27,6 +28,7 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+    return await inGymCompany(gymId, async () => {
     const lifecycle = await getGymSubscriptionLifecycle(gymId);
     if (lifecycle.status === "SUSPENDED" || lifecycle.status === "NOT_FOUND") {
       return NextResponse.json({ error: "SUBSCRIPTION_SUSPENDED" }, { status: 403, headers: { "Cache-Control": "no-store" } });
@@ -57,6 +59,7 @@ export async function POST(req: NextRequest) {
     const result = await verifyAndSaveRegistration(gymId, memberId, challenge, response, deviceLabel);
 
     return NextResponse.json(result);
+    });
   } catch (err) {
     return NextResponse.json(
       { error: publicWebAuthnError(err, "Failed to register fingerprint.") },

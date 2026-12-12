@@ -11,7 +11,7 @@ import {
 } from "@simplewebauthn/server";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { platformAdminSecret, webauthnOrigin, webauthnRpId } from "@/backend/env";
-import { prisma } from "@/backend/prisma";
+import { controlDb as prisma } from "@/backend/prisma";
 
 /**
  * Super-Admin passkeys (WebAuthn). A passkey is a phishing-resistant second factor:

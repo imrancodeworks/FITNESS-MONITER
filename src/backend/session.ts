@@ -1,6 +1,7 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { EnvError, sessionSecret } from "@/backend/env";
+import { currentCompany, isCompanySchema } from "@/backend/tenancy/context";
 
 export const SESSION_COOKIE = "session";
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
@@ -19,6 +20,8 @@ export interface SessionPayload {
   sv: number;
   expires: string;
   isDemoPreview?: boolean;
+  /** Company schema the account lives in (TENANT_SCHEMAS); absent = shared schema. */
+  company?: string;
 }
 
 /** Sales-pitch preview: long enough for a full client meeting (was 30 min). */
@@ -72,12 +75,14 @@ export async function decrypt(input: string): Promise<SessionPayload> {
     sv: typeof payload.sv === "number" ? payload.sv : -1,
     expires: String(payload.expires ?? ""),
     ...(payload.isDemoPreview === true ? { isDemoPreview: true } : {}),
+    ...(isCompanySchema(payload.company) ? { company: payload.company } : {}),
   };
 }
 
 export async function createSession(userId: string, role: string, sessionVersion: number) {
   const expires = new Date(Date.now() + SESSION_TTL_MS);
-  const session = await encrypt({ userId, role, sv: sessionVersion, expires: expires.toISOString() });
+  const company = await currentCompany();
+  const session = await encrypt({ userId, role, sv: sessionVersion, expires: expires.toISOString(), ...(company ? { company } : {}) });
   (await cookies()).set(SESSION_COOKIE, session, sessionCookieOptions(expires));
 }
 

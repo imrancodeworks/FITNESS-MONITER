@@ -1,5 +1,5 @@
 import { log } from "@/backend/logger";
-import { prisma } from "@/backend/prisma";
+import { controlDb as prisma } from "@/backend/prisma";
 
 /**
  * Fixed-window rate limiter stored in PostgreSQL, so limits hold across

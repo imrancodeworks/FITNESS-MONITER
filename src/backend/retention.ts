@@ -111,7 +111,9 @@ export async function getMoneyLostSummary(gymId: string): Promise<MoneyLostSumma
       WHERE m."gymId" = ${gymId}
         AND mem."isArchived" = false
         AND m."endDate" >= ${today}
-        AND m."endDate" <= ${in7Days}`,
+        AND m."endDate" <= ${in7Days}
+        -- Someone who has already renewed past this window is not about to be lost.
+        AND NOT EXISTS (SELECT 1 FROM "Membership" later WHERE later."memberId" = m."memberId" AND later."endDate" > ${in7Days})`,
 
     // 3. Active members absent 3+ days
     prisma.$queryRaw<{ absentTotal: number; absentCount: number }[]>`

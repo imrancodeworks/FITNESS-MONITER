@@ -1,3 +1,4 @@
+import { inGymCompany } from "@/backend/tenancy/registry";
 import { NextRequest, NextResponse } from "next/server";
 import { readJsonRequest, WebAuthnAuthVerifyBody } from "@/backend/route-schemas";
 import { guardFeatureForApi } from "@/backend/feature-flags";
@@ -14,6 +15,7 @@ export async function POST(req: NextRequest) {
     const parsed = WebAuthnAuthVerifyBody.safeParse(body.value);
     if (!parsed.success) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
     const { gymId, challenge } = parsed.data;
+    return await inGymCompany(gymId, async () => {
     const response = parsed.data.response as unknown as Parameters<typeof verifyFingerprintCheckIn>[2];
     const lifecycle = await getGymSubscriptionLifecycle(gymId);
     if (lifecycle.status === "SUSPENDED" || lifecycle.status === "NOT_FOUND") {
@@ -36,6 +38,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       ...result,
+    });
     });
   } catch (err) {
     return NextResponse.json(

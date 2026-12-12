@@ -6,7 +6,7 @@
 // rate limits / idempotency keys live in PostgreSQL, so any worker can serve any request.
 const cluster = require("node:cluster");
 const path = require("node:path");
-const { workerCount, perWorkerDatabaseUrl } = require("../deploy/worker-env.cjs");
+const { workerCount, perWorkerDatabaseUrl, perWorkerCompanyConnections } = require("../deploy/worker-env.cjs");
 
 const SERVER = path.resolve(__dirname, "../.next/standalone/server.js");
 
@@ -17,7 +17,7 @@ if (cluster.isPrimary) {
   const perWorker = databaseUrl ? new URL(databaseUrl).searchParams.get("connection_limit") : "n/a";
   console.log(JSON.stringify({ level: "info", scope: "cluster", msg: "starting web workers", workers, connectionLimitPerWorker: perWorker, port: process.env.PORT }));
 
-  const env = { ...(databaseUrl ? { DATABASE_URL: databaseUrl } : {}), ...(directUrl ? { DIRECT_URL: directUrl } : {}) };
+  const env = { ...(databaseUrl ? { DATABASE_URL: databaseUrl } : {}), ...(directUrl ? { DIRECT_URL: directUrl } : {}), TENANT_CONNECTIONS_PER_WORKER: perWorkerCompanyConnections(workers) };
   let shuttingDown = false;
   const recentCrashes = [];
   const fork = () => cluster.fork(env);

@@ -210,16 +210,16 @@ export async function enqueueAccessCommands(
     group: locked ? groups.locked : groups.active,
   });
 
-  await prisma.$transaction([
+  await prisma.$transaction(async (tx) => {
     // Newer state supersedes anything still queued for this member.
-    prisma.deviceCommand.updateMany({
+    await tx.deviceCommand.updateMany({
       where: { memberId: member.id, deviceId: { in: devices.map((d) => d.id) }, status: { in: ["PENDING", "SENT"] } },
       data: { status: "CANCELLED", completedAt: new Date() },
-    }),
-    prisma.deviceCommand.createMany({
+    });
+    await tx.deviceCommand.createMany({
       data: devices.map((d) => ({ gymId: d.gymId, deviceId: d.id, memberId: member.id, command })),
-    }),
-  ]);
+    });
+  });
   return devices.length;
 }
 

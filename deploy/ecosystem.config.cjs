@@ -5,13 +5,13 @@
 // Workers: WEB_CONCURRENCY, else one per CPU (max 4). All workers share PORT; Nginx needs
 // no change. The PostgreSQL pool is split between workers (connection_limit is per process),
 // so N workers together use the same budget one process did - see deploy/worker-env.cjs.
-const { readEnvFile, workerCount, perWorkerDatabaseUrl } = require("./worker-env.cjs");
+const { readEnvFile, workerCount, perWorkerDatabaseUrl, perWorkerCompanyConnections } = require("./worker-env.cjs");
 
 // Same env file systemd uses; values already exported in the shell take precedence.
 const fileEnv = readEnvFile(process.env.GYM_CRM_ENV_FILE || "/etc/gym-crm/env");
 const source = { ...fileEnv, ...process.env };
 const instances = workerCount(source);
-const pooled = {};
+const pooled = { TENANT_CONNECTIONS_PER_WORKER: perWorkerCompanyConnections(instances, source) };
 if (source.DATABASE_URL) pooled.DATABASE_URL = perWorkerDatabaseUrl(source.DATABASE_URL, instances, source);
 if (source.DIRECT_URL) pooled.DIRECT_URL = perWorkerDatabaseUrl(source.DIRECT_URL, instances, source);
 
@@ -25,8 +25,8 @@ module.exports = {
       instances,
       autorestart: true,
       watch: false,
-      // Per worker. 4 workers x 700M stays inside a 4 GB VPS with PostgreSQL.
-      max_memory_restart: "700M",
+      // Per worker. Keep workers x this below the VPS memory, leaving room for PostgreSQL.
+      max_memory_restart: "900M",
       // pm2 reload: wait for each new worker to listen before stopping the old one.
       wait_ready: false,
       listen_timeout: 15000,

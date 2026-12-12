@@ -12,6 +12,7 @@ import { recordGatePunch } from "@/backend/punch";
 import { hitRateLimit } from "@/backend/rate-limit";
 import { hitPlanRateLimit } from "@/backend/plan-rules";
 import { getGymSubscriptionLifecycle } from "@/backend/entitlements";
+import { inGymCompany } from "@/backend/tenancy/registry";
 
 export const dynamic = "force-dynamic";
 
@@ -47,6 +48,7 @@ export async function POST(req: NextRequest) {
       { status: 401 },
     );
   }
+  return inGymCompany(gymId, async () => {
   const lifecycle = await getGymSubscriptionLifecycle(gymId);
   if (lifecycle.status === "SUSPENDED" || lifecycle.status === "NOT_FOUND") return NextResponse.json({ ok: false, error: "SUBSCRIPTION_SUSPENDED" }, { status: 403, headers: { "Cache-Control": "no-store" } });
   if ((await hitPlanRateLimit(gymId, "kioskScansPerMinute", ip ?? "unknown")).limited) return TOO_MANY();
@@ -109,4 +111,5 @@ export async function POST(req: NextRequest) {
     log.error("api.kiosk.scan", "failed", err);
     return NextResponse.json({ ok: false, error: "Check-in failed. Please try again or ask the front desk." }, { status: 500 });
   }
+  });
 }

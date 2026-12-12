@@ -62,7 +62,8 @@ export default async function ExpiringSoonPage({ searchParams }: PageProps<"/exp
 
   const where = {
     gymId: gym.id,
-    member: { isArchived: false },
+    // Members who have already renewed past the window are not expiring.
+    member: { isArchived: false, memberships: { none: { endDate: { gt: warningDate } } } },
     endDate: {
       gte: today,
       lte: warningDate,

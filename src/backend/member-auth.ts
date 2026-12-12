@@ -2,6 +2,9 @@ import { randomInt } from "node:crypto";
 import { cookies } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
 import { prisma } from "@/backend/prisma";
+import { companySchemasEnabled, isCompanySchema, runInCompany } from "@/backend/tenancy/context";
+import { acrossCompanies, locate } from "@/backend/tenancy/registry";
+import { Prisma } from "@prisma/client";
 import { derivedKey, hmac, safeEqual, signExpiring, verifyExpiring } from "@/backend/signing";
 
 /**
@@ -27,7 +30,8 @@ export const MEMBER_LINK_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 // ─── Session ────────────────────────────────────────────────
 
 export async function createMemberSession(memberId: string): Promise<void> {
-  const token = await new SignJWT({ mid: memberId })
+  const company = await locate("Member", "id", memberId);
+  const token = await new SignJWT({ mid: memberId, ...(company ? { c: company } : {}) })
     .setProtectedHeader({ alg: "HS256" })
     .setAudience(AUDIENCE)
     .setIssuedAt()
@@ -42,16 +46,26 @@ export async function createMemberSession(memberId: string): Promise<void> {
   });
 }
 
-/** The signed-in member's id, or null. */
-export async function getMemberSessionId(): Promise<string | null> {
+async function memberClaims() {
   const token = (await cookies()).get(MEMBER_COOKIE)?.value;
   if (!token) return null;
   try {
-    const { payload } = await jwtVerify(token, derivedKey("member-session"), { audience: AUDIENCE, algorithms: ["HS256"] });
-    return typeof payload.mid === "string" ? payload.mid : null;
+    return (await jwtVerify(token, derivedKey("member-session"), { audience: AUDIENCE, algorithms: ["HS256"] })).payload;
   } catch {
     return null;
   }
+}
+
+/** The company the signed-in member belongs to (TENANT_SCHEMAS). */
+export async function getMemberSessionCompany(): Promise<string | null> {
+  const company = (await memberClaims())?.c;
+  return isCompanySchema(company) ? company : null;
+}
+
+/** The signed-in member's id, or null. */
+export async function getMemberSessionId(): Promise<string | null> {
+  const mid = (await memberClaims())?.mid;
+  return typeof mid === "string" ? mid : null;
 }
 
 export async function destroyMemberSession(): Promise<void> {
@@ -66,6 +80,18 @@ function hashOtp(phone: string, code: string): string {
 
 /** Members (any gym) whose phone matches this 10-digit national number. */
 export async function membersByPhone(national: string) {
+  if (!companySchemasEnabled()) return (await membersHere(national)).map((m) => ({ ...m, company: null as string | null }));
+  const hits = await acrossCompanies<{ company: string | null }>((from, schema) => Prisma.sql`
+    SELECT ${schema}::text AS company FROM ${from("Member")}
+    WHERE NOT "isArchived" AND RIGHT(REGEXP_REPLACE("phoneNumber", '[^0-9]', '', 'g'), 10) = ${national} LIMIT 1`);
+  const found = [];
+  for (const { company } of hits) {
+    found.push(...(await runInCompany(company, async () => (await membersHere(national)).map((m) => ({ ...m, company })))));
+  }
+  return found.slice(0, 10);
+}
+
+async function membersHere(national: string) {
   const rows = await prisma.$queryRaw<{ id: string }[]>`
     SELECT "id" FROM "Member"
     WHERE NOT "isArchived" AND RIGHT(REGEXP_REPLACE("phoneNumber", '[^0-9]', '', 'g'), 10) = ${national}

@@ -44,6 +44,7 @@ export default defineConfig({
     { name: 'Plan locks desktop', use: { viewport: { width: 1440, height: 900 } }, testMatch: /plan-locks-limits\.spec\.ts$/ },
     { name: 'SaaS control plane desktop', use: { viewport: { width: 1440, height: 900 } }, testMatch: /saas-control-plane\.spec\.ts$/ },
     { name: 'Limits and password reset', use: { viewport: { width: 1440, height: 900 } }, testMatch: /limits-and-reset\.spec\.ts$/ },
+    { name: 'Company schemas', use: { viewport: { width: 1440, height: 900 } }, testMatch: /company-(schemas|lifecycle)\.spec\.ts$/ },
     { name: 'Leads export', use: { viewport: { width: 1440, height: 900 } }, testMatch: /leads-export\.spec\.ts$/ },
     { name: 'Payroll and POS desktop', use: { viewport: { width: 1440, height: 900 } }, testMatch: /payroll-pos\.spec\.ts$/ },
     { name: 'Payroll and POS mobile 390', use: { viewport: { width: 390, height: 844 }, isMobile: true }, testMatch: /payroll-pos\.spec\.ts$/ },

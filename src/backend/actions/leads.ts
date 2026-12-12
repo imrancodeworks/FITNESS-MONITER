@@ -173,9 +173,9 @@ export async function markLeadContacted(leadId: string): Promise<LeadActionResul
   await requireCapability("desk.operate");
   const gymId = await getCurrentGymId();
   const now = new Date();
-  const [advanced, touched] = await prisma.$transaction([
-    prisma.lead.updateMany({ where: { id: leadId, gymId, status: "NEW" }, data: { status: "CONTACTED", lastContactedAt: now } }),
-    prisma.lead.updateMany({ where: { id: leadId, gymId, status: { not: "NEW" } }, data: { lastContactedAt: now } }),
+  const [advanced, touched] = await prisma.$transaction(async (tx) => [
+    await tx.lead.updateMany({ where: { id: leadId, gymId, status: "NEW" }, data: { status: "CONTACTED", lastContactedAt: now } }),
+    await tx.lead.updateMany({ where: { id: leadId, gymId, status: { not: "NEW" } }, data: { lastContactedAt: now } }),
   ]);
   if (!advanced.count && !touched.count) return { ok: false, error: "Lead not found." };
   revalidateLeads();

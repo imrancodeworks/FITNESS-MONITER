@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import { prisma } from "@/backend/prisma";
+import { controlDb as prisma } from "@/backend/prisma";
 import { hitRateLimit, resetRateLimit } from "@/backend/rate-limit";
 
 /**

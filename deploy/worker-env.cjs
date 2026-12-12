@@ -47,4 +47,10 @@ function perWorkerDatabaseUrl(url, workers, env = process.env) {
   return parsed.toString();
 }
 
-module.exports = { readEnvFile, workerCount, perWorkerDatabaseUrl };
+/** Connections for company schemas (TENANT_SCHEMAS): one total budget, shared between the workers. */
+function perWorkerCompanyConnections(workers, env = process.env) {
+  const total = Number.parseInt(env.TENANT_CONNECTIONS_TOTAL ?? "60", 10) || 60;
+  return String(Math.max(4, Math.floor(total / Math.max(1, workers))));
+}
+
+module.exports = { readEnvFile, workerCount, perWorkerDatabaseUrl, perWorkerCompanyConnections };

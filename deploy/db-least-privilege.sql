@@ -96,6 +96,21 @@ ALTER DEFAULT PRIVILEGES FOR ROLE :"owner_role" IN SCHEMA public
 ALTER DEFAULT PRIVILEGES FOR ROLE :"owner_role" IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO :"app_role";
 
+-- 6b. Company schemas (TENANT_SCHEMAS=1): the same rights as public, schema by schema.
+--     Re-run this script after `npm run company:prepare`.
+SELECT format(statement, nspname, :'app_role')
+FROM pg_namespace,
+  unnest(ARRAY[
+    'GRANT USAGE ON SCHEMA %1$I TO %2$I',
+    'REVOKE ALL ON ALL TABLES IN SCHEMA %1$I FROM %2$I',
+    'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA %1$I TO %2$I',
+    'GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA %1$I TO %2$I',
+    'REVOKE UPDATE, DELETE, TRUNCATE ON %1$I."AuditLog", %1$I."PlatformAuditLog" FROM %2$I',
+    'REVOKE INSERT, UPDATE, DELETE ON %1$I."_prisma_migrations" FROM %2$I'
+  ]) WITH ORDINALITY AS s(statement, position)
+WHERE nspname ~ '^co_[a-f0-9]{16}$'
+ORDER BY nspname, position \gexec
+
 COMMIT;
 
 -- 7. Report. These are warnings, not errors, so a local/dev database owned by "postgres"

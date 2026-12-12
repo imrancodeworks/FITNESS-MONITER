@@ -1,4 +1,6 @@
-import { prisma } from "@/backend/prisma";
+import { controlDb, prisma } from "@/backend/prisma";
+import { companySchemasEnabled } from "@/backend/tenancy/context";
+import { forEachCompany } from "@/backend/tenancy/registry";
 import { istAddDays, istDateKey } from "@/shared/ist-date";
 import { IST_OFFSET_MINUTES } from "@/shared/time";
 import { retryFailedDeviceCommands, sweepAccessStatus } from "@/backend/jobs/access-sweep";
@@ -13,6 +15,24 @@ import { runJob, type JobContext, type JobOutcome, type RunJobOptions } from "@/
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+
+/** Runs a job step for every company and adds up the counts it reports. */
+function everyCompany(step: (ctx: JobContext) => Promise<unknown>) {
+  return async (ctx: JobContext) => {
+    if (!companySchemasEnabled()) return step(ctx);
+    const total: Record<string, unknown> = {};
+    for (const result of await forEachCompany(() => step(ctx))) {
+      for (const [key, value] of Object.entries((result ?? {}) as Record<string, unknown>)) {
+        if (typeof value === "number") total[key] = ((total[key] as number | undefined) ?? 0) + value;
+        else if (Array.isArray(value)) total[key] = [...((total[key] as unknown[] | undefined) ?? []), ...value];
+        else total[key] = value;
+      }
+    }
+    return total;
+  };
+}
+
 /** Housekeeping of short-lived security tables. */
 async function housekeeping(ctx: JobContext) {
   const dayAgo = new Date(ctx.now.getTime() - DAY_MS);
@@ -25,7 +45,7 @@ async function housekeeping(ctx: JobContext) {
     const [rateLimits, otps, webAuthnChallenges, jobRuns] = await Promise.all([
       prisma.rateLimit.count({ where: rateLimitWhere }),
       prisma.memberOtp.count({ where: otpWhere }),
-      prisma.webAuthnChallenge.count({ where: webAuthnChallengeWhere }),
+      forEachCompany(() => prisma.webAuthnChallenge.count({ where: webAuthnChallengeWhere })).then(sum),
       prisma.jobRun.count({ where: jobRunWhere }),
     ]);
     return { wouldDelete: { rateLimits, expiredOtps: otps, expiredWebAuthnChallenges: webAuthnChallenges, oldJobRuns: jobRuns } };
@@ -33,7 +53,7 @@ async function housekeeping(ctx: JobContext) {
   const [rateLimits, otps, webAuthnChallenges, jobRuns] = await Promise.all([
     prisma.rateLimit.deleteMany({ where: rateLimitWhere }),
     prisma.memberOtp.deleteMany({ where: otpWhere }),
-    prisma.webAuthnChallenge.deleteMany({ where: webAuthnChallengeWhere }),
+    forEachCompany(() => prisma.webAuthnChallenge.deleteMany({ where: webAuthnChallengeWhere })).then((all) => ({ count: sum(all.map((r) => r.count)) })),
     prisma.jobRun.deleteMany({ where: jobRunWhere }),
   ]);
   return { deleted: { rateLimits: rateLimits.count, expiredOtps: otps.count, expiredWebAuthnChallenges: webAuthnChallenges.count, oldJobRuns: jobRuns.count } };
@@ -64,7 +84,7 @@ export async function subscriptionLifecycle(ctx: Pick<JobContext, "now" | "dryRu
         const result = await tx.gym.updateMany({ where: { id: row.id, subscriptionStatus: { in: ["ACTIVE", "TRIAL"] }, subscriptionEndsAt: { lte: ctx.now } }, data: { subscriptionStatus: "GRACE", graceEndsAt: row.subscriptionEndsAt ? istAddDays(row.subscriptionEndsAt, 5) : istAddDays(ctx.now, 5) } });
         if (result.count) audit.push({ actorEmail: "system:daily-maintenance", action: "SUBSCRIPTION_ENTERED_GRACE", targetGymId: row.id, beforeJson: { status: "ACTIVE_OR_TRIAL" }, afterJson: { status: "GRACE" } });
       }
-      if (audit.length) await tx.platformAuditLog.createMany({ data: audit });
+      if (audit.length) await (companySchemasEnabled() ? controlDb : tx).platformAuditLog.createMany({ data: audit });
       graceCount += audit.length;
     });
     if (rows.length < batchSize) break;
@@ -78,7 +98,7 @@ export async function subscriptionLifecycle(ctx: Pick<JobContext, "now" | "dryRu
         const result = await tx.gym.updateMany({ where: { id: row.id, subscriptionStatus: "GRACE", graceEndsAt: { lte: ctx.now } }, data: { subscriptionStatus: "SUSPENDED" } });
         if (result.count) audit.push({ actorEmail: "system:daily-maintenance", action: "SUBSCRIPTION_SUSPENDED", targetGymId: row.id, beforeJson: { status: "GRACE" }, afterJson: { status: "SUSPENDED" } });
       }
-      if (audit.length) await tx.platformAuditLog.createMany({ data: audit });
+      if (audit.length) await (companySchemasEnabled() ? controlDb : tx).platformAuditLog.createMany({ data: audit });
       suspendedCount += audit.length;
     });
     if (rows.length < batchSize) break;
@@ -108,9 +128,9 @@ export const JOBS = {
     runKey: (now: Date) => istDateKey(now),
     run: (ctx: JobContext) =>
       steps(ctx, [
-        ["accessStatus", sweepAccessStatus],
-        ["subscriptionLifecycle", subscriptionLifecycle],
-        ["reminders", runReminders],
+        ["accessStatus", everyCompany(sweepAccessStatus)],
+        ["subscriptionLifecycle", everyCompany(subscriptionLifecycle)],
+        ["reminders", everyCompany(runReminders)],
         ["housekeeping", housekeeping],
       ]),
   },
@@ -122,8 +142,8 @@ export const JOBS = {
     },
     run: (ctx: JobContext) =>
       steps(ctx, [
-        ["accessStatus", sweepAccessStatus],
-        ["deviceRetry", retryFailedDeviceCommands],
+        ["accessStatus", everyCompany(sweepAccessStatus)],
+        ["deviceRetry", everyCompany(retryFailedDeviceCommands)],
       ]),
   },
 } as const;

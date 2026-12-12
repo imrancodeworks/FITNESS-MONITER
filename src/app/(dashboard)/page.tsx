@@ -55,8 +55,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
         WHERE "gymId" = ${gym.id} AND "isArchived" = false
       ), membership_stats AS (
         SELECT
-          COUNT(*) FILTER (WHERE m."startDate" <= ${now} AND m."endDate" > ${addDays(today, warningDays)})::int AS "activeCount",
-          COUNT(*) FILTER (WHERE m."startDate" <= ${now} AND m."endDate" >= ${today} AND m."endDate" <= ${addDays(today, warningDays)})::int AS "expiringSoonCount",
+          COUNT(*) FILTER (WHERE m."startDate" <= ${now} AND m."endDate" >= ${today} AND (m."endDate" > ${addDays(today, warningDays)} OR r.renewed))::int AS "activeCount",
+          COUNT(*) FILTER (WHERE m."startDate" <= ${now} AND m."endDate" >= ${today} AND m."endDate" <= ${addDays(today, warningDays)} AND NOT r.renewed)::int AS "expiringSoonCount",
           COUNT(*) FILTER (WHERE m."endDate" < ${today})::int AS "expiredCount",
           COUNT(*) FILTER (WHERE m."startDate" > ${now})::int AS "notStartedCount",
           COALESCE(SUM(GREATEST(0, m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0) - COALESCE(a.paid, 0))), 0)::float8 AS "outstandingTotal",
@@ -64,6 +64,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
           COUNT(*) FILTER (WHERE COALESCE(a.paid, 0) > 0 AND m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0) - COALESCE(a.paid, 0) > 0)::int AS "partiallyPaidCount",
           COUNT(*) FILTER (WHERE COALESCE(a.paid, 0) = 0 AND m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0) > 0)::int AS "unpaidCount"
         FROM "Membership" m LEFT JOIN allocated a ON a."membershipId" = m.id
+        CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM "Membership" later WHERE later."memberId" = m."memberId" AND later."endDate" > ${addDays(today, warningDays)}) AS renewed) r
         WHERE m."gymId" = ${gym.id}
       )
       SELECT member_stats."totalMembers", membership_stats.*,
