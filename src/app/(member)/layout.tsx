@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import ServiceWorkerRegistration from "@/components/member/ServiceWorkerRegistration";
+import ServiceWorkerRegistration from "@/frontend/components/member/ServiceWorkerRegistration";
 
 export const dynamic = "force-dynamic";
 

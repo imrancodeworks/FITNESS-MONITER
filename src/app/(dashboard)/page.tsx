@@ -1,5 +1,5 @@
-import { getCurrentGym } from "@/lib/gym";
-import { prisma } from "@/lib/prisma";
+import { getCurrentGym } from "@/backend/gym";
+import { prisma } from "@/backend/prisma";
 import { 
   Users, 
   UserCheck, 
@@ -15,14 +15,14 @@ import {
 import Link from "next/link";
 import { addDays } from "date-fns";
 import { connection } from "next/server";
-import { requirePageCapability } from "@/lib/auth-guard";
-import { can } from "@/lib/permissions";
-import { expiryWarningDaysFor } from "@/lib/gym-settings";
-import MoneyLostMeter from "@/components/dashboard/MoneyLostMeter";
-import { isFeatureEnabled } from "@/lib/feature-flags";
-import { getMoneyLostSummary } from "@/lib/retention";
-import { istEndOfDay } from "@/lib/ist-date";
-import OnboardingTasksWidget from "@/components/member/OnboardingTasksWidget";
+import { requirePageCapability } from "@/backend/auth-guard";
+import { can } from "@/shared/permissions";
+import { expiryWarningDaysFor } from "@/backend/gym-settings";
+import MoneyLostMeter from "@/frontend/components/dashboard/MoneyLostMeter";
+import { isFeatureEnabled } from "@/backend/feature-flags";
+import { getMoneyLostSummary } from "@/backend/retention";
+import { istEndOfDay, istStartOfDay } from "@/shared/ist-date";
+import OnboardingTasksWidget from "@/frontend/components/member/OnboardingTasksWidget";
 
 export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   await connection();
@@ -30,6 +30,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const showFinance = can(ctx, "finance.view");
   const gym = await getCurrentGym();
   const now = new Date();
+  // A plan is valid for the whole of its end date (stored as that day's midnight IST).
+  const today = istStartOfDay(now);
   const [onboardingEnabled, warningDays, retentionEnabled, params] = await Promise.all([
     isFeatureEnabled(gym.id, "beginner_onboarding"),
     expiryWarningDaysFor(gym.id),
@@ -53,9 +55,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
         WHERE "gymId" = ${gym.id} AND "isArchived" = false
       ), membership_stats AS (
         SELECT
-          COUNT(*) FILTER (WHERE m."startDate" <= ${now} AND m."endDate" > ${addDays(now, warningDays)})::int AS "activeCount",
-          COUNT(*) FILTER (WHERE m."startDate" <= ${now} AND m."endDate" >= ${now} AND m."endDate" <= ${addDays(now, warningDays)})::int AS "expiringSoonCount",
-          COUNT(*) FILTER (WHERE m."endDate" < ${now})::int AS "expiredCount",
+          COUNT(*) FILTER (WHERE m."startDate" <= ${now} AND m."endDate" > ${addDays(today, warningDays)})::int AS "activeCount",
+          COUNT(*) FILTER (WHERE m."startDate" <= ${now} AND m."endDate" >= ${today} AND m."endDate" <= ${addDays(today, warningDays)})::int AS "expiringSoonCount",
+          COUNT(*) FILTER (WHERE m."endDate" < ${today})::int AS "expiredCount",
           COUNT(*) FILTER (WHERE m."startDate" > ${now})::int AS "notStartedCount",
           COALESCE(SUM(GREATEST(0, m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0) - COALESCE(a.paid, 0))), 0)::float8 AS "outstandingTotal",
           COUNT(*) FILTER (WHERE m.fee + COALESCE(m."admissionFee", 0) - COALESCE(m.discount, 0) - COALESCE(a.paid, 0) <= 0)::int AS "fullyPaidCount",

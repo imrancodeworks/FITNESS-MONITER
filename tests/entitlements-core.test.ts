@@ -1,10 +1,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { prisma } from "../src/lib/prisma";
-import { assertActiveMemberQuota, assertStaffQuota, QuotaExceededError, subscriptionStatusAt } from "../src/lib/entitlements";
-import { resolveEntitledFeatures } from "../src/lib/plan-catalog";
-import { istAddDays } from "../src/lib/ist-date";
+import { prisma } from "../src/backend/prisma";
+import { assertActiveMemberQuota, assertStaffQuota, QuotaExceededError, subscriptionStatusAt } from "../src/backend/entitlements";
+import { resolveEntitledFeatures } from "../src/shared/plan-catalog";
+import { istAddDays } from "../src/shared/ist-date";
 
 describe("Step 1 SaaS entitlements core", () => {
   it("enforces the canonical tier boundaries and one-feature override", () => {

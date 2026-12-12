@@ -1,6 +1,6 @@
-import { requirePageCapability } from "@/lib/auth-guard";
-import { getCurrentGym } from "@/lib/gym";
-import AttendanceImportForm from "@/components/attendance/AttendanceImportForm";
+import { requirePageCapability } from "@/backend/auth-guard";
+import { getCurrentGym } from "@/backend/gym";
+import AttendanceImportForm from "@/frontend/components/attendance/AttendanceImportForm";
 import Link from "next/link";
 import { UploadCloud, ChevronRight } from "lucide-react";
 

@@ -1,8 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { prisma } from "../src/lib/prisma";
-import { getGymSetting, setGymSetting } from "../src/lib/gym-settings";
-import { createMembershipWithPayment, BillingError } from "../src/lib/billing";
+import { prisma } from "../src/backend/prisma";
+import { getGymSetting, setGymSetting } from "../src/backend/gym-settings";
+import { createMembershipWithPayment, BillingError } from "../src/backend/billing";
 
 describe("Multi-Tenant Isolation", () => {
   it("Branch A manager cannot query or access Branch B members, payments, receipts, or leads", async () => {

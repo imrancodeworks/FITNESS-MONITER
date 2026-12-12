@@ -16,8 +16,8 @@ async function main(): Promise<number> {
   loadEnvConfig(process.cwd(), process.env.NODE_ENV !== "production");
 
   // Import after env is loaded (Prisma, secrets).
-  const { isJobName, JOBS, runNamedJob } = await import("../../src/jobs/definitions");
-  const { prisma } = await import("../../src/lib/prisma");
+  const { isJobName, JOBS, runNamedJob } = await import("../../src/backend/jobs/definitions");
+  const { prisma } = await import("../../src/backend/prisma");
 
   if (!name || !isJobName(name)) {
     console.error(`Usage: run-job <${Object.keys(JOBS).join("|")}> [--dry-run] [--force] [--run-key=KEY]`);

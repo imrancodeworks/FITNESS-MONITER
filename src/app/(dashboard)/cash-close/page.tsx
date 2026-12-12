@@ -1,17 +1,17 @@
 import { connection } from "next/server";
-import { requirePageCapability } from "@/lib/auth-guard";
-import { getCurrentGym } from "@/lib/gym";
-import { requireFeatureForPage } from "@/lib/feature-flags";
-import { can } from "@/lib/permissions";
-import { prisma } from "@/lib/prisma";
+import { requirePageCapability } from "@/backend/auth-guard";
+import { getCurrentGym } from "@/backend/gym";
+import { requireFeatureForPage } from "@/backend/feature-flags";
+import { can } from "@/shared/permissions";
+import { prisma } from "@/backend/prisma";
 import { 
   getCurrentShiftWindow, 
   calculateShiftExpectedCash, 
   getCashCloseHistory,
   type CashCloseHistoryRow 
-} from "@/lib/cash-close";
-import { formatIst } from "@/lib/ist-date";
-import CashCloseForm from "@/components/cash-close/CashCloseForm";
+} from "@/backend/cash-close";
+import { formatIst } from "@/shared/ist-date";
+import CashCloseForm from "@/frontend/components/cash-close/CashCloseForm";
 import Link from "next/link";
 import { 
   Banknote, 

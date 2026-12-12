@@ -1,10 +1,10 @@
-import { log } from "@/lib/logger";
+import { log } from "@/backend/logger";
 import { after, NextResponse, type NextRequest } from "next/server";
-import { HardwarePunchBody, readJsonRequest } from "@/lib/route-schemas";
-import { requestIp, resolveDevice, syncMemberAccessSafely } from "@/lib/devices";
-import { processDevicePunches, type DevicePunch } from "@/lib/punch";
-import { parseIstTimestamp } from "@/lib/time";
-import { isFeatureEnabled } from "@/lib/feature-flags";
+import { HardwarePunchBody, readJsonRequest } from "@/backend/route-schemas";
+import { requestIp, resolveDevice, syncMemberAccessSafely } from "@/backend/devices";
+import { processDevicePunches, type DevicePunch } from "@/backend/punch";
+import { parseIstTimestamp } from "@/shared/time";
+import { isFeatureEnabled } from "@/backend/feature-flags";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;

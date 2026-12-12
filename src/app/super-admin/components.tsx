@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import BackButton from "@/components/BackButton";
-import LiveRefresh from "@/components/LiveRefresh";
+import BackButton from "@/frontend/components/BackButton";
+import LiveRefresh from "@/frontend/components/LiveRefresh";
 
 export function PlatformNav({ name, email }: { name: string; email: string }) {
   const [pending, setPending] = useState(false);

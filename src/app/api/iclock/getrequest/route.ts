@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { admsGetRequest } from "@/lib/adms-handlers";
+import { admsGetRequest } from "@/backend/adms-handlers";
 
 export const dynamic = "force-dynamic";
 

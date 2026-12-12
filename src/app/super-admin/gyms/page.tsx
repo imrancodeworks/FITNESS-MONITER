@@ -1,10 +1,10 @@
 import Link from "next/link";
 import type { PlanTier } from "@prisma/client";
-import { requirePlatformAdminPage } from "@/lib/platform-auth";
-import { listPlatformGyms } from "@/lib/platform-governance";
+import { requirePlatformAdminPage } from "@/backend/platform-auth";
+import { listPlatformGyms } from "@/backend/platform-governance";
 import { CreateGymForm } from "./create-gym-form";
 import { Panel } from "../components";
-import { effectiveMemberLimit, effectiveStaffLimit } from "@/lib/plan-catalog";
+import { effectiveMemberLimit, effectiveStaffLimit } from "@/shared/plan-catalog";
 
 type Search = { [key: string]: string | string[] | undefined };
 function one(value: string | string[] | undefined) { return Array.isArray(value) ? value[0] : value; }

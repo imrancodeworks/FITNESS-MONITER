@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useConfirm } from "@/components/ui/Confirm";
+import { useConfirm } from "@/frontend/components/ui/Confirm";
 
 const input = "w-full rounded-lg border border-white/15 bg-[#17212b] px-3 py-2.5 text-sm text-white outline-none focus:border-[#FFC300]";
 const button = "rounded-lg bg-[#FF5733] px-4 py-2.5 text-sm font-semibold disabled:opacity-50";

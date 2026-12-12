@@ -43,6 +43,10 @@ export default defineConfig({
     { name: 'Step 4 mobile 390', use: { viewport: { width: 390, height: 844 }, isMobile: true }, testMatch: /step4-demo-mode\.spec\.ts$/ },
     { name: 'Plan locks desktop', use: { viewport: { width: 1440, height: 900 } }, testMatch: /plan-locks-limits\.spec\.ts$/ },
     { name: 'SaaS control plane desktop', use: { viewport: { width: 1440, height: 900 } }, testMatch: /saas-control-plane\.spec\.ts$/ },
+    { name: 'Limits and password reset', use: { viewport: { width: 1440, height: 900 } }, testMatch: /limits-and-reset\.spec\.ts$/ },
+    { name: 'Leads export', use: { viewport: { width: 1440, height: 900 } }, testMatch: /leads-export\.spec\.ts$/ },
+    { name: 'Payroll and POS desktop', use: { viewport: { width: 1440, height: 900 } }, testMatch: /payroll-pos\.spec\.ts$/ },
+    { name: 'Payroll and POS mobile 390', use: { viewport: { width: 390, height: 844 }, isMobile: true }, testMatch: /payroll-pos\.spec\.ts$/ },
     // Role × plan regression matrix (SUPER_ADMIN, CHAIN_OWNER, BRANCH_MANAGER, FRONT_DESK, TRAINER, MEMBER × STARTER, GROWTH_PRO, ENTERPRISE).
     { name: 'Role matrix desktop', use: { viewport: { width: 1440, height: 900 } }, testMatch: /role-plan-matrix.spec.ts$/ },
     { name: 'Role matrix mobile 390', use: { viewport: { width: 390, height: 844 }, isMobile: true }, testMatch: /role-plan-matrix.spec.ts$/ },

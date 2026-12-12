@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import { decrypt, SESSION_COOKIE } from '@/lib/session';
-import { PLATFORM_ADMIN_COOKIE, verifyPlatformToken } from '@/lib/platform-session';
-import { platformPerimeterAllows } from '@/lib/platform-perimeter';
+import { decrypt, SESSION_COOKIE } from '@/backend/session';
+import { PLATFORM_ADMIN_COOKIE, verifyPlatformToken } from '@/backend/platform-session';
+import { platformPerimeterAllows } from '@/backend/platform-perimeter';
 
 // NOTE: this proxy is only a convenience redirect to /login. It is NOT the
 // security boundary — every page, Server Action and Route Handler re-checks
-// the session, role and tenant itself (see src/lib/auth-guard.ts).
+// the session, role and tenant itself (see src/backend/auth-guard.ts).
 
 // Routes that authenticate themselves and must never be redirected to /login:
 //  - signed member links: receipts (/r/), tap-to-pay (/p/), kiosk check-in (/checkin/)
@@ -33,6 +33,7 @@ const SELF_AUTHENTICATED_PREFIXES = [
   // Member app (PWA): own OTP / signed-link auth, plus its public assets.
   '/m',
   '/manifest.json',
+  '/forgot-password',
   '/sw.js',
   '/icons/',
 ];

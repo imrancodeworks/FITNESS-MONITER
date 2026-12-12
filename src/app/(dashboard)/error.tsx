@@ -1,7 +1,7 @@
 "use client";
 import { useEffect } from "react";
 import Link from "next/link";
-import { reportUiError } from "@/app/actions/error-report";
+import { reportUiError } from "@/backend/actions/error-report";
 
 export default function DashboardError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => { void reportUiError("dashboard", error.digest ?? "unknown"); }, [error.digest]);

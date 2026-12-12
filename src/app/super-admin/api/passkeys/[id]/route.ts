@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { clientIp } from "@/lib/client-ip";
-import { requirePlatformAdmin } from "@/lib/platform-auth";
-import { writePlatformAudit } from "@/lib/platform-audit";
-import { platformNotFound, platformSameOrigin, readPlatformJson } from "@/lib/platform-http";
-import { verifyPlatformStepUp } from "@/lib/platform-stepup";
-import { prisma } from "@/lib/prisma";
+import { clientIp } from "@/backend/client-ip";
+import { requirePlatformAdmin } from "@/backend/platform-auth";
+import { writePlatformAudit } from "@/backend/platform-audit";
+import { platformNotFound, platformSameOrigin, readPlatformJson } from "@/backend/platform-http";
+import { verifyPlatformStepUp } from "@/backend/platform-stepup";
+import { prisma } from "@/backend/prisma";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const Input = z.object({ password: z.string().min(1).max(512) }).strict();

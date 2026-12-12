@@ -3,8 +3,8 @@ import { loadEnvConfig } from "@next/env";
 import { randomInt, randomUUID } from "node:crypto";
 import { MatrixGym, MATRIX_GYM_ID, staffLogin, STAFF } from "./matrix-fixtures";
 import { callAction, form, loadActions } from "./server-actions";
-import { istAddDays, istDateKey, istToday } from "../src/lib/ist-date";
-import { decryptSecret } from "../src/lib/crypto";
+import { istAddDays, istDateKey, istToday } from "../src/shared/ist-date";
+import { decryptSecret } from "../src/backend/crypto";
 
 loadEnvConfig(process.cwd());
 

@@ -28,7 +28,7 @@ const db = new PrismaClient();
 const gymA = new MatrixGym();
 type Ids = Record<string, string>;
 let A: Ids; let B: Ids; let secrets: string[] = [];
-let snapshotBefore = ""; let crossBefore = 0;
+let payrollB = ""; let snapshotBefore = ""; let crossBefore = 0;
 
 async function firstId(model: string, gymId: string, where: object = {}): Promise<string | undefined> {
   const row = await (db as unknown as Record<string, { findFirst: (q: object) => Promise<{ id: string } | null> }>)[model].findFirst({ where: { gymId, ...where }, select: { id: true }, orderBy: { id: "asc" } });
@@ -148,6 +148,11 @@ function forgedCalls(): Record<string, unknown[][]> {
     toggleTrainerActive: [[B.trainer]],
     assignPtPackage: [[{}, form({ memberId: B.member, trainerId: A.trainer, totalSessions: "5", packageFee: "0", startDate: today(), validityDays: "30" })], [{}, form({ memberId: A.member, trainerId: B.trainer, totalSessions: "5", packageFee: "0", startDate: today(), validityDays: "30" })]],
     logPtSession: [[B.pt]], undoLastPtSession: [[B.pt]], cancelPtPackage: [[B.pt]],
+    recordPosCart: [[{ cartKey: randomUUID(), paymentMode: "CASH", reference: "", lines: [{ itemId: B.posItem, quantity: 1 }] }]],
+    updatePosItem: [[{ itemId: B.posItem, unitPrice: 1, isActive: false }]],
+    saveSalary: [[{ type: "TRAINER", id: B.trainer, salary: 1, commissionPercent: 1 }], [{ type: "STAFF", id: B.staff, salary: 1, commissionPercent: null }]],
+    runPayroll: [[{ month: today().slice(0, 7), paymentMode: "CASH", bonusNote: "", items: [{ key: `TRAINER:${B.trainer}`, bonus: 1 }, { key: `STAFF:${B.staff}`, bonus: 1 }] }]],
+    undoPayrollPayment: [[payrollB]],
   };
 }
 
@@ -157,7 +162,7 @@ const SESSION_ONLY: Record<string, string> = {
   memberLogout: "own member session", pickMemberAccount: "signed token", submitPaymentClaim: "signed pay-link token", changeOwnPassword: "own account",
   addDevice: "creates in session gym", createInstagramPostAction: "creates in session gym", syncInstagramPostsAction: "session gym", submitCashCloseAction: "session gym",
   importAttendanceAction: "session gym (file rows matched within gym)", updateGymSettings: "session gym", updateAdmissionFee: "session gym", updatePaymentSettings: "session gym",
-  addMembershipPlan: "session gym", updateFeatureSettings: "session gym", updateGrowthSettings: "session gym", updateRetentionTemplates: "session gym", updateDiscountCap: "session gym",
+  addMembershipPlan: "session gym", updatePayrollSettings: "session gym", updateFeatureSettings: "session gym", updateGrowthSettings: "session gym", updateRetentionTemplates: "session gym", updateDiscountCap: "session gym",
   createPosItem: "session gym", createGymSlot: "session gym", createTrainer: "session gym", recordGymExpense: "session gym", saveRolePermissions: "session gym",
   $$RSC_SERVER_ACTION_0: "inline page action: ids are server-bound and encrypted, it delegates to a named action probed above", $$RSC_SERVER_ACTION_1: "inline page action (see above)",
 };
@@ -174,6 +179,12 @@ test.beforeAll(async () => {
   const nameInA = await db.member.count({ where: { gymId: GYM_A, fullName: memberB.fullName } });
   // Gym B member contact data, plus names that exist only in Gym B's fixtures.
   secrets = [memberB.phoneNumber, ...(nameInA ? [] : [memberB.fullName]), "Isolation Fixture Trainer", "Isolation water", "Isolation slot", "Isolation milestone", "ISO-FIXTURE-TVM-1"];
+  const paid = { gymId: GYM_B, month: today().slice(0, 7), payeeType: "TRAINER", payeeId: B.trainer };
+  payrollB = (await db.payrollPayment.upsert({
+    where: { gymId_month_payeeType_payeeId: paid },
+    create: { ...paid, payeeName: "Isolation Fixture Trainer", baseSalary: 1, totalAmount: 1, paymentMode: "CASH", paidById: B.staff },
+    update: {},
+  })).id;
   snapshotBefore = await snapshotGymB();
   crossBefore = await crossLinks();
 });

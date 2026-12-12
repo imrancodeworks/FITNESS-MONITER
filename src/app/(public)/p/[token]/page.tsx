@@ -1,10 +1,10 @@
-import { formatIst } from "@/lib/ist-date";
+import { formatIst, istStartOfDay } from "@/shared/ist-date";
 import { connection } from "next/server";
 import { BadgeCheck, CalendarDays, ShieldCheck, XCircle } from "lucide-react";
-import { resolvePayTarget } from "@/lib/pay";
-import { verifyPayToken } from "@/lib/receipt-link";
-import { buildUpiUri, formatINR } from "@/lib/payments";
-import PayActions from "@/components/public/PayActions";
+import { resolvePayTarget } from "@/backend/pay";
+import { verifyPayToken } from "@/backend/receipt-link";
+import { buildUpiUri, formatINR } from "@/shared/payments";
+import PayActions from "@/frontend/components/public/PayActions";
 
 function Invalid({ title, body }: { title: string; body: string }) {
   return (
@@ -33,7 +33,7 @@ export default async function TapToPayPage({ params }: PageProps<"/p/[token]">) 
 
   const { gym, member, membership } = target;
   const firstName = member.fullName.split(/\s+/)[0] ?? member.fullName;
-  const expired = membership.endDate < new Date();
+  const expired = membership.endDate < istStartOfDay(new Date());
 
   if (target.kind === "SETTLED") {
     return (

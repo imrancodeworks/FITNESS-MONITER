@@ -59,3 +59,9 @@ next-env.d.ts
 
 # local agent settings
 .claude/settings.local.json
+
+.vercel
+.env*
+
+# moved-aside files that the software does not need
+/unwanted_items/

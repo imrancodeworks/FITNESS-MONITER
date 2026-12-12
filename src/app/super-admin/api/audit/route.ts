@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { requirePlatformAdmin } from "@/lib/platform-auth";
-import { listPlatformAudit } from "@/lib/platform-governance";
-import { platformNotFound } from "@/lib/platform-http";
+import { requirePlatformAdmin } from "@/backend/platform-auth";
+import { listPlatformAudit } from "@/backend/platform-governance";
+import { platformNotFound } from "@/backend/platform-http";
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 

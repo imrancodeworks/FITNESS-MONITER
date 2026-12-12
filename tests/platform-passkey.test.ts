@@ -4,12 +4,12 @@ import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { loadEnvConfig } from '@next/env';
 loadEnvConfig(process.cwd());
 import bcrypt from 'bcryptjs';
-import { prisma } from '../src/lib/prisma';
-import { encryptSecret } from '../src/lib/crypto';
-import { generateTotpCode, generateTotpSecret } from '../src/lib/totp';
-import { platformAdminLogin, platformLoginInternals } from '../src/lib/platform-auth';
-import { createLoginOptions, createRegistrationOptions, readPasskeyChallenge, signPasskeyChallenge, verifyAndStoreRegistration } from '../src/lib/platform-passkey';
-import { webauthnOrigin, webauthnRpId } from '../src/lib/env';
+import { prisma } from '../src/backend/prisma';
+import { encryptSecret } from '../src/backend/crypto';
+import { generateTotpCode, generateTotpSecret } from '../src/backend/totp';
+import { platformAdminLogin, platformLoginInternals } from '../src/backend/platform-auth';
+import { createLoginOptions, createRegistrationOptions, readPasskeyChallenge, signPasskeyChallenge, verifyAndStoreRegistration } from '../src/backend/platform-passkey';
+import { webauthnOrigin, webauthnRpId } from '../src/backend/env';
 
 import { SoftAuthenticator as BaseAuthenticator } from './helpers/soft-authenticator';
 

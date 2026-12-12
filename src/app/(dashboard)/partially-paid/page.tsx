@@ -1,12 +1,12 @@
 import { Prisma } from "@prisma/client";
-import { formatIst } from "@/lib/ist-date";
-import { requirePageCapability } from "@/lib/auth-guard";
-import { getCurrentGym } from "@/lib/gym";
-import { prisma } from "@/lib/prisma";
+import { formatIst } from "@/shared/ist-date";
+import { requirePageCapability } from "@/backend/auth-guard";
+import { getCurrentGym } from "@/backend/gym";
+import { prisma } from "@/backend/prisma";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { connection } from "next/server";
-import { shouldMaskPhones, formatMemberPhone } from "@/lib/phone-mask";
+import { shouldMaskPhones, formatMemberPhone } from "@/backend/phone-mask";
 
 export default async function PartiallyPaidPage({ searchParams }: PageProps<"/partially-paid">) {
   await connection();

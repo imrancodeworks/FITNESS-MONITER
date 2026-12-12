@@ -1,4 +1,4 @@
-import { validateServerEnv } from "@/lib/env";
+import { validateServerEnv } from "@/backend/env";
 
 // Imported by instrumentation.ts on the Node.js runtime only.
 try {

@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { requirePlatformAdminPage } from "@/lib/platform-auth";
-import { listChains } from "@/lib/platform-chains";
+import { requirePlatformAdminPage } from "@/backend/platform-auth";
+import { listChains } from "@/backend/platform-chains";
 import { Panel } from "../components";
 import { CreateChainForm } from "./chain-forms";
 

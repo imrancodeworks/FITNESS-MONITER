@@ -1,15 +1,15 @@
-import { istTodayKey, formatIst } from "@/lib/ist-date";
-import { requirePageCapability } from "@/lib/auth-guard";
+import { istTodayKey, formatIst } from "@/shared/ist-date";
+import { requirePageCapability } from "@/backend/auth-guard";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ArrowLeft, Award, CalendarRange, IndianRupee, User } from "lucide-react";
 
-import { prisma } from "@/lib/prisma";
-import { getCurrentGym } from "@/lib/gym";
-import { formatINR, membershipBalance } from "@/lib/payments";
-import DeskPaymentForm from "@/components/payments/DeskPaymentForm";
-import { ptBalance, ptPackageLabel } from "@/lib/crm";
+import { prisma } from "@/backend/prisma";
+import { getCurrentGym } from "@/backend/gym";
+import { formatINR, membershipBalance } from "@/shared/payments";
+import DeskPaymentForm from "@/frontend/components/payments/DeskPaymentForm";
+import { ptBalance, ptPackageLabel } from "@/shared/crm";
 
 export default async function RecordPaymentPage({ searchParams }: PageProps<"/payments/new">) {
   await connection();

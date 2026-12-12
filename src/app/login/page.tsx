@@ -1,14 +1,14 @@
-import { log } from "@/lib/logger";
+import { log } from "@/backend/logger";
 import { redirect } from "next/navigation";
 import { Dumbbell } from "lucide-react";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/backend/prisma";
 import bcrypt from "bcryptjs";
-import { createSession } from "@/lib/session";
-import { homePathFor } from "@/lib/permissions";
-import { SubmitButton } from "@/components/SubmitButton";
+import { createSession } from "@/backend/session";
+import { homePathFor } from "@/shared/permissions";
+import { SubmitButton } from "@/frontend/components/SubmitButton";
 import { headers } from "next/headers";
-import { clientIp } from "@/lib/client-ip";
-import { hitRateLimit, isRateLimited, resetRateLimit } from "@/lib/rate-limit";
+import { clientIp } from "@/backend/client-ip";
+import { hitRateLimit, isRateLimited, resetRateLimit } from "@/backend/rate-limit";
 
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 /** Failed passwords per account per window before a 15-minute lockout. */
@@ -118,6 +118,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </div>
           <SubmitButton>Sign In</SubmitButton>
         </form>
+        <p className="mt-4 text-center text-sm"><a href="/forgot-password" className="text-muted-foreground underline">Forgot password?</a></p>
       </div>
     </div>
   );

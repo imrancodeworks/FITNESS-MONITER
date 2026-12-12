@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { cronAuthError } from "@/lib/cron-auth";
-import { clientIp } from "@/lib/client-ip";
-import { getDeepHealth } from "@/lib/ops-health";
-import { hitRateLimit } from "@/lib/rate-limit";
+import { cronAuthError } from "@/backend/cron-auth";
+import { clientIp } from "@/backend/client-ip";
+import { getDeepHealth } from "@/backend/ops-health";
+import { hitRateLimit } from "@/backend/rate-limit";
 
 export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "no-store, no-cache, must-revalidate" };

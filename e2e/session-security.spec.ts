@@ -7,8 +7,8 @@ import { callAction, form, loadActions } from "./server-actions";
 import { DEMO_PASSWORD, MatrixGym, MATRIX_GYM_ID, memberLink, platformAdminLogin, staffLogin, STAFF } from "./matrix-fixtures";
 import { DEMO_E2E_ADMIN_EMAIL } from "./demo-admin";
 import { SoftAuthenticator } from "../tests/helpers/soft-authenticator";
-import { generateTotpCode, generateTotpSecret } from "../src/lib/totp";
-import { encryptSecret } from "../src/lib/crypto";
+import { generateTotpCode, generateTotpSecret } from "../src/backend/totp";
+import { encryptSecret } from "../src/backend/crypto";
 
 loadEnvConfig(process.cwd());
 
@@ -181,8 +181,8 @@ test.describe("SEC-02 dynamic employee access", () => {
   test("switches on /staff are audited and reach a signed-in front desk on the next page load", async ({ browser }) => {
     await gym.setModule("phone_masking", true);
     await db.setting.deleteMany({ where: { gymId: MATRIX_GYM_ID, key: "role_permissions" } });
-    const member = (await db.member.findMany({ where: { gymId: MATRIX_GYM_ID, isArchived: false }, select: { id: true, phoneNumber: true }, take: 200 }))
-      .find((m) => /^\d{10}$/.test(m.phoneNumber ?? ""))!;
+    // Its own member: a freshly seeded gym has no 10-digit numbers to mask.
+    const member = await db.member.create({ data: { gymId: MATRIX_GYM_ID, memberId: `SEC02-${Date.now()}`, fullName: "Masked Phone Member", phoneNumber: `9${String(Date.now()).slice(-9)}` }, select: { id: true, phoneNumber: true } });
     const masked = `${member.phoneNumber!.slice(0, 2)}*** **${member.phoneNumber!.slice(7)}`;
 
     const desk = await signedIn(browser, DESK);
@@ -201,7 +201,7 @@ test.describe("SEC-02 dynamic employee access", () => {
     const frontDesk = group("Front desk");
     const desired: Record<string, [RegExp, boolean]> = {
       "pt.sell": [/^Sell PT packages/, false], "pt.punch": [/^Log PT sessions/, true], "finance.view": [/^Money & reports/, true],
-      "pt.manage": [/^Manage trainers/, true], "payroll.view": [/^Trainer payroll/, true], "devices.manage": [/^Biometric devices/, true],
+      "pt.manage": [/^Manage trainers/, true], "payroll.view": [/^Payroll \(view\)/, true], "devices.manage": [/^Biometric devices/, true],
       "phones.view": [/^See full phone numbers/, true],
     };
     for (const [name, on] of Object.values(desired)) await frontDesk.getByRole("switch", { name }).setChecked(on);
@@ -228,6 +228,7 @@ test.describe("SEC-02 dynamic employee access", () => {
     await expect(trainer.getByRole("status")).toContainText("Employee access saved");
     const stored = JSON.parse((await db.setting.findUniqueOrThrow({ where: { gymId_key: { gymId: MATRIX_GYM_ID, key: "role_permissions" } } })).value);
     expect(stored.TRAINER).toEqual({ "phones.view": true });
+    await db.member.update({ where: { id: member.id }, data: { isArchived: true } });
 
     // And back off: revocation is just as immediate.
     await manager.reload();
@@ -427,7 +428,10 @@ test.describe("SEC-05 Super-Admin passkeys, step-up and lock-outs", () => {
   const password = `Sec05-${run}-Str0ng!pass`;
   const admins: Array<{ id: string; email: string; totp: string }> = [];
   const device = new SoftAuthenticator(RP_ORIGIN, RP_ID);
-  const clearAccount = (email: string) => db.rateLimit.deleteMany({ where: { key: `platform:login:account:${sha256(email)}` } });
+  // With TRUSTED_PROXY_HOPS=0 (CI) no client address is visible, so every client shares the "unknown" IP bucket.
+  const sharedIpKey = `platform:login:ip:${sha256("unknown")}`;
+  const sharedOptionsKey = `platform:passkey:options:${sha256("unknown")}`;
+  const clearAccount = (email: string) => db.rateLimit.deleteMany({ where: { key: { in: [`platform:login:account:${sha256(email)}`, sharedIpKey, sharedOptionsKey] } } });
   const totpNow = (secret: string) => generateTotpCode(secret, Math.floor(Date.now() / 30_000));
 
   test.beforeAll(async () => {
@@ -442,7 +446,7 @@ test.describe("SEC-05 Super-Admin passkeys, step-up and lock-outs", () => {
     const ids = admins.map((a) => a.id);
     await db.platformAdminPasskey.deleteMany({ where: { adminId: { in: ids } } });
     await db.platformAdmin.updateMany({ where: { id: { in: ids } }, data: { isActive: false } });
-    const keys = [...admins.map((a) => `platform:login:account:${sha256(a.email)}`), ...admins.map((a) => `platform:stepup:${a.id}`),
+    const keys = [sharedIpKey, sharedOptionsKey, ...admins.map((a) => `platform:login:account:${sha256(a.email)}`), ...admins.map((a) => `platform:stepup:${a.id}`),
       ...PlatformClient.ips.flatMap((ip) => [`platform:login:ip:${sha256(ip)}`, `platform:passkey:options:${sha256(ip)}`])];
     await db.rateLimit.deleteMany({ where: { key: { in: keys } } });
   });
@@ -573,12 +577,14 @@ test.describe("SEC-05 Super-Admin passkeys, step-up and lock-outs", () => {
   });
 
   test("the 21st passkey challenge from one address in 15 minutes is refused with 429", async () => {
+    await db.rateLimit.deleteMany({ where: { key: sharedOptionsKey } });
     const flood = new PlatformClient();
     for (let i = 1; i <= 20; i += 1) expect((await flood.send("POST", "/super-admin/api/login/options")).status, `request ${i}`).toBe(200);
     const blocked = await flood.send("POST", "/super-admin/api/login/options");
     expect(blocked.status).toBe(429);
     expect(blocked.headers.get("retry-after")).toBe("900");
-    expect((await new PlatformClient().send("POST", "/super-admin/api/login/options")).status, "other addresses unaffected").toBe(200);
+    // With no trusted proxy there is only one shared address, so there is no "other" one to check.
+    if (process.env.TRUSTED_PROXY_HOPS?.trim() !== "0") expect((await new PlatformClient().send("POST", "/super-admin/api/login/options")).status, "other addresses unaffected").toBe(200);
   });
 
   test("cross-origin and origin-less POSTs to the Super-Admin API are refused with 403", async () => {

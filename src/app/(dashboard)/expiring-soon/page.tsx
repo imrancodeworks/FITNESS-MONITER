@@ -1,17 +1,17 @@
-import { istDayDiff, formatIst } from "@/lib/ist-date";
-import { requirePageCapability } from "@/lib/auth-guard";
-import { expiryWarningDaysFor } from "@/lib/gym-settings";
-import { getCurrentGym } from "@/lib/gym";
-import { prisma } from "@/lib/prisma";
+import { istDayDiff, formatIst, istStartOfDay } from "@/shared/ist-date";
+import { requirePageCapability } from "@/backend/auth-guard";
+import { expiryWarningDaysFor } from "@/backend/gym-settings";
+import { getCurrentGym } from "@/backend/gym";
+import { prisma } from "@/backend/prisma";
 import { addDays } from "date-fns";
 import Link from "next/link";
 import { AlertTriangle, ChevronLeft, ChevronRight, Eye, RefreshCw } from "lucide-react";
 import { connection } from "next/server";
-import WhatsAppButton from "@/components/WhatsAppButton";
-import { deskReminderText, waMeLink } from "@/lib/messages";
-import { formatINR } from "@/lib/payments";
-import { getAppBaseUrl, publicPayUrl } from "@/lib/receipt-link";
-import { shouldMaskPhones, formatMemberPhone } from "@/lib/phone-mask";
+import WhatsAppButton from "@/frontend/components/WhatsAppButton";
+import { deskReminderText, waMeLink } from "@/shared/messages";
+import { formatINR } from "@/shared/payments";
+import { getAppBaseUrl, publicPayUrl } from "@/backend/receipt-link";
+import { shouldMaskPhones, formatMemberPhone } from "@/backend/phone-mask";
 
 function reminderLink(
   gym: { name: string; upiId: string },
@@ -33,7 +33,7 @@ function reminderLink(
     memberName: m.member.fullName,
     gymName: gym.name,
     dateLabel: formatIst(m.endDate, "dd MMM yyyy"),
-    isPast: m.endDate < now,
+    isPast: m.endDate < istStartOfDay(now),
     amount,
     upiLink,
   });
@@ -56,13 +56,15 @@ export default async function ExpiringSoonPage({ searchParams }: PageProps<"/exp
 
   // Read expiry warning days from settings
   const warningDays = await expiryWarningDaysFor(gym.id);
-  const warningDate = addDays(now, warningDays);
+  // End dates are midnight IST of the last valid day, so compare days, not clock times.
+  const today = istStartOfDay(now);
+  const warningDate = addDays(today, warningDays);
 
   const where = {
     gymId: gym.id,
     member: { isArchived: false },
     endDate: {
-      gte: now,
+      gte: today,
       lte: warningDate,
     },
   };

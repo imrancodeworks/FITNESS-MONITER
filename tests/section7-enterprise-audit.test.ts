@@ -4,16 +4,16 @@ import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { loadEnvConfig } from "@next/env";
 loadEnvConfig(process.cwd());
 
-import { prisma } from "../src/lib/prisma";
-import { chainBranchStats } from "../src/lib/hq";
-import { canCheckInAt, membersForDevicePunches } from "../src/lib/roaming";
-import { ptCommission, sessionCommission } from "../src/lib/crm";
-import { istMonthRange, trainerMonthStats } from "../src/lib/trainer-stats";
-import { computeStreak } from "../src/lib/member-app";
-import { issueOtp, memberPassToken, signMemberLink, verifyMemberLink, verifyMemberPass, verifyOtp } from "../src/lib/member-auth";
-import { assignMemberSlotTx, isOneHourSlot, redeemAmenityCreditTx } from "../src/lib/task5";
-import { evaluateAccess } from "../src/lib/access";
-import { istAddDays, istDateKey, istToday } from "../src/lib/ist-date";
+import { prisma } from "../src/backend/prisma";
+import { chainBranchStats } from "../src/backend/hq";
+import { canCheckInAt, membersForDevicePunches } from "../src/backend/roaming";
+import { ptCommission, sessionCommission } from "../src/shared/crm";
+import { istMonthRange, trainerMonthStats } from "../src/backend/trainer-stats";
+import { computeStreak } from "../src/backend/member-app";
+import { issueOtp, memberPassToken, signMemberLink, verifyMemberLink, verifyMemberPass, verifyOtp } from "../src/backend/member-auth";
+import { assignMemberSlotTx, isOneHourSlot, redeemAmenityCreditTx } from "../src/backend/task5";
+import { evaluateAccess } from "../src/shared/access";
+import { istAddDays, istDateKey, istToday } from "../src/shared/ist-date";
 
 const run = randomBytes(3).toString("hex");
 let orgId = "";

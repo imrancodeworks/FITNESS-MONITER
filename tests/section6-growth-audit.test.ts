@@ -4,16 +4,16 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { loadEnvConfig } from "@next/env";
 loadEnvConfig(process.cwd());
 
-import { prisma } from "../src/lib/prisma";
-import { normalizeIndianPhone } from "../src/lib/phone";
-import { needsFollowUpToday } from "../src/lib/crm";
-import { encryptSecret, decryptSecret } from "../src/lib/crypto";
-import { getInstagramPostsRoi } from "../src/lib/instagram";
-import { getDormantMembers, getMoneyLostSummary, getAbsentActiveMembers } from "../src/lib/retention";
-import { calculateShiftExpectedCash, recordCashDrawerClose } from "../src/lib/cash-close";
-import { EXPENSE_CATEGORIES, EXPENSE_PAYMENT_MODES, getProfitLoss, getProfitLossTrend } from "../src/lib/profit-loss";
-import { istAddDays, istAddMonths, istDateKey, istEndOfDay, istMidnight, istStartOfDay, istToday } from "../src/lib/ist-date";
-import { createOnboardingMilestones, recordPosSaleTx } from "../src/lib/task5";
+import { prisma } from "../src/backend/prisma";
+import { normalizeIndianPhone } from "../src/shared/phone";
+import { needsFollowUpToday } from "../src/shared/crm";
+import { encryptSecret, decryptSecret } from "../src/backend/crypto";
+import { getInstagramPostsRoi } from "../src/backend/instagram";
+import { getDormantMembers, getMoneyLostSummary, getAbsentActiveMembers } from "../src/backend/retention";
+import { calculateShiftExpectedCash, recordCashDrawerClose } from "../src/backend/cash-close";
+import { EXPENSE_CATEGORIES, EXPENSE_PAYMENT_MODES, getProfitLoss, getProfitLossTrend } from "../src/backend/profit-loss";
+import { istAddDays, istAddMonths, istDateKey, istEndOfDay, istMidnight, istStartOfDay, istToday } from "../src/shared/ist-date";
+import { createOnboardingMilestones, recordPosSaleTx } from "../src/backend/task5";
 
 const run = randomBytes(3).toString("hex");
 let gymA: { id: string };

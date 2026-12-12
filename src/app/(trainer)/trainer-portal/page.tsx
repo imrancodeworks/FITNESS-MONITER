@@ -1,17 +1,17 @@
-import { formatIst } from "@/lib/ist-date";
+import { formatIst } from "@/shared/ist-date";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { CalendarCheck, Dumbbell, IndianRupee, LogOut, Users } from "lucide-react";
-import { prisma } from "@/lib/prisma";
-import { requirePageCapability } from "@/lib/auth-guard";
-import { logout } from "@/app/actions/auth";
-import { formatINR, round2 } from "@/lib/payments";
-import { formatIstTime, istDateKey } from "@/lib/time";
-import { istMonthRange } from "@/lib/trainer-stats";
-import { SessionPunchButton } from "@/components/trainers/TrainerActions";
-import { isFeatureEnabled } from "@/lib/feature-flags";
-import { istEndOfDay } from "@/lib/ist-date";
-import OnboardingTasksWidget from "@/components/member/OnboardingTasksWidget";
+import { prisma } from "@/backend/prisma";
+import { requirePageCapability } from "@/backend/auth-guard";
+import { logout } from "@/backend/actions/auth";
+import { formatINR, round2 } from "@/shared/payments";
+import { formatIstTime, istDateKey } from "@/shared/time";
+import { istMonthRange } from "@/backend/trainer-stats";
+import { SessionPunchButton } from "@/frontend/components/trainers/TrainerActions";
+import { isFeatureEnabled } from "@/backend/feature-flags";
+import { istEndOfDay } from "@/shared/ist-date";
+import OnboardingTasksWidget from "@/frontend/components/member/OnboardingTasksWidget";
 
 export const metadata = { title: "Trainer Portal" };
 

@@ -1,6 +1,6 @@
-import { requirePageCapability } from "@/lib/auth-guard";
-import { getCurrentGym } from "@/lib/gym";
-import MemberImport from "@/components/members/MemberImport";
+import { requirePageCapability } from "@/backend/auth-guard";
+import { getCurrentGym } from "@/backend/gym";
+import MemberImport from "@/frontend/components/members/MemberImport";
 
 export default async function MemberImportPage() {
   await requirePageCapability("finance.view");

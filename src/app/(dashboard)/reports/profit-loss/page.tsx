@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { requirePageCapability } from "@/lib/auth-guard";
-import { getCurrentGym } from "@/lib/gym";
-import { requireFeatureForPage } from "@/lib/feature-flags";
-import { istMonthRange, parseProfitLossMonth, getProfitLoss, getProfitLossTrend, EXPENSE_CATEGORIES, type TrendRow } from "@/lib/profit-loss";
-import { prisma } from "@/lib/prisma";
-import { recordGymExpense, voidGymExpense } from "@/app/actions/profit-loss";
-import PrintButton from "@/components/PrintButton";
+import { requirePageCapability } from "@/backend/auth-guard";
+import { getCurrentGym } from "@/backend/gym";
+import { requireFeatureForPage } from "@/backend/feature-flags";
+import { istMonthRange, parseProfitLossMonth, getProfitLoss, getProfitLossTrend, EXPENSE_CATEGORIES, type TrendRow } from "@/backend/profit-loss";
+import { prisma } from "@/backend/prisma";
+import { recordGymExpense, voidGymExpense } from "@/backend/actions/profit-loss";
+import PrintButton from "@/frontend/components/PrintButton";
 
 const paramsSchema = z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional(), trend: z.enum(["6", "12"]).optional(), page: z.string().regex(/^\d{1,6}$/).optional() });
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
@@ -58,8 +58,8 @@ export default async function ProfitLossPage({ searchParams }: { searchParams: P
     <p className="rounded-xl border border-[#DAF7A6]/40 bg-[#DAF7A6]/10 p-4 text-sm leading-6">{summaryLine}</p>
     <section aria-label="Monthly financial summary" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 [&>*]:min-w-0">
       <Metric title="Total collected" value={money.format(summary.revenue)} color="#FF5733" detail={`Membership ${money.format(summary.membershipRevenue)} · PT ${money.format(summary.ptRevenue)} · POS ${money.format(summary.posRevenue)}`}/>
-      <Metric title="Total expenses" value={money.format(summary.totalOutflow)} color="#FF7597" detail={`Operating ${money.format(summary.expenseTotal)} · trainer payroll ${money.format(summary.trainerPayroll)}`}/>
-      <Metric title={summary.netProfit >= 0 ? "Net profit" : "Net loss"} value={`${summary.netProfit < 0 ? "−" : ""}${money.format(Math.abs(summary.netProfit))}`} color={summary.netProfit >= 0 ? "#DAF7A6" : "#C70039"} detail={`Base salary ${money.format(summary.trainerBaseSalary)} + session commission ${money.format(summary.trainerCommissions)}`}/>
+      <Metric title="Total expenses" value={money.format(summary.totalOutflow)} color="#FF7597" detail={`Operating ${money.format(summary.expenseTotal)} · trainer payroll ${money.format(summary.trainerPayroll)} · staff & bonus ${money.format(summary.staffPayroll)}`}/>
+      <Metric title={summary.netProfit >= 0 ? "Net profit" : "Net loss"} value={`${summary.netProfit < 0 ? "−" : ""}${money.format(Math.abs(summary.netProfit))}`} color={summary.netProfit >= 0 ? "#DAF7A6" : "#FF7597"} detail={`Base salary ${money.format(summary.trainerBaseSalary)} + session commission ${money.format(summary.trainerCommissions)}`}/>
       <Metric title="Profit margin" value={`${summary.marginPct.toFixed(1)}%`} color="#FFC300" detail={`Pending membership dues: ${money.format(summary.pendingDues)}`}/>
     </section>
     <section className="grid gap-5 xl:grid-cols-[2fr_1fr] [&>*]:min-w-0">

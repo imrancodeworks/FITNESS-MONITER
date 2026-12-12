@@ -1,12 +1,12 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import ExcelJS from "exceljs";
-import { prisma } from "../src/lib/prisma";
-import { capabilityDeniedResponse } from "../src/lib/auth-guard";
-import { MEMBER_IMPORT_HEADERS, importMembersInTransaction, normalizeIndianPhone, previewMemberImport, sanitizeSpreadsheetCell } from "../src/lib/member-import";
-import { featureDefaultsForTier, provisionTenant, provisionTenantInTransaction, type TenantInput } from "../src/lib/tenant-provisioning";
-import { getMemberExportBatch, memberCsvCell, memberExportLine, recordMemberExportAudit } from "../src/lib/member-export";
-import { istDateKey } from "../src/lib/ist-date";
+import { prisma } from "../src/backend/prisma";
+import { capabilityDeniedResponse } from "../src/backend/auth-guard";
+import { MEMBER_IMPORT_HEADERS, importMembersInTransaction, normalizeIndianPhone, previewMemberImport, sanitizeSpreadsheetCell } from "../src/backend/member-import";
+import { featureDefaultsForTier, provisionTenant, provisionTenantInTransaction, type TenantInput } from "../src/backend/tenant-provisioning";
+import { getMemberExportBatch, memberCsvCell, memberExportLine, recordMemberExportAudit } from "../src/backend/member-export";
+import { istDateKey } from "../src/shared/ist-date";
 
 const suffix = () => `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 const csvQuote = (v: string) => `"${v.replace(/"/g, '""')}"`;

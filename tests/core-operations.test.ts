@@ -3,14 +3,14 @@ import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { loadEnvConfig } from "@next/env";
 loadEnvConfig(process.cwd());
-import { prisma } from "../src/lib/prisma";
-import { BillingError, collectPayment, createMembershipWithPayment, uniqueViolationOn, voidPayment, type PaymentInput } from "../src/lib/billing";
-import { computeInclusiveGst, GYM_SAC_CODE, membershipBalance, round2, type PaymentModeValue } from "../src/lib/payments";
-import { freezeMembership, unfreezeMembership } from "../src/lib/membership-freeze";
-import { previewMemberImport } from "../src/lib/member-import";
-import { memberCsvCell, memberExportLine } from "../src/lib/member-export";
-import { resolvePayTarget } from "../src/lib/pay";
-import { istAddDays, istAddMonths, istDateKey, istStartOfDay, istToday } from "../src/lib/ist-date";
+import { prisma } from "../src/backend/prisma";
+import { BillingError, collectPayment, createMembershipWithPayment, uniqueViolationOn, voidPayment, type PaymentInput } from "../src/backend/billing";
+import { computeInclusiveGst, GYM_SAC_CODE, membershipBalance, round2, type PaymentModeValue } from "../src/shared/payments";
+import { freezeMembership, unfreezeMembership } from "../src/backend/membership-freeze";
+import { previewMemberImport } from "../src/backend/member-import";
+import { memberCsvCell, memberExportLine } from "../src/backend/member-export";
+import { resolvePayTarget } from "../src/backend/pay";
+import { istAddDays, istAddMonths, istDateKey, istStartOfDay, istToday } from "../src/shared/ist-date";
 
 /**
  * Section 4 — core gym operations and financial integrity, against the real billing,

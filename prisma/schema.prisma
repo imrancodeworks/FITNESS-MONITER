@@ -95,6 +95,7 @@ model Gym {
   amenityUsageLogs     AmenityUsageLog[]
   slots                GymSlot[]
   expenses             GymExpense[]
+  payrollPayments      PayrollPayment[]
 
   @@index([organizationId])
   @@index([name(ops: raw("text_pattern_ops"))], map: "Gym_name_pattern_idx")
@@ -205,6 +206,8 @@ model User {
   /// Deactivated staff cannot sign in; existing sessions stop working immediately.
   /// (Users are never deleted: payments and audit logs reference them.)
   isActive           Boolean       @default(true)
+  /// Fixed monthly salary in INR for payroll. Trainer profiles keep theirs on Trainer.
+  monthlySalary      Float         @default(0)
   /// Set for new accounts and admin password resets; forces a change at next sign-in.
   mustChangePassword Boolean       @default(false)
   /// Bumped on password change/reset, role change and deactivation; JWTs
@@ -1112,4 +1115,26 @@ model GymSlot {
   members Member[]
 
   @@index([gymId, isActive])
+}
+
+/// One row per employee per month, so nobody can be paid twice for the same month.
+/// payeeId is a Trainer or User id (no FK: the row is a snapshot that must survive them).
+model PayrollPayment {
+  id          String             @id @default(uuid())
+  gymId       String
+  gym         Gym                @relation(fields: [gymId], references: [id])
+  month       String // "YYYY-MM" (IST)
+  payeeType   String // TRAINER | STAFF
+  payeeId     String
+  payeeName   String
+  baseSalary  Float
+  commission  Float              @default(0)
+  bonus       Float              @default(0)
+  bonusNote   String?
+  totalAmount Float
+  paymentMode ExpensePaymentMode
+  paidById    String
+  paidAt      DateTime           @default(now())
+
+  @@unique([gymId, month, payeeType, payeeId])
 }

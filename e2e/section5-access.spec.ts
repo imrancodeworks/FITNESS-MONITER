@@ -3,11 +3,11 @@ import { loadEnvConfig } from "@next/env";
 import { randomInt } from "node:crypto";
 import { MatrixGym, MATRIX_GYM_ID, staffLogin, STAFF } from "./matrix-fixtures";
 import { callAction, form, loadActions } from "./server-actions";
-import { istAddDays, istEndOfDay, istStartOfDay, istToday } from "../src/lib/ist-date";
-import { issueScanSession, kioskQrToken } from "../src/lib/kiosk";
-import { memberPassToken } from "../src/lib/member-auth";
-import { devicePushToken } from "../src/lib/devices";
-import { webauthnOrigin, webauthnRpId } from "../src/lib/env";
+import { istAddDays, istEndOfDay, istStartOfDay, istToday } from "../src/shared/ist-date";
+import { issueScanSession, kioskQrToken } from "../src/backend/kiosk";
+import { memberPassToken } from "../src/backend/member-auth";
+import { devicePushToken } from "../src/backend/devices";
+import { webauthnOrigin, webauthnRpId } from "../src/backend/env";
 import { SoftAuthenticator } from "../tests/helpers/soft-authenticator";
 
 loadEnvConfig(process.cwd());
@@ -439,9 +439,11 @@ test("ACC-06: ADMS /adms/[token]/iclock/*, legacy /api/iclock/*, and /api/hardwa
   });
   expect(badBridge.status()).toBe(403);
 
+  // A live punch: anything older than 24 h is backfill, which is recorded but never used to deny.
+  const liveTs = new Date().toLocaleString("sv-SE", { timeZone: "Asia/Kolkata" });
   const okBridge = await request.post(`${BASE}/api/hardware/punch`, {
     headers: { "x-device-serial": sn, authorization: `Bearer ${dev.secretKey}` },
-    data: { punches: [{ pin: member.biometricId, timestamp: "2026-12-04 09:00:00", direction: "IN" }] },
+    data: { punches: [{ pin: member.biometricId, timestamp: liveTs, direction: "IN" }] },
   });
   expect(okBridge.status()).toBe(200);
   const bridgeJson = await okBridge.json();

@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { derivedAccessStatus, evaluateAccess, type AccessMember } from "../src/lib/access";
-import { excelCellToIst, parseMachineTimestamp } from "../src/lib/attendance-import";
+import { derivedAccessStatus, evaluateAccess, type AccessMember } from "../src/shared/access";
+import { excelCellToIst, parseMachineTimestamp } from "../src/backend/attendance-import";
 
 // 2026-12-05 00:00 IST
 const DAY = new Date("2026-12-04T18:30:00Z");

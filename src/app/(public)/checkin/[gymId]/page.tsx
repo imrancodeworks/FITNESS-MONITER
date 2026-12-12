@@ -1,12 +1,12 @@
 import { connection } from "next/server";
 import { Clock, QrCode } from "lucide-react";
-import { prisma } from "@/lib/prisma";
-import { issueScanSession, verifyKioskQrToken } from "@/lib/kiosk";
-import CheckinForm from "@/components/public/CheckinForm";
-import { getMemberSessionId } from "@/lib/member-auth";
-import { canCheckInAt } from "@/lib/roaming";
-import { isFeatureEnabled } from "@/lib/feature-flags";
-import { getGymSubscriptionLifecycle } from "@/lib/entitlements";
+import { prisma } from "@/backend/prisma";
+import { issueScanSession, verifyKioskQrToken } from "@/backend/kiosk";
+import CheckinForm from "@/frontend/components/public/CheckinForm";
+import { getMemberSessionId } from "@/backend/member-auth";
+import { canCheckInAt } from "@/backend/roaming";
+import { isFeatureEnabled } from "@/backend/feature-flags";
+import { getGymSubscriptionLifecycle } from "@/backend/entitlements";
 
 export default async function KioskCheckinPage({ params, searchParams }: PageProps<"/checkin/[gymId]">) {
   await connection();

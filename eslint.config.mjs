@@ -7,7 +7,7 @@ const eslintConfig = defineConfig([
   ...nextTs,
   {
     // CommonJS entry points (Node launchers, PM2/systemd helpers, Prisma seed) legitimately use require().
-    files: ["**/*.cjs", "scripts/**/*.js", "prisma/**/*.js", "check.js"],
+    files: ["**/*.cjs", "scripts/**/*.js", "prisma/**/*.js"],
     rules: { "@typescript-eslint/no-require-imports": "off" },
   },
   {
@@ -25,6 +25,7 @@ const eslintConfig = defineConfig([
     // Generated test output.
     "playwright-report/**",
     "test-results/**",
+    "unwanted_items/**",
   ]),
 ]);
 

@@ -2,12 +2,12 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { Prisma } from "@prisma/client";
 import { readFileSync } from "node:fs";
-import { calculateBmi, validateMealSlots } from "../src/lib/diet-engine";
-import { evaluateAccess } from "../src/lib/access";
-import { istStartOfDay } from "../src/lib/ist-date";
-import { prisma } from "../src/lib/prisma";
-import { assignMemberSlotTx, bodyMetricsSchema, calculatePosTotal, createOnboardingMilestones, isOneHourSlot, recordPosSaleTx, redeemAmenityCreditTx, saveDietPlanTx } from "../src/lib/task5";
-import { calculateShiftExpectedCash } from "../src/lib/cash-close";
+import { calculateBmi, validateMealSlots } from "../src/backend/diet-engine";
+import { evaluateAccess } from "../src/shared/access";
+import { istStartOfDay } from "../src/shared/ist-date";
+import { prisma } from "../src/backend/prisma";
+import { assignMemberSlotTx, bodyMetricsSchema, calculatePosTotal, createOnboardingMilestones, isOneHourSlot, recordPosSaleTx, redeemAmenityCreditTx, saveDietPlanTx } from "../src/backend/task5";
+import { calculateShiftExpectedCash } from "../src/backend/cash-close";
 
 describe("Task 5 pure security and domain checks", () => {
   it("computes BMI and rejects out-of-range body metrics", () => {

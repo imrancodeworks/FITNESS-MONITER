@@ -1,14 +1,15 @@
-import { requirePageCapability } from "@/lib/auth-guard";
+import { requirePageCapability } from "@/backend/auth-guard";
 import { connection } from "next/server";
-import { BellRing, CalendarClock, Trophy, UsersRound } from "lucide-react";
-import { prisma } from "@/lib/prisma";
-import { getCurrentGym } from "@/lib/gym";
-import { needsFollowUpToday, type LeadDTO } from "@/lib/crm";
-import { istDateKey } from "@/lib/time";
-import LeadsBoard from "@/components/leads/LeadsBoard";
-import RateCardQrPoster from "@/components/RateCardQrPoster";
-import { requireFeatureForPage } from "@/lib/feature-flags";
-import { shouldMaskPhones, formatMemberPhone } from "@/lib/phone-mask";
+import { BellRing, CalendarClock, FileSpreadsheet, FileText, Trophy, UsersRound } from "lucide-react";
+import { prisma } from "@/backend/prisma";
+import { can } from "@/shared/permissions";
+import { getCurrentGym } from "@/backend/gym";
+import { needsFollowUpToday, type LeadDTO } from "@/shared/crm";
+import { istDateKey } from "@/shared/time";
+import LeadsBoard from "@/frontend/components/leads/LeadsBoard";
+import RateCardQrPoster from "@/frontend/components/RateCardQrPoster";
+import { requireFeatureForPage } from "@/backend/feature-flags";
+import { shouldMaskPhones, formatMemberPhone } from "@/backend/phone-mask";
 
 const CLOSED_LEAD_WINDOW_DAYS = 45;
 
@@ -75,9 +76,22 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-6">
-      <div className="border-b border-slate-800 pb-5">
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Leads CRM</h1>
-        <p className="mt-1 text-sm text-slate-400">Walk-ins, ads and referrals — from first enquiry to paying member.</p>
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-800 pb-5">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Leads CRM</h1>
+          <p className="mt-1 text-sm text-slate-400">Walk-ins, ads and referrals — from first enquiry to paying member.</p>
+        </div>
+        {can(ctx, "finance.view") && (
+          // Plain <a>, never <Link>: prefetching would run a full export and write an audit row on every visit.
+          <div className="flex flex-wrap gap-2">
+            <a href="/api/export/leads?format=xlsx" download className="inline-flex h-10 items-center gap-2 rounded-md border border-border px-4 text-sm font-medium">
+              <FileSpreadsheet className="h-4 w-4" aria-hidden="true" /> Download Excel
+            </a>
+            <a href="/api/export/leads?format=pdf" download className="inline-flex h-10 items-center gap-2 rounded-md border border-border px-4 text-sm font-medium">
+              <FileText className="h-4 w-4" aria-hidden="true" /> Download PDF
+            </a>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">

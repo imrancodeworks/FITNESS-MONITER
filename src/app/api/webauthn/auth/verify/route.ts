@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { readJsonRequest, WebAuthnAuthVerifyBody } from "@/lib/route-schemas";
-import { guardFeatureForApi } from "@/lib/feature-flags";
-import { hitPlanRateLimit } from "@/lib/plan-rules";
-import { clientIp } from "@/lib/client-ip";
-import { publicWebAuthnError } from "@/lib/webauthn-errors";
-import { verifyFingerprintCheckIn } from "@/lib/webauthn";
-import { getGymSubscriptionLifecycle } from "@/lib/entitlements";
+import { readJsonRequest, WebAuthnAuthVerifyBody } from "@/backend/route-schemas";
+import { guardFeatureForApi } from "@/backend/feature-flags";
+import { hitPlanRateLimit } from "@/backend/plan-rules";
+import { clientIp } from "@/backend/client-ip";
+import { publicWebAuthnError } from "@/backend/webauthn-errors";
+import { verifyFingerprintCheckIn } from "@/backend/webauthn";
+import { getGymSubscriptionLifecycle } from "@/backend/entitlements";
 
 export async function POST(req: NextRequest) {
   try {

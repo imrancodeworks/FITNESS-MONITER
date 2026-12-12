@@ -1,15 +1,15 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { prisma } from "../src/lib/prisma";
+import { prisma } from "../src/backend/prisma";
 import {
   isFeatureEnabled,
   guardFeatureForApi,
   assertFeatureForAction,
-} from "../src/lib/feature-flags";
-import { setGymSetting } from "../src/lib/gym-settings";
-import { signReceiptToken, verifyReceiptToken } from "../src/lib/receipt-link";
-import { renderReceiptHtml } from "../src/lib/receipt";
-import { requestIp } from "@/lib/devices";
+} from "../src/backend/feature-flags";
+import { setGymSetting } from "../src/backend/gym-settings";
+import { signReceiptToken, verifyReceiptToken } from "../src/backend/receipt-link";
+import { renderReceiptHtml } from "../src/backend/receipt";
+import { requestIp } from "@/backend/devices";
 
 describe("Feature Flags, Biometric & Receipt Security", () => {
   it("Disabled feature flag guards reject API access with 403 and block Server Actions", async () => {

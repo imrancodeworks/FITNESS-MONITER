@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { ACTIVE_GYM_COOKIE } from "@/lib/auth-guard";
-import { requirePlatformAdmin } from "@/lib/platform-auth";
-import { platformNotFound, platformSameOrigin } from "@/lib/platform-http";
-import { SESSION_COOKIE } from "@/lib/session";
+import { ACTIVE_GYM_COOKIE } from "@/backend/auth-guard";
+import { requirePlatformAdmin } from "@/backend/platform-auth";
+import { platformNotFound, platformSameOrigin } from "@/backend/platform-http";
+import { SESSION_COOKIE } from "@/backend/session";
 
 /** Clears the gym preview while preserving the isolated Path=/super-admin session. */
 export async function POST(request: Request) {

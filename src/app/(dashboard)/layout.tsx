@@ -1,17 +1,17 @@
-import { Sidebar, type SidebarBranches, type SidebarGym } from "@/components/Sidebar";
+import { Sidebar, type SidebarBranches, type SidebarGym } from "@/frontend/components/Sidebar";
 import { redirect } from "next/navigation";
-import { getCurrentGym } from "@/lib/gym";
-import { requirePageCapability } from "@/lib/auth-guard";
-import { can } from "@/lib/permissions";
-import { prisma } from "@/lib/prisma";
-import { istDateKey } from "@/lib/time";
-import { getGymFeatureFlags } from "@/lib/feature-flags";
-import { getEntitledFeatureMap, getGymSubscriptionLifecycle, shouldShowGraceBanner } from "@/lib/entitlements";
-import { formatIst } from "@/lib/ist-date";
-import BackButton from "@/components/BackButton";
-import LiveRefresh from "@/components/LiveRefresh";
-import { DemoSandboxRibbon } from "@/components/demo/DemoSandboxRibbon";
-import { FEATURE_FLAGS, PLAN_LABELS, requiredPlanFor } from "@/lib/plan-catalog";
+import { getCurrentGym } from "@/backend/gym";
+import { requirePageCapability } from "@/backend/auth-guard";
+import { can } from "@/shared/permissions";
+import { prisma } from "@/backend/prisma";
+import { istDateKey } from "@/shared/time";
+import { getGymFeatureFlags } from "@/backend/feature-flags";
+import { getEntitledFeatureMap, getGymSubscriptionLifecycle, shouldShowGraceBanner } from "@/backend/entitlements";
+import { formatIst } from "@/shared/ist-date";
+import BackButton from "@/frontend/components/BackButton";
+import LiveRefresh from "@/frontend/components/LiveRefresh";
+import { DemoSandboxRibbon } from "@/frontend/components/demo/DemoSandboxRibbon";
+import { FEATURE_FLAGS, PLAN_LABELS, requiredPlanFor } from "@/shared/plan-catalog";
 
 export const dynamic = "force-dynamic";
 

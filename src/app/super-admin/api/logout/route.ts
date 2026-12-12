@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { clientIp } from "@/lib/client-ip";
-import { requirePlatformAdmin, recordPlatformLogout } from "@/lib/platform-auth";
-import { PLATFORM_ADMIN_COOKIE, platformCookieOptions } from "@/lib/platform-session";
-import { platformNotFound, platformSameOrigin } from "@/lib/platform-http";
+import { clientIp } from "@/backend/client-ip";
+import { requirePlatformAdmin, recordPlatformLogout } from "@/backend/platform-auth";
+import { PLATFORM_ADMIN_COOKIE, platformCookieOptions } from "@/backend/platform-session";
+import { platformNotFound, platformSameOrigin } from "@/backend/platform-http";
 
 export async function POST(request: Request) {
   const hidden = platformNotFound(request);

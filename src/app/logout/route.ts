@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { ACTIVE_GYM_COOKIE } from "@/lib/auth-guard";
-import { SESSION_COOKIE, sessionCookieOptions } from "@/lib/session";
+import { ACTIVE_GYM_COOKIE } from "@/backend/auth-guard";
+import { SESSION_COOKIE, sessionCookieOptions } from "@/backend/session";
 
 export const dynamic = "force-dynamic";
 

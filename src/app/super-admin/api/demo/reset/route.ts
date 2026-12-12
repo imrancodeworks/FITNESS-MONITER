@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { clientIp } from "@/lib/client-ip";
-import { requirePlatformAdmin } from "@/lib/platform-auth";
-import { platformApiError, platformNotFound, platformSameOrigin, readPlatformJson } from "@/lib/platform-http";
-import { resetDemoGymSandbox } from "@/lib/demo-sandbox";
+import { clientIp } from "@/backend/client-ip";
+import { requirePlatformAdmin } from "@/backend/platform-auth";
+import { platformApiError, platformNotFound, platformSameOrigin, readPlatformJson } from "@/backend/platform-http";
+import { resetDemoGymSandbox } from "@/backend/demo-sandbox";
 
 const Input = z.object({ confirm: z.literal(true) }).strict();
 

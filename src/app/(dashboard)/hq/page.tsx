@@ -1,11 +1,11 @@
 import { connection } from "next/server";
 import { AlertCircle, Building2, DoorOpen, IndianRupee, Users } from "lucide-react";
-import { prisma } from "@/lib/prisma";
-import { requirePageCapability } from "@/lib/auth-guard";
-import { chainBranchStats, chainMonthlyRevenue } from "@/lib/hq";
-import { formatINR, round2 } from "@/lib/payments";
-import OpenBranchButton from "@/components/hq/OpenBranchButton";
-import { requireFeatureForPage } from "@/lib/feature-flags";
+import { prisma } from "@/backend/prisma";
+import { requirePageCapability } from "@/backend/auth-guard";
+import { chainBranchStats, chainMonthlyRevenue } from "@/backend/hq";
+import { formatINR, round2 } from "@/shared/payments";
+import OpenBranchButton from "@/frontend/components/hq/OpenBranchButton";
+import { requireFeatureForPage } from "@/backend/feature-flags";
 
 function compactINR(n: number): string {
   if (n >= 1_00_00_000) return `₹${(n / 1_00_00_000).toFixed(1)}Cr`;

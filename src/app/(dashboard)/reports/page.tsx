@@ -1,8 +1,8 @@
-import { getCurrentGym } from "@/lib/gym";
-import { prisma } from "@/lib/prisma";
+import { getCurrentGym } from "@/backend/gym";
+import { prisma } from "@/backend/prisma";
 import { Banknote, TrendingUp, AlertCircle, CreditCard } from "lucide-react";
 import { connection } from "next/server";
-import { requirePageCapability } from "@/lib/auth-guard";
+import { requirePageCapability } from "@/backend/auth-guard";
 
 export default async function ReportsPage() {
   await connection();

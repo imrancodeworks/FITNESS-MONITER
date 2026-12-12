@@ -1,29 +1,32 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { prisma } from "../src/lib/prisma";
+import { prisma } from "../src/backend/prisma";
 import {
   freezeMembership,
   unfreezeMembership,
   isMemberFrozenToday,
-} from "../src/lib/membership-freeze";
-import { evaluateAccess } from "../src/lib/access";
-import { getAbsentActiveMembers } from "../src/lib/retention";
-import { createMembershipWithPayment } from "../src/lib/billing";
+} from "../src/backend/membership-freeze";
+import { evaluateAccess } from "../src/shared/access";
+import { getAbsentActiveMembers } from "../src/backend/retention";
+import { createMembershipWithPayment } from "../src/backend/billing";
 import {
   sanitizeCellValue,
   parseMachineTimestamp,
   parseAttendanceFile,
   importAttendancePunches,
-} from "../src/lib/attendance-import";
+} from "../src/backend/attendance-import";
 import {
   saveWebAuthnChallenge,
   consumeWebAuthnChallenge,
   getFingerprintAuthOptions,
-} from "../src/lib/webauthn";
-import { isFeatureEnabled, guardFeatureForApi } from "../src/lib/feature-flags";
-import { setGymSetting } from "../src/lib/gym-settings";
-import { istStartOfDay, istAddDays, istTodayKey, formatIst } from "../src/lib/ist-date";
+} from "../src/backend/webauthn";
+import { isFeatureEnabled, guardFeatureForApi } from "../src/backend/feature-flags";
+import { setGymSetting } from "../src/backend/gym-settings";
+import { istStartOfDay, istAddDays, istTodayKey, formatIst } from "../src/shared/ist-date";
 import ExcelJS from "exceljs";
+
+// IST calendar day `offset` days from now, so date rules are tested against the real "today".
+const istDay = (offset: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(Date.now() + offset * 86_400_000));
 
 describe("Task 3: Growth Modules Test Suite", () => {
   // ─── PART 1: Freeze / Pause Ledger ──────────────────────────────────────────
@@ -168,8 +171,8 @@ describe("Task 3: Growth Modules Test Suite", () => {
         async () => {
           await freezeMembership(gym.id, user.id, "BRANCH_MANAGER", {
             membershipId: "00000000-0000-0000-0000-000000000000",
-            startDate: "2026-12-10",
-            endDate: "2026-12-05",
+            startDate: istDay(20),
+            endDate: istDay(15),
             idempotencyKey: `fail_${Date.now()}`,
           });
         },

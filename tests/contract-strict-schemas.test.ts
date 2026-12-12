@@ -3,17 +3,17 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import type { ZodType } from "zod";
-import * as routeSchemas from "../src/lib/route-schemas";
-import * as platformSchemas from "../src/lib/platform-schemas";
-import { cashCloseInputSchema } from "../src/lib/cash-close";
-import { freezeInputSchema } from "../src/lib/membership-freeze";
-import { bodyMetricsSchema } from "../src/lib/task5";
+import * as routeSchemas from "../src/backend/route-schemas";
+import * as platformSchemas from "../src/backend/platform-schemas";
+import { cashCloseInputSchema } from "../src/backend/cash-close";
+import { freezeInputSchema } from "../src/backend/membership-freeze";
+import { bodyMetricsSchema } from "../src/backend/task5";
 
 /**
  * Contract gate: every server action and route handler must refuse fields it does
  * not define. Two layers:
  *  1. Static: every `z.object(...)` reachable from src/app (actions, route
- *     handlers, and the src/lib schemas they import) is strict. Open objects are
+ *     handlers, and the src/backend schemas they import) is strict. Open objects are
  *     allowed only for browser-defined WebAuthn credentials (ALLOW_OPEN_FILES, .passthrough()).
  *  2. Runtime: every exported request schema rejects a valid body plus one
  *     unknown field, and accepts the valid body.
@@ -66,10 +66,10 @@ export function zodObjects(src: string): Array<{ line: number; tail: string }> {
 const ALLOW_OPEN_FILES = new Set(["src/app/super-admin/api/login/route.ts", "src/app/super-admin/api/passkeys/verify/route.ts"]);
 
 const appFiles = walk(join(SRC, "app"));
-const actionFiles = appFiles.filter((f) => rel(f).startsWith("src/app/actions/"));
+const actionFiles = walk(join(SRC, "backend", "actions"));
 const routeFiles = appFiles.filter((f) => /[\\/]route\.ts$/.test(f));
-/** src/lib modules whose schemas actions or routes import. */
-const libSchemaFiles = walk(join(SRC, "lib")).filter((f) => /\bz\.object\(|z\.strictObject\(/.test(readFileSync(f, "utf8")));
+/** Backend and shared modules whose schemas actions or routes import. */
+const libSchemaFiles = [...walk(join(SRC, "backend")), ...walk(join(SRC, "shared"))].filter((f) => !actionFiles.includes(f) && /\bz\.object\(|z\.strictObject\(/.test(readFileSync(f, "utf8")));
 
 describe("Contract: request schemas refuse unknown fields", () => {
   it("every zod object in actions, route handlers and request-schema modules is strict", () => {

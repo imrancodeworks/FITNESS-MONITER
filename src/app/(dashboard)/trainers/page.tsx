@@ -1,20 +1,21 @@
-import { formatIst } from "@/lib/ist-date";
+import { formatIst, istStartOfDay } from "@/shared/ist-date";
 import Link from "next/link";
 import { connection } from "next/server";
 import { AlertTriangle, Award, CalendarCheck, IndianRupee, Power, Users, Wallet } from "lucide-react";
 
-import { prisma } from "@/lib/prisma";
-import { getCurrentGymId } from "@/lib/gym";
-import { requirePageCapability } from "@/lib/auth-guard";
-import { can } from "@/lib/permissions";
-import { formatINR } from "@/lib/payments";
-import { ptBalance } from "@/lib/crm";
-import { istDateKey } from "@/lib/time";
-import { istMonthRange, trainerMonthStats } from "@/lib/trainer-stats";
-import { cn } from "@/lib/utils";
-import { isFeatureEnabled } from "@/lib/feature-flags";
-import { toggleTrainerActive } from "@/app/actions/trainers";
-import { CancelPackageButton, EmptyTrainers, SessionPunchButton, TrainerToolbar } from "@/components/trainers/TrainerActions";
+import { prisma } from "@/backend/prisma";
+import { getCurrentGymId } from "@/backend/gym";
+import { requirePageCapability } from "@/backend/auth-guard";
+import { can } from "@/shared/permissions";
+import { formatINR } from "@/shared/payments";
+import { ptBalance } from "@/shared/crm";
+import { istDateKey } from "@/shared/time";
+import { istMonthRange, trainerMonthStats } from "@/backend/trainer-stats";
+import { cn } from "@/shared/utils";
+import { isFeatureEnabled } from "@/backend/feature-flags";
+import { getGymSetting } from "@/backend/gym-settings";
+import { toggleTrainerActive } from "@/backend/actions/trainers";
+import { CancelPackageButton, EmptyTrainers, SessionPunchButton, TrainerToolbar } from "@/frontend/components/trainers/TrainerActions";
 
 export default async function TrainersPage() {
   await connection();
@@ -76,6 +77,7 @@ export default async function TrainersPage() {
             members={members.map((m) => ({ id: m.id, label: `${m.fullName} · ${m.memberId}` }))}
             today={istDateKey(now)}
             canManageTrainers={canManage}
+            defaultCommission={Number((await getGymSetting(gymId, "defaultPtCommissionPercent")) ?? 20)}
           />
         </div>
       </div>
@@ -173,7 +175,7 @@ export default async function TrainersPage() {
                 {packages.map((p) => {
                   const remaining = p.totalSessions - p.completedSessions;
                   const pct = (p.completedSessions / p.totalSessions) * 100;
-                  const expired = p.endDate < now;
+                  const expired = p.endDate < istStartOfDay(now);
                   const { paid, balance } = ptBalance(p.packageFee, p.payments);
                   return (
                     <tr key={p.id} className="hover:bg-slate-800/30">

@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { useConfirm } from "@/components/ui/Confirm";
+import { useConfirm } from "@/frontend/components/ui/Confirm";
 
 type RuleValue = { maxActiveMembers: number; maxStaffUsers: number; monthlyInr: number; features: string[]; rateLimits: Record<string, number> };
 type RateRule = { key: string; label: string; min: number; max: number };

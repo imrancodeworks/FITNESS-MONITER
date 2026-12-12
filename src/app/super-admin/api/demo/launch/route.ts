@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { clientIp } from "@/lib/client-ip";
-import { requirePlatformAdmin } from "@/lib/platform-auth";
-import { platformApiError, platformNotFound, platformSameOrigin, readPlatformJson } from "@/lib/platform-http";
-import { launchDemoRolePreview } from "@/lib/demo-sandbox";
-import { DEMO_PREVIEW_TTL_SECONDS, SESSION_COOKIE, sessionCookieOptions } from "@/lib/session";
-import { prisma } from "@/lib/prisma";
+import { clientIp } from "@/backend/client-ip";
+import { requirePlatformAdmin } from "@/backend/platform-auth";
+import { platformApiError, platformNotFound, platformSameOrigin, readPlatformJson } from "@/backend/platform-http";
+import { launchDemoRolePreview } from "@/backend/demo-sandbox";
+import { DEMO_PREVIEW_TTL_SECONDS, SESSION_COOKIE, sessionCookieOptions } from "@/backend/session";
+import { prisma } from "@/backend/prisma";
 
 const Input = z.object({ role: z.enum(["BRANCH_MANAGER", "FRONT_DESK", "TRAINER"]) }).strict();
 

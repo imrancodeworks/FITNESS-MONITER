@@ -1,11 +1,11 @@
-import { formatIst } from "@/lib/ist-date";
-import { requirePageCapability } from "@/lib/auth-guard";
-import { prisma } from "@/lib/prisma";
+import { formatIst } from "@/shared/ist-date";
+import { requirePageCapability } from "@/backend/auth-guard";
+import { prisma } from "@/backend/prisma";
 import Link from "next/link";
 import { connection } from "next/server";
-import { getCurrentGym } from "@/lib/gym";
-import { PAYMENT_MODE_LABELS, formatINR, membershipBalance } from "@/lib/payments";
-import { rejectPaymentClaim } from "@/app/actions/pay-claim";
+import { getCurrentGym } from "@/backend/gym";
+import { PAYMENT_MODE_LABELS, formatINR, membershipBalance } from "@/shared/payments";
+import { rejectPaymentClaim } from "@/backend/actions/pay-claim";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 export default async function PaymentsPage({ searchParams }: PageProps<"/payments">) {

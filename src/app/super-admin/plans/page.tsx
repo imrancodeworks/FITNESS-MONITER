@@ -1,7 +1,7 @@
-import { requirePlatformAdminPage } from "@/lib/platform-auth";
-import { DEFAULT_PLAN_CATALOG, FEATURE_FLAGS, FEATURE_LABELS, PLAN_CATALOG, PLAN_LABELS, RATE_LIMIT_RULE_KEYS, RATE_LIMIT_RULES } from "@/lib/plan-catalog";
-import { PLAN_TIERS } from "@/lib/plan-rules";
-import { prisma } from "@/lib/prisma";
+import { requirePlatformAdminPage } from "@/backend/platform-auth";
+import { DEFAULT_PLAN_CATALOG, FEATURE_FLAGS, FEATURE_LABELS, PLAN_CATALOG, PLAN_LABELS, RATE_LIMIT_RULE_KEYS, RATE_LIMIT_RULES } from "@/shared/plan-catalog";
+import { PLAN_TIERS } from "@/backend/plan-rules";
+import { prisma } from "@/backend/prisma";
 import { Panel } from "../components";
 import { PlanRuleEditor } from "./plan-rule-editor";
 

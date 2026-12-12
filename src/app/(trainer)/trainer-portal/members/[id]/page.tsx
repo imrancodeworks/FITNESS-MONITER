@@ -1,11 +1,11 @@
 import { notFound, redirect } from "next/navigation";
-import { requirePageCapability } from "@/lib/auth-guard";
-import { prisma } from "@/lib/prisma";
-import { calculateBmi } from "@/lib/diet-engine";
-import { isFeatureEnabled } from "@/lib/feature-flags";
-import OnboardingChecklist from "@/components/member/OnboardingChecklist";
-import DietPlanBuilder from "@/components/member/DietPlanBuilder";
-import AmenityCreditsPanel from "@/components/member/AmenityCreditsPanel";
+import { requirePageCapability } from "@/backend/auth-guard";
+import { prisma } from "@/backend/prisma";
+import { calculateBmi } from "@/backend/diet-engine";
+import { isFeatureEnabled } from "@/backend/feature-flags";
+import OnboardingChecklist from "@/frontend/components/member/OnboardingChecklist";
+import DietPlanBuilder from "@/frontend/components/member/DietPlanBuilder";
+import AmenityCreditsPanel from "@/frontend/components/member/AmenityCreditsPanel";
 
 export default async function TrainerMemberProfile({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await requirePageCapability("pt.punch");

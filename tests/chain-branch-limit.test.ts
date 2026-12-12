@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { effectiveBranchLimit } from "../src/lib/plan-catalog";
-import { ChainMutationSchema, CreateChainSchema } from "../src/lib/platform-schemas";
+import { effectiveBranchLimit } from "../src/shared/plan-catalog";
+import { ChainMutationSchema, CreateChainSchema } from "../src/backend/platform-schemas";
 
 test("branch limit: platform-set value always wins", () => {
   assert.equal(effectiveBranchLimit(3, ["ENTERPRISE", "ENTERPRISE"]), 3);

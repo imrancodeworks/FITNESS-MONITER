@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { requirePlatformAdminPage } from "@/lib/platform-auth";
-import { getPlatformOverview } from "@/lib/platform-governance";
+import { requirePlatformAdminPage } from "@/backend/platform-auth";
+import { getPlatformOverview } from "@/backend/platform-governance";
 import { MetricCard, Panel } from "./components";
 
 const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
@@ -17,7 +17,7 @@ export default async function PlatformOverviewPage() {
       <MetricCard label="Trial" value={String(data.trial)} accent="#FFC300" />
       <MetricCard label="Expiring within 7 days" value={String(data.expiringSevenDays)} accent="#FFC300" />
       <MetricCard label="Grace period" value={String(data.grace)} accent="#FFC300" />
-      <MetricCard label="Suspended" value={String(data.suspended)} accent="#C70039" />
+      <MetricCard label="Suspended" value={String(data.suspended)} accent="#FF7597" />
     </div>
     <section className="mt-8 overflow-hidden rounded-2xl border border-white/10 bg-[#2C3E50]">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-5 py-4"><div><h2 className="font-semibold">Expiring soon</h2><p className="text-xs text-white/50">Next seven IST days · up to 20 gyms</p></div><Link prefetch={false} href="/super-admin/gyms?status=ACTIVE" className="text-sm font-medium text-[#DAF7A6] hover:underline">View gym directory</Link></div>

@@ -1,12 +1,12 @@
 import { connection } from "next/server";
 import { Camera, Users, CheckCircle2, DollarSign } from "lucide-react";
-import { requirePageCapability } from "@/lib/auth-guard";
-import { getCurrentGym } from "@/lib/gym";
-import { requireFeatureForPage } from "@/lib/feature-flags";
-import { can } from "@/lib/permissions";
-import { getInstagramPostsRoi } from "@/lib/instagram";
-import InstagramRoiView from "@/components/marketing/InstagramRoiView";
-import { formatINR } from "@/lib/payments";
+import { requirePageCapability } from "@/backend/auth-guard";
+import { getCurrentGym } from "@/backend/gym";
+import { requireFeatureForPage } from "@/backend/feature-flags";
+import { can } from "@/shared/permissions";
+import { getInstagramPostsRoi } from "@/backend/instagram";
+import InstagramRoiView from "@/frontend/components/marketing/InstagramRoiView";
+import { formatINR } from "@/shared/payments";
 
 interface PageProps {
   searchParams: Promise<{

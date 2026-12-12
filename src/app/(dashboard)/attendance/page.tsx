@@ -18,28 +18,28 @@ import {
   Users,
 } from "lucide-react";
 
-import { prisma } from "@/lib/prisma";
-import { getCurrentGym } from "@/lib/gym";
-import { requirePageCapability } from "@/lib/auth-guard";
-import { can, type CapabilitySubject } from "@/lib/permissions";
-import { shouldMaskPhones, formatMemberPhone } from "@/lib/phone-mask";
-import { getAppBaseUrl } from "@/lib/receipt-link";
-import { accessMemberInclude, devicePushToken, isDeviceOnline } from "@/lib/devices";
+import { prisma } from "@/backend/prisma";
+import { getCurrentGym } from "@/backend/gym";
+import { requirePageCapability } from "@/backend/auth-guard";
+import { can, type CapabilitySubject } from "@/shared/permissions";
+import { shouldMaskPhones, formatMemberPhone } from "@/backend/phone-mask";
+import { getAppBaseUrl } from "@/backend/receipt-link";
+import { accessMemberInclude, devicePushToken, isDeviceOnline } from "@/backend/devices";
 import {
   CHECK_IN_TYPE_LABELS,
   VERIFIED_STATUS_LABELS,
   evaluateAccess,
   isCheckInType,
   isVerifiedStatus,
-} from "@/lib/access";
-import { formatINR } from "@/lib/payments";
-import { formatIstTime, hourLabel, istDateKey } from "@/lib/time";
-import { cn } from "@/lib/utils";
-import { isFeatureEnabled } from "@/lib/feature-flags";
-import { slotAccessOptions } from "@/lib/slot-access";
-import { HourlyTrafficChart, WeeklyHeatmap } from "@/components/attendance/TrafficCharts";
-import AddDeviceForm from "@/components/attendance/AddDeviceForm";
-import { pushAccessListToDevice, rotateDeviceKey, toggleDevice } from "@/app/actions/devices";
+} from "@/shared/access";
+import { formatINR } from "@/shared/payments";
+import { formatIstTime, hourLabel, istDateKey } from "@/shared/time";
+import { cn } from "@/shared/utils";
+import { isFeatureEnabled } from "@/backend/feature-flags";
+import { slotAccessOptions } from "@/backend/slot-access";
+import { HourlyTrafficChart, WeeklyHeatmap } from "@/frontend/components/attendance/TrafficCharts";
+import AddDeviceForm from "@/frontend/components/attendance/AddDeviceForm";
+import { pushAccessListToDevice, rotateDeviceKey, toggleDevice } from "@/backend/actions/devices";
 
 const RANGES = [7, 30, 90] as const;
 type Tab = "overview" | "denied" | "devices";

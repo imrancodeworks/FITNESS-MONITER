@@ -1,4 +1,4 @@
-import { logout } from "@/app/actions/auth";
+import { logout } from "@/backend/actions/auth";
 
 export const dynamic = "force-dynamic";
 

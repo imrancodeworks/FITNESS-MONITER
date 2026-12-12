@@ -3,8 +3,8 @@ import { loadEnvConfig } from "@next/env";
 import { randomInt } from "node:crypto";
 import { MatrixGym, MATRIX_GYM_ID, staffLogin, STAFF, memberLink } from "./matrix-fixtures";
 import { callAction, form, loadActions } from "./server-actions";
-import { istAddDays, istDateKey, istToday } from "../src/lib/ist-date";
-import { memberPassToken } from "../src/lib/member-auth";
+import { istAddDays, istDateKey, istToday } from "../src/shared/ist-date";
+import { memberPassToken } from "../src/backend/member-auth";
 
 loadEnvConfig(process.cwd());
 

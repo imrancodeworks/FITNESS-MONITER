@@ -281,6 +281,8 @@ async function seedChainDemo() {
     data: {
       id: 'aimrix-tvm', organizationId: org.id, branchCode: 'TVM-02', name: 'Aimrix Thiruvanmiyur',
       city: 'Chennai', state: 'Tamil Nadu', upiMerchantName: 'Aimrix Fitness Club',
+      // A chain branch cannot be on the single-location Starter plan.
+      planTier: 'ENTERPRISE',
     },
   });
 

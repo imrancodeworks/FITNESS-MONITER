@@ -4,19 +4,19 @@ import { randomBytes } from "node:crypto";
 import { loadEnvConfig } from "@next/env";
 loadEnvConfig(process.cwd());
 
-import { prisma } from "../src/lib/prisma";
-import { evaluateAccess } from "../src/lib/access";
-import { istAddDays, istEndOfDay, istStartOfDay, istToday } from "../src/lib/ist-date";
-import { kioskQrToken, verifyKioskQrToken, issueScanSession, verifyScanSession } from "../src/lib/kiosk";
-import { memberPassToken, verifyMemberPass } from "../src/lib/member-auth";
-import { hitRateLimit } from "../src/lib/rate-limit";
+import { prisma } from "../src/backend/prisma";
+import { evaluateAccess } from "../src/shared/access";
+import { istAddDays, istEndOfDay, istStartOfDay, istToday } from "../src/shared/ist-date";
+import { kioskQrToken, verifyKioskQrToken, issueScanSession, verifyScanSession } from "../src/backend/kiosk";
+import { memberPassToken, verifyMemberPass } from "../src/backend/member-auth";
+import { hitRateLimit } from "../src/backend/rate-limit";
 import {
   getMemberRegistrationOptions,
   verifyAndSaveRegistration,
   getFingerprintAuthOptions,
   verifyFingerprintCheckIn,
-} from "../src/lib/webauthn";
-import { webauthnOrigin, webauthnRpId } from "../src/lib/env";
+} from "../src/backend/webauthn";
+import { webauthnOrigin, webauthnRpId } from "../src/backend/env";
 import { SoftAuthenticator } from "./helpers/soft-authenticator";
 import {
   accessGroups,
@@ -26,13 +26,13 @@ import {
   resolveDevice,
   syncMemberAccess,
   takeCommandsForDevice,
-} from "../src/lib/devices";
+} from "../src/backend/devices";
 import {
   importAttendancePunches,
   MAX_IMPORT_BYTES,
   parseAttendanceFile,
   parseMachineTimestamp,
-} from "../src/lib/attendance-import";
+} from "../src/backend/attendance-import";
 
 const run = randomBytes(3).toString("hex");
 let gymA: { id: string };

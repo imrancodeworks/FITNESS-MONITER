@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { admsCdataGet, admsCdataPost } from "@/lib/adms-handlers";
+import { admsCdataGet, admsCdataPost } from "@/backend/adms-handlers";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;

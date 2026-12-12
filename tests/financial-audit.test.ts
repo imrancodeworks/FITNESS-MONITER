@@ -1,13 +1,13 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { prisma } from "../src/lib/prisma";
+import { prisma } from "../src/backend/prisma";
 import {
   createMembershipWithPayment,
   collectPayment,
   voidPayment,
   BillingError,
-} from "../src/lib/billing";
-import { setGymSetting } from "../src/lib/gym-settings";
+} from "../src/backend/billing";
+import { setGymSetting } from "../src/backend/gym-settings";
 
 describe("Financial Integrity & Audit Immutability", () => {
   it("Overpayment beyond outstanding balance is strictly rejected", async () => {

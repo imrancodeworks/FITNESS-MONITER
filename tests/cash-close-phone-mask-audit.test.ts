@@ -1,26 +1,26 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { prisma } from "../src/lib/prisma";
+import { prisma } from "../src/backend/prisma";
 import {
   recordCashDrawerClose,
   getCurrentShiftWindow,
   calculateShiftExpectedCash,
   getCashCloseHistory,
-} from "../src/lib/cash-close";
+} from "../src/backend/cash-close";
 import {
   maskPhoneNumber,
   formatMemberPhone,
   shouldMaskPhones,
-} from "../src/lib/phone-mask";
+} from "../src/backend/phone-mask";
 import {
   getAuditLogs,
   sanitizeAuditJson,
-} from "../src/lib/audit-viewer";
+} from "../src/backend/audit-viewer";
 import {
   isFeatureEnabled,
   assertFeatureForAction,
-} from "../src/lib/feature-flags";
-import { setGymSetting } from "../src/lib/gym-settings";
+} from "../src/backend/feature-flags";
+import { setGymSetting } from "../src/backend/gym-settings";
 
 describe("Blind Cash Drawer Shift Close (Task 2)", () => {
   it("Shift close computes exact variance in SQL, enforces idempotency, and records to AuditLog", async () => {

@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { staffForRoute } from "@/lib/auth-guard";
-import { getCurrentGym } from "@/lib/gym";
-import { guardFeatureForApi } from "@/lib/feature-flags";
-import { prisma } from "@/lib/prisma";
-import { getProfitLoss, istMonthRange, parseProfitLossMonth } from "@/lib/profit-loss";
-import { writeAudit } from "@/lib/audit";
-import { formatIst } from "@/lib/ist-date";
-import { sanitizeSpreadsheetCell } from "@/lib/member-import";
+import { staffForRoute } from "@/backend/auth-guard";
+import { getCurrentGym } from "@/backend/gym";
+import { guardFeatureForApi } from "@/backend/feature-flags";
+import { prisma } from "@/backend/prisma";
+import { getProfitLoss, istMonthRange, parseProfitLossMonth } from "@/backend/profit-loss";
+import { writeAudit } from "@/backend/audit";
+import { formatIst } from "@/shared/ist-date";
+import { sanitizeSpreadsheetCell } from "@/backend/member-import";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,6 +33,7 @@ export async function GET(request: Request) {
     ["Revenue", "Micro-POS", "Counter sales collected", "", summary.posRevenue.toFixed(2)],
     ["Outflow", "Trainer payroll", "Base salaries", "", summary.trainerBaseSalary.toFixed(2)],
     ["Outflow", "Trainer payroll", "Session commissions", "", summary.trainerCommissions.toFixed(2)],
+    ["Outflow", "Payroll", "Staff salaries and bonuses", "", summary.staffPayroll.toFixed(2)],
     ["Summary", "Total revenue", "", "", summary.revenue.toFixed(2)],
     ["Summary", "Total outflow", "Operating expenses and trainer payroll", "", summary.totalOutflow.toFixed(2)],
     ["Summary", summary.netProfit >= 0 ? "Net profit" : "Net loss", "", "", summary.netProfit.toFixed(2)],

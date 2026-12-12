@@ -1,7 +1,7 @@
 import { loadEnvConfig } from "@next/env";
 import bcrypt from "bcryptjs";
-import { encryptSecret } from "../src/lib/crypto";
-import { generateTotpSecret, totpAuthUri } from "../src/lib/totp";
+import { encryptSecret } from "../src/backend/crypto";
+import { generateTotpSecret, totpAuthUri } from "../src/backend/totp";
 
 function parseArgs(args: string[]) {
   const values: Record<string, string> = {};
@@ -35,7 +35,7 @@ async function main(): Promise<number> {
   }
   if (password.length < 12 || password.length > 200) throw new Error("Provide --password or PLATFORM_ADMIN_INIT_PASSWORD (12–200 characters).");
 
-  const { prisma } = await import("../src/lib/prisma");
+  const { prisma } = await import("../src/backend/prisma");
   try {
     const existing = await prisma.platformAdmin.findUnique({ where: { email }, select: { id: true, totpSecretEncrypted: true, totpEnabled: true } });
     const shouldCreateTotp = !existing?.totpSecretEncrypted || resetTotp;

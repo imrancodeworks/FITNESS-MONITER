@@ -1,15 +1,16 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { BadgeCheck } from "lucide-react";
-import { getMemberSessionId } from "@/lib/member-auth";
-import MemberLoginForm from "@/components/member/MemberLoginForm";
+import { getMemberSessionId } from "@/backend/member-auth";
+import MemberLoginForm from "@/frontend/components/member/MemberLoginForm";
 
 export const metadata = { title: "Sign in · Member Pass" };
 
 export default async function MemberLoginPage({ searchParams }: PageProps<"/m/login">) {
   await connection();
-  if (await getMemberSessionId()) redirect("/m");
   const expired = (await searchParams).expired === "1";
+  // With ?expired=1 the cookie no longer opens the member home, so sending them back would loop.
+  if (!expired && (await getMemberSessionId())) redirect("/m");
   return (
     <div className="mt-8 space-y-6">
       <div className="text-center">

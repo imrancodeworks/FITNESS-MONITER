@@ -6,9 +6,9 @@ import {
   istAddMonths,
   istAddDays,
   formatIst,
-} from "../src/lib/ist-date";
-import { runNamedJob } from "../src/jobs/definitions";
-import { prisma } from "../src/lib/prisma";
+} from "../src/shared/ist-date";
+import { runNamedJob } from "../src/backend/jobs/definitions";
+import { prisma } from "../src/backend/prisma";
 
 describe("IST Timezone & Job Idempotency", () => {
   it("IST date helper accurately handles 00:30 IST under UTC runtime and clamps month additions", () => {

@@ -1,13 +1,13 @@
 import { connection } from "next/server";
 import { Info } from "lucide-react";
-import { prisma } from "@/lib/prisma";
-import { getCurrentGym } from "@/lib/gym";
-import { requirePageCapability } from "@/lib/auth-guard";
-import { assignableRoles, canManageRole } from "@/lib/permissions";
-import StaffManager, { type StaffRowData, type TrainerChoice } from "@/components/staff/StaffManager";
-import RolePermissionsPanel, { type RolePermissionGroup } from "@/components/staff/RolePermissionsPanel";
-import { CONFIGURABLE_ROLE_CAPABILITIES, ROLE_LABELS, defaultRoleHas, parseRolePermissionOverrides, resolveCapabilities, type RoleValue } from "@/lib/permissions";
-import { ROLE_PERMISSIONS_SETTING } from "@/lib/auth-guard";
+import { prisma } from "@/backend/prisma";
+import { getCurrentGym } from "@/backend/gym";
+import { requirePageCapability } from "@/backend/auth-guard";
+import { assignableRoles, canManageRole } from "@/shared/permissions";
+import StaffManager, { type StaffRowData, type TrainerChoice } from "@/frontend/components/staff/StaffManager";
+import RolePermissionsPanel, { type RolePermissionGroup } from "@/frontend/components/staff/RolePermissionsPanel";
+import { CONFIGURABLE_ROLE_CAPABILITIES, ROLE_LABELS, defaultRoleHas, parseRolePermissionOverrides, resolveCapabilities, type RoleValue } from "@/shared/permissions";
+import { ROLE_PERMISSIONS_SETTING } from "@/backend/auth-guard";
 
 export default async function StaffPage() {
   await connection();

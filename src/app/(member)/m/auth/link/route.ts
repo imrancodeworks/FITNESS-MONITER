@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { createMemberSession, verifyMemberLink } from "@/lib/member-auth";
-import { isFeatureEnabled } from "@/lib/feature-flags";
-import { getGymSubscriptionLifecycle } from "@/lib/entitlements";
+import { prisma } from "@/backend/prisma";
+import { createMemberSession, verifyMemberLink } from "@/backend/member-auth";
+import { isFeatureEnabled } from "@/backend/feature-flags";
+import { getGymSubscriptionLifecycle } from "@/backend/entitlements";
 
 export const dynamic = "force-dynamic";
 

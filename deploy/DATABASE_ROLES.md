@@ -100,7 +100,7 @@ The script sets default privileges, so tables created by `gymcrm` migrations are
 Write the trigger migration the same way as `audit_log_append_only` and `audit_log_block_truncate`. Then:
 
 - Add the table to steps 4 and 7 of `db-least-privilege.sql`.
-- Add its triggers to `AUDIT_TRIGGERS` in `src/lib/ops-health.ts`.
+- Add its triggers to `AUDIT_TRIGGERS` in `src/backend/ops-health.ts`.
 - Add the table to `AUDIT_TABLES` and `TRIGGERS` in `scripts/ops/verify-db-privileges.ts`.
 
 Without these changes the default privileges give the app `UPDATE` and `DELETE` on the new table. The trigger would still refuse those statements, but the app's grant would be wider than intended.

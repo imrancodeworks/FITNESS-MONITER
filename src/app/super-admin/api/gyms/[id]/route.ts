@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { clientIp } from "@/lib/client-ip";
-import { requirePlatformAdmin } from "@/lib/platform-auth";
-import { mutatePlatformGym } from "@/lib/platform-governance";
-import { platformApiError, platformNotFound, platformSameOrigin, readPlatformJson } from "@/lib/platform-http";
-import { PlatformGymMutationSchema } from "@/lib/platform-schemas";
+import { clientIp } from "@/backend/client-ip";
+import { requirePlatformAdmin } from "@/backend/platform-auth";
+import { mutatePlatformGym } from "@/backend/platform-governance";
+import { platformApiError, platformNotFound, platformSameOrigin, readPlatformJson } from "@/backend/platform-http";
+import { PlatformGymMutationSchema } from "@/backend/platform-schemas";
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   const hidden = platformNotFound(request);

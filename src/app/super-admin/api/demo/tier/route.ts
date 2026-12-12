@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { clientIp } from "@/lib/client-ip";
-import { requirePlatformAdmin } from "@/lib/platform-auth";
-import { platformApiError, platformNotFound, platformSameOrigin, readPlatformJson } from "@/lib/platform-http";
-import { switchDemoGymTier } from "@/lib/demo-sandbox";
-import { prisma } from "@/lib/prisma";
+import { clientIp } from "@/backend/client-ip";
+import { requirePlatformAdmin } from "@/backend/platform-auth";
+import { platformApiError, platformNotFound, platformSameOrigin, readPlatformJson } from "@/backend/platform-http";
+import { switchDemoGymTier } from "@/backend/demo-sandbox";
+import { prisma } from "@/backend/prisma";
 
 const Input = z.object({ planTier: z.enum(["STARTER", "GROWTH_PRO", "ENTERPRISE"]) }).strict();
 

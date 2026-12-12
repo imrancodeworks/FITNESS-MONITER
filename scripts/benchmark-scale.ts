@@ -172,7 +172,7 @@ async function loadTest(db: PrismaClient, fixture: Awaited<ReturnType<typeof see
   const origin = `http://127.0.0.1:${serverPort}`;
   const expires = new Date(Date.now()+60*60*1000);
   // Reuse the application's JWT implementation and local session secret.
-  const { encrypt } = await import("../src/lib/session");
+  const { encrypt } = await import("../src/backend/session");
   const session = await encrypt({ userId: user.id, role: "BRANCH_MANAGER", sv: 0, expires: expires.toISOString() });
   const cookie = `session=${session}`;
   const deadline = Date.now()+60_000;

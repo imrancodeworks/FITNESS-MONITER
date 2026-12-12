@@ -1,11 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { prisma } from '../src/lib/prisma';
-import { FEATURE_FLAGS, GROWTH_PRO_FEATURES, ENTERPRISE_FEATURES } from '../src/lib/plan-catalog';
-import { assertFeatureForAction, guardFeatureForApi } from '../src/lib/feature-flags';
-import { shouldShowGraceBanner, subscriptionStatusAt } from '../src/lib/entitlements';
-import { istAddDays } from '../src/lib/ist-date';
+import { prisma } from '../src/backend/prisma';
+import { FEATURE_FLAGS, GROWTH_PRO_FEATURES, ENTERPRISE_FEATURES } from '../src/shared/plan-catalog';
+import { assertFeatureForAction, guardFeatureForApi } from '../src/backend/feature-flags';
+import { shouldShowGraceBanner, subscriptionStatusAt } from '../src/backend/entitlements';
+import { istAddDays } from '../src/shared/ist-date';
 
 const rollback = /ROLLBACK_STEP3_FIXTURES/;
 

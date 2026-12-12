@@ -14,10 +14,10 @@ import {
   CheckCircle2,
   Star
 } from "lucide-react";
-import { requirePageCapability } from "@/lib/auth-guard";
-import { getCurrentGym } from "@/lib/gym";
-import { isFeatureEnabled, requireFeatureForPage } from "@/lib/feature-flags";
-import { getGymSetting } from "@/lib/gym-settings";
+import { requirePageCapability } from "@/backend/auth-guard";
+import { getCurrentGym } from "@/backend/gym";
+import { isFeatureEnabled, requireFeatureForPage } from "@/backend/feature-flags";
+import { getGymSetting } from "@/backend/gym-settings";
 import { 
   getAbsentActiveMembers, 
   getDormantMembers, 
@@ -25,11 +25,11 @@ import {
   getReadyForGoogleReviewMembers,
   buildWhatsAppLink,
   type DormantBucket
-} from "@/lib/retention";
-import { formatIst } from "@/lib/ist-date";
-import RetentionRowActions from "@/components/retention/RetentionRowActions";
-import GoogleReviewTable from "@/components/retention/GoogleReviewTable";
-import { shouldMaskPhones, formatMemberPhone } from "@/lib/phone-mask";
+} from "@/backend/retention";
+import { formatIst } from "@/shared/ist-date";
+import RetentionRowActions from "@/frontend/components/retention/RetentionRowActions";
+import GoogleReviewTable from "@/frontend/components/retention/GoogleReviewTable";
+import { shouldMaskPhones, formatMemberPhone } from "@/backend/phone-mask";
 
 interface PageProps {
   searchParams: Promise<{

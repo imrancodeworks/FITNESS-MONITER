@@ -1,9 +1,9 @@
-import { log } from "@/lib/logger";
+import { log } from "@/backend/logger";
 import { NextResponse, type NextRequest } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { renderReceiptHtml } from "@/lib/receipt";
-import { verifyReceiptToken } from "@/lib/receipt-link";
-import { getGymSetting } from "@/lib/gym-settings";
+import { prisma } from "@/backend/prisma";
+import { renderReceiptHtml } from "@/backend/receipt";
+import { verifyReceiptToken } from "@/backend/receipt-link";
+import { getGymSetting } from "@/backend/gym-settings";
 
 /**
  * Public, member-facing receipt opened from a WhatsApp link.

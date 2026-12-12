@@ -1,8 +1,9 @@
+import { publicErrorMessage } from "@/backend/safe-error";
 import { NextRequest, NextResponse } from "next/server";
-import { staffForRoute } from "@/lib/auth-guard";
-import { importMembers, memberImportTemplateCsv, previewMemberImport, MEMBER_IMPORT_MAX_BYTES } from "@/lib/member-import";
-import { log } from "@/lib/logger";
-import { QuotaExceededError } from "@/lib/entitlements";
+import { staffForRoute } from "@/backend/auth-guard";
+import { importMembers, memberImportTemplateCsv, previewMemberImport, MEMBER_IMPORT_MAX_BYTES } from "@/backend/member-import";
+import { log } from "@/backend/logger";
+import { QuotaExceededError } from "@/backend/entitlements";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,6 +42,6 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof QuotaExceededError) return NextResponse.json({ error: error.message, code: "ACTIVE_MEMBER_QUOTA_EXCEEDED" }, { status: 409, headers: { "Cache-Control": "private, no-store" } });
     log.warn("api.members.import", "Import request rejected", { error: error instanceof Error ? error.message : String(error) });
-    return NextResponse.json({ error: error instanceof Error ? error.message.slice(0, 240) : "Could not process this file." }, { status: 400, headers: { "Cache-Control": "private, no-store" } });
+    return NextResponse.json({ error: publicErrorMessage(error, "Could not process this file.").slice(0, 240) }, { status: 400, headers: { "Cache-Control": "private, no-store" } });
   }
 }

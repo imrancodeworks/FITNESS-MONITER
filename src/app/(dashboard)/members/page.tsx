@@ -1,15 +1,15 @@
-import { istAddDays, istToday, istTodayKey } from "@/lib/ist-date";
-import { requirePageCapability } from "@/lib/auth-guard";
-import { getCurrentGym } from "@/lib/gym";
-import { prisma } from "@/lib/prisma";
+import { istAddDays, istToday, istTodayKey } from "@/shared/ist-date";
+import { requirePageCapability } from "@/backend/auth-guard";
+import { getCurrentGym } from "@/backend/gym";
+import { prisma } from "@/backend/prisma";
 import { ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
 import type { Prisma } from "@prisma/client";
-import AttendanceButton from "@/components/AttendanceButton";
-import { shouldMaskPhones, formatMemberPhone } from "@/lib/phone-mask";
-import { can } from "@/lib/permissions";
-import MemberUsageMeter from "@/components/members/MemberUsageMeter";
+import AttendanceButton from "@/frontend/components/AttendanceButton";
+import { shouldMaskPhones, formatMemberPhone } from "@/backend/phone-mask";
+import { can } from "@/shared/permissions";
+import MemberUsageMeter from "@/frontend/components/members/MemberUsageMeter";
 
 export default async function AllMembersPage({ searchParams }: PageProps<"/members">) {
   await connection();

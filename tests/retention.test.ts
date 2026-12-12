@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { prisma } from "../src/lib/prisma";
+import { prisma } from "../src/backend/prisma";
 import {
   getMoneyLostSummary,
   getAbsentActiveMembers,
@@ -8,14 +8,14 @@ import {
   buildWhatsAppLink,
   getRetentionTemplates,
   DEFAULT_TEMPLATES,
-} from "../src/lib/retention";
+} from "../src/backend/retention";
 import {
   isFeatureEnabled,
   assertFeatureForAction,
-} from "../src/lib/feature-flags";
-import { setGymSetting } from "../src/lib/gym-settings";
-import { istStartOfDay } from "../src/lib/ist-date";
-import { writeAudit } from "../src/lib/audit";
+} from "../src/backend/feature-flags";
+import { setGymSetting } from "../src/backend/gym-settings";
+import { istStartOfDay } from "../src/shared/ist-date";
+import { writeAudit } from "../src/backend/audit";
 
 describe("Retention & Revenue-Leak Command Center (Task 1)", () => {
   it("buildWhatsAppLink formats valid Indian numbers with template variables and handles invalid numbers", () => {

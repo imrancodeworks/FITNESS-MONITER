@@ -2,10 +2,10 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import type { AuthenticationResponseJSON } from "@simplewebauthn/server";
-import { platformAdminLogin, platformCookieOptions } from "@/lib/platform-auth";
-import { PLATFORM_ADMIN_COOKIE } from "@/lib/platform-session";
-import { platformNotFound, platformSameOrigin, readPlatformJson } from "@/lib/platform-http";
-import { PASSKEY_CHALLENGE_COOKIE, passkeyChallengeCookieOptions, readPasskeyChallenge } from "@/lib/platform-passkey";
+import { platformAdminLogin, platformCookieOptions } from "@/backend/platform-auth";
+import { PLATFORM_ADMIN_COOKIE } from "@/backend/platform-session";
+import { platformNotFound, platformSameOrigin, readPlatformJson } from "@/backend/platform-http";
+import { PASSKEY_CHALLENGE_COOKIE, passkeyChallengeCookieOptions, readPasskeyChallenge } from "@/backend/platform-passkey";
 
 const b64url = z.string().max(4096).regex(/^[A-Za-z0-9_-]*={0,2}$/);
 const Assertion = z.object({

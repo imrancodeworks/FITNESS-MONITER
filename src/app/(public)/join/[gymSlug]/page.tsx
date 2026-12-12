@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
-import { prisma } from "@/lib/prisma";
-import RateCardJoinView from "@/components/public/RateCardJoinView";
-import { getGymSubscriptionLifecycle, isFeatureEffectivelyEnabled } from "@/lib/entitlements";
+import { prisma } from "@/backend/prisma";
+import RateCardJoinView from "@/frontend/components/public/RateCardJoinView";
+import { getGymSubscriptionLifecycle, isFeatureEffectivelyEnabled } from "@/backend/entitlements";
 
 interface PageProps {
   params: Promise<{ gymSlug: string }>;

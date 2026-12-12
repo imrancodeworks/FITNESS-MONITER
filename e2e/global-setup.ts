@@ -1,7 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { loadEnvConfig } from "@next/env";
 import bcrypt from "bcryptjs";
-import { encryptSecret } from "../src/lib/crypto";
+import { encryptSecret } from "../src/backend/crypto";
 import { DEMO_E2E_ADMIN_EMAIL, DEMO_E2E_ADMIN_PASSWORD, DEMO_E2E_TOTP_SECRET } from "./demo-admin";
 
 /**

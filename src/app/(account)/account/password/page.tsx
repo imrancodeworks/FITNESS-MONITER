@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { KeyRound } from "lucide-react";
-import { getStaffContext } from "@/lib/auth-guard";
-import { homePathFor } from "@/lib/permissions";
-import ChangePasswordForm from "@/components/staff/ChangePasswordForm";
+import { getStaffContext } from "@/backend/auth-guard";
+import { homePathFor } from "@/shared/permissions";
+import ChangePasswordForm from "@/frontend/components/staff/ChangePasswordForm";
 
 export const metadata = { title: "Change password" };
 

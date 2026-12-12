@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { can, rolesWith, type Capability } from "../src/lib/permissions";
+import { can, rolesWith, type Capability } from "../src/shared/permissions";
 
 describe("RBAC Enforcement", () => {
   it("Trainer role is strictly limited to pt.punch and blocked from desk, billing, settings and finance", () => {

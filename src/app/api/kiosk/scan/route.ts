@@ -1,17 +1,17 @@
-import { log } from "@/lib/logger";
+import { log } from "@/backend/logger";
 import { after, NextResponse, type NextRequest } from "next/server";
-import { KioskScanBody, readJsonRequest } from "@/lib/route-schemas";
-import { prisma } from "@/lib/prisma";
-import { VERIFIED_STATUS_LABELS } from "@/lib/access";
-import { requestIp, syncMemberAccessSafely } from "@/lib/devices";
-import { canCheckInAt, findMemberForCheckin } from "@/lib/roaming";
-import { getMemberSessionId } from "@/lib/member-auth";
-import { accessMemberInclude } from "@/lib/devices";
-import { verifyScanSession } from "@/lib/kiosk";
-import { recordGatePunch } from "@/lib/punch";
-import { hitRateLimit } from "@/lib/rate-limit";
-import { hitPlanRateLimit } from "@/lib/plan-rules";
-import { getGymSubscriptionLifecycle } from "@/lib/entitlements";
+import { KioskScanBody, readJsonRequest } from "@/backend/route-schemas";
+import { prisma } from "@/backend/prisma";
+import { VERIFIED_STATUS_LABELS } from "@/shared/access";
+import { requestIp, syncMemberAccessSafely } from "@/backend/devices";
+import { canCheckInAt, findMemberForCheckin } from "@/backend/roaming";
+import { getMemberSessionId } from "@/backend/member-auth";
+import { accessMemberInclude } from "@/backend/devices";
+import { verifyScanSession } from "@/backend/kiosk";
+import { recordGatePunch } from "@/backend/punch";
+import { hitRateLimit } from "@/backend/rate-limit";
+import { hitPlanRateLimit } from "@/backend/plan-rules";
+import { getGymSubscriptionLifecycle } from "@/backend/entitlements";
 
 export const dynamic = "force-dynamic";
 

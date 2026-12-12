@@ -1,6 +1,6 @@
-import { requirePlatformAdminPage } from "@/lib/platform-auth";
-import { latestDemoReset } from "@/lib/demo-sandbox";
-import { formatIst } from "@/lib/ist-date";
+import { requirePlatformAdminPage } from "@/backend/platform-auth";
+import { latestDemoReset } from "@/backend/demo-sandbox";
+import { formatIst } from "@/shared/ist-date";
 import { DemoControls } from "./demo-controls";
 import { Panel } from "../components";
 

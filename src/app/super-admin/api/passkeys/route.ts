@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requirePlatformAdmin } from "@/lib/platform-auth";
-import { platformNotFound, platformSameOrigin, readPlatformJson } from "@/lib/platform-http";
-import { PASSKEY_CHALLENGE_COOKIE, createRegistrationOptions, passkeyChallengeCookieOptions, signPasskeyChallenge } from "@/lib/platform-passkey";
-import { verifyPlatformStepUp } from "@/lib/platform-stepup";
-import { prisma } from "@/lib/prisma";
+import { requirePlatformAdmin } from "@/backend/platform-auth";
+import { platformNotFound, platformSameOrigin, readPlatformJson } from "@/backend/platform-http";
+import { PASSKEY_CHALLENGE_COOKIE, createRegistrationOptions, passkeyChallengeCookieOptions, signPasskeyChallenge } from "@/backend/platform-passkey";
+import { verifyPlatformStepUp } from "@/backend/platform-stepup";
+import { prisma } from "@/backend/prisma";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const Input = z.object({ password: z.string().min(1).max(512) }).strict();

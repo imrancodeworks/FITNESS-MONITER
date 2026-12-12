@@ -1,11 +1,11 @@
-import { log } from "@/lib/logger";
+import { log } from "@/backend/logger";
 import { NextResponse, type NextRequest } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { staffForRoute } from "@/lib/auth-guard";
-import { getGymSetting } from "@/lib/gym-settings";
-import { getCurrentGym } from "@/lib/gym";
-import { renderReceiptHtml } from "@/lib/receipt";
-import { shouldMaskPhones } from "@/lib/phone-mask";
+import { prisma } from "@/backend/prisma";
+import { staffForRoute } from "@/backend/auth-guard";
+import { getGymSetting } from "@/backend/gym-settings";
+import { getCurrentGym } from "@/backend/gym";
+import { renderReceiptHtml } from "@/backend/receipt";
+import { shouldMaskPhones } from "@/backend/phone-mask";
 
 /**
  * GST-compliant HTML receipt / tax invoice.

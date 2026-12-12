@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { requirePlatformAdminPage } from "@/lib/platform-auth";
-import { listPlatformAudit } from "@/lib/platform-governance";
+import { requirePlatformAdminPage } from "@/backend/platform-auth";
+import { listPlatformAudit } from "@/backend/platform-governance";
 import { Panel } from "../components";
 
 type Search = { [key: string]: string | string[] | undefined };

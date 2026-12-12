@@ -93,10 +93,10 @@ async function main(): Promise<number> {
   else bad(`workers disagree on plan rules (${fingerprints.size} fingerprints) — longer than the 15 s cache TTL?`);
 
   if (process.argv.includes("--plan-rule-roundtrip")) {
-    const { prisma } = await import("../../src/lib/prisma");
-    const { savePlanRule, ensurePlanRules } = await import("../../src/lib/plan-rules");
-    const { PLAN_CATALOG } = await import("../../src/lib/plan-catalog");
-    const { planCatalogFingerprint } = await import("../../src/lib/ops-health");
+    const { prisma } = await import("../../src/backend/prisma");
+    const { savePlanRule, ensurePlanRules } = await import("../../src/backend/plan-rules");
+    const { PLAN_CATALOG } = await import("../../src/shared/plan-catalog");
+    const { planCatalogFingerprint } = await import("../../src/backend/ops-health");
     const operator = await prisma.platformAdmin.findFirst({ where: { isActive: true }, orderBy: { createdAt: "asc" }, select: { id: true, email: true } });
     if (!operator) bad("no active platform admin to attribute the round-trip rule change to");
     else {

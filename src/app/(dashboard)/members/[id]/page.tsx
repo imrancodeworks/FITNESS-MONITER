@@ -1,31 +1,31 @@
-import { formatIst } from "@/lib/ist-date";
-import { requirePageCapability } from "@/lib/auth-guard";
-import { prisma } from "@/lib/prisma";
+import { formatIst } from "@/shared/ist-date";
+import { requirePageCapability } from "@/backend/auth-guard";
+import { prisma } from "@/backend/prisma";
 import Link from "next/link";
-import { CompletionBanner } from "@/components/ui/Confirm";
+import { CompletionBanner } from "@/frontend/components/ui/Confirm";
 import { notFound } from "next/navigation";
 import { User, Calendar, CreditCard, Clock, CheckCircle2, AlertCircle, Fingerprint, ShieldAlert } from "lucide-react";
-import { VERIFIED_STATUS_LABELS, evaluateAccess } from "@/lib/access";
-import MemberAccessForm from "@/components/attendance/MemberAccessForm";
-import WhatsAppButton from "@/components/WhatsAppButton";
-import { waMeLink } from "@/lib/messages";
-import { signMemberLink } from "@/lib/member-auth";
-import { getAppBaseUrl } from "@/lib/receipt-link";
-import { ptBalance, ptPackageLabel } from "@/lib/crm";
-import { formatINR as formatRupees } from "@/lib/payments";
-import RecordPaymentForm from "@/components/RecordPaymentForm";
-import { getCurrentGym } from "@/lib/gym";
-import { PAYMENT_MODE_LABELS, formatINR, membershipBalance } from "@/lib/payments";
-import { shouldMaskPhones, formatMemberPhone } from "@/lib/phone-mask";
-import { can } from "@/lib/permissions";
-import FreezeMembershipCard from "@/components/FreezeMembershipCard";
-import { calculateBmi } from "@/lib/diet-engine";
-import { isFeatureEnabled } from "@/lib/feature-flags";
-import OnboardingChecklist from "@/components/member/OnboardingChecklist";
-import DietPlanBuilder from "@/components/member/DietPlanBuilder";
-import MemberMetricsForm from "@/components/member/MemberMetricsForm";
-import AmenityCreditsPanel from "@/components/member/AmenityCreditsPanel";
-import { slotAccessOptions } from "@/lib/slot-access";
+import { VERIFIED_STATUS_LABELS, evaluateAccess } from "@/shared/access";
+import MemberAccessForm from "@/frontend/components/attendance/MemberAccessForm";
+import WhatsAppButton from "@/frontend/components/WhatsAppButton";
+import { waMeLink } from "@/shared/messages";
+import { signMemberLink } from "@/backend/member-auth";
+import { getAppBaseUrl } from "@/backend/receipt-link";
+import { ptBalance, ptPackageLabel } from "@/shared/crm";
+import { formatINR as formatRupees } from "@/shared/payments";
+import RecordPaymentForm from "@/frontend/components/RecordPaymentForm";
+import { getCurrentGym } from "@/backend/gym";
+import { PAYMENT_MODE_LABELS, formatINR, membershipBalance } from "@/shared/payments";
+import { shouldMaskPhones, formatMemberPhone } from "@/backend/phone-mask";
+import { can } from "@/shared/permissions";
+import FreezeMembershipCard from "@/frontend/components/FreezeMembershipCard";
+import { calculateBmi } from "@/backend/diet-engine";
+import { isFeatureEnabled } from "@/backend/feature-flags";
+import OnboardingChecklist from "@/frontend/components/member/OnboardingChecklist";
+import DietPlanBuilder from "@/frontend/components/member/DietPlanBuilder";
+import MemberMetricsForm from "@/frontend/components/member/MemberMetricsForm";
+import AmenityCreditsPanel from "@/frontend/components/member/AmenityCreditsPanel";
+import { slotAccessOptions } from "@/backend/slot-access";
 
 const DONE_MESSAGES: Record<string, string> = { created: "Member registered successfully.", updated: "Member details saved.", renewed: "Membership renewed successfully." };
 
@@ -192,7 +192,7 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
               )}
             </div>
             <p className="text-xs text-zinc-500">
-              Device status: <span className="font-mono text-slate-300">{member.accessStatus}</span>
+              Device status: <span className="text-slate-300">{{ ACTIVE: "Active", SUSPENDED: "Suspended", LOCKED_OUT: "Locked out" }[member.accessStatus] ?? member.accessStatus}</span>
               {lastGate && <> · Last gate event {formatIst(lastGate.checkIn, "dd MMM, hh:mm a")}{lastGate.verifiedStatus !== "ALLOWED" && " (denied)"}</>}
             </p>
             <MemberAccessForm

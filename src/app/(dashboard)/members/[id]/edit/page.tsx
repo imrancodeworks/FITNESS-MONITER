@@ -1,10 +1,10 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { requirePageCapability } from "@/lib/auth-guard";
-import { getCurrentGym } from "@/lib/gym";
-import { prisma } from "@/lib/prisma";
-import { shouldMaskPhones } from "@/lib/phone-mask";
-import EditMemberForm from "@/components/members/EditMemberForm";
+import { requirePageCapability } from "@/backend/auth-guard";
+import { getCurrentGym } from "@/backend/gym";
+import { prisma } from "@/backend/prisma";
+import { shouldMaskPhones } from "@/backend/phone-mask";
+import EditMemberForm from "@/frontend/components/members/EditMemberForm";
 
 export const metadata = { title: "Edit member" };
 

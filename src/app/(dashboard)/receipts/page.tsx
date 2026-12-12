@@ -1,21 +1,21 @@
-import { formatIst } from "@/lib/ist-date";
-import { can } from "@/lib/permissions";
-import { shouldMaskPhones } from "@/lib/phone-mask";
-import { requirePageCapability } from "@/lib/auth-guard";
+import { formatIst } from "@/shared/ist-date";
+import { can } from "@/shared/permissions";
+import { shouldMaskPhones } from "@/backend/phone-mask";
+import { requirePageCapability } from "@/backend/auth-guard";
 import Link from "next/link";
 import { connection } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { ReceiptText, Search } from "lucide-react";
 
-import { prisma } from "@/lib/prisma";
-import { getCurrentGym } from "@/lib/gym";
-import { PAYMENT_MODE_LABELS, formatINR } from "@/lib/payments";
-import { receiptNumber } from "@/lib/receipt";
-import { cn } from "@/lib/utils";
-import WhatsAppButton from "@/components/WhatsAppButton";
-import { receiptMessageText, waMeLink } from "@/lib/messages";
-import { ptPackageLabel } from "@/lib/crm";
-import { getAppBaseUrl, publicReceiptUrl } from "@/lib/receipt-link";
+import { prisma } from "@/backend/prisma";
+import { getCurrentGym } from "@/backend/gym";
+import { PAYMENT_MODE_LABELS, formatINR } from "@/shared/payments";
+import { receiptNumber } from "@/backend/receipt";
+import { cn } from "@/shared/utils";
+import WhatsAppButton from "@/frontend/components/WhatsAppButton";
+import { receiptMessageText, waMeLink } from "@/shared/messages";
+import { ptPackageLabel } from "@/shared/crm";
+import { getAppBaseUrl, publicReceiptUrl } from "@/backend/receipt-link";
 
 const PAGE_SIZE = 100;
 

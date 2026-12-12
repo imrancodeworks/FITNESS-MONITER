@@ -1,7 +1,7 @@
-import { requirePageCapability } from "@/lib/auth-guard";
-import { getCurrentGym } from "@/lib/gym";
-import { requireFeatureForPage } from "@/lib/feature-flags";
-import { prisma } from "@/lib/prisma";
-import { AssignSlotForm, CreateSlotForm } from "@/components/settings/SlotManagerForms";
+import { requirePageCapability } from "@/backend/auth-guard";
+import { getCurrentGym } from "@/backend/gym";
+import { requireFeatureForPage } from "@/backend/feature-flags";
+import { prisma } from "@/backend/prisma";
+import { AssignSlotForm, CreateSlotForm } from "@/frontend/components/settings/SlotManagerForms";
 
 export default async function SlotManagerPage(){await requirePageCapability("settings.manage");const gym=await getCurrentGym();await requireFeatureForPage(gym.id,"slot_booking");const [slots,members]=await Promise.all([prisma.gymSlot.findMany({where:{gymId:gym.id,isActive:true},orderBy:{startMinuteIst:"asc"},take:100,include:{_count:{select:{members:{where:{isArchived:false}}}}}}),prisma.member.findMany({where:{gymId:gym.id,isArchived:false},orderBy:{fullName:"asc"},take:100,select:{id:true,fullName:true,memberId:true,assignedSlotId:true}})]);return <main className="mx-auto max-w-5xl space-y-6 p-6"><h1 className="text-2xl font-bold">Slot Manager</h1><section className="space-y-3">{slots.map(s=><div key={s.id} className="rounded-xl border border-border p-4"><p className="font-semibold">{s.name} · {String(Math.floor(s.startMinuteIst/60)).padStart(2,"0")}:{String(s.startMinuteIst%60).padStart(2,"0")}–{String(Math.floor(s.endMinuteIst/60)).padStart(2,"0")}:{String(s.endMinuteIst%60).padStart(2,"0")} IST {s.ladiesOnly&&"· Ladies only"}</p><p className="text-sm text-zinc-500">{s._count.members}/{s.maxCapacity} assigned</p></div>)}</section><CreateSlotForm/><h2 className="text-lg font-semibold">Member assignments (first 100)</h2><div className="space-y-2">{members.map(m=><AssignSlotForm key={m.id} memberId={m.id} label={`${m.fullName} · ${m.memberId}`} assignedSlotId={m.assignedSlotId} slots={slots.map(s=>({id:s.id,name:s.name}))}/>)}</div></main>}

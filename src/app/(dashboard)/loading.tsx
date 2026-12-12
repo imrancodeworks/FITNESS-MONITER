@@ -1,4 +1,4 @@
-import { PageSkeleton } from "@/components/ui/Skeleton";
+import { PageSkeleton } from "@/frontend/components/ui/Skeleton";
 
 export default function DashboardLoading() {
   return <PageSkeleton />;

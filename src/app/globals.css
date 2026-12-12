@@ -19,6 +19,9 @@
   --color-brand-700: #bf351d;
   --color-brand-900: #662014;
   /* Re-map the utility shades already used throughout the product to the same system. */
+  /* Secondary text must stay readable on the dark cards (Tailwind's default greys do not). */
+  --color-zinc-400: #B0BEC5;
+  --color-zinc-500: #9AABB8;
   --color-slate-950: #18232E;
   --color-slate-900: #223140;
   --color-slate-800: #2C3E50;
@@ -225,6 +228,10 @@
 .bg-green-500.text-white,
 .bg-amber-500.text-white {
   color: #18232E;
+}
+
+.text-slate-600 {
+  color: #8297A5;
 }
 
 .text-red-500,

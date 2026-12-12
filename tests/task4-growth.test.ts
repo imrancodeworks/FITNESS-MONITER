@@ -1,24 +1,24 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { prisma } from "../src/lib/prisma";
-import { setGymSetting, getGymSetting } from "../src/lib/gym-settings";
-import { isFeatureEnabled } from "../src/lib/feature-flags";
-import { submitRateCardLead } from "../src/app/actions/lead-capture";
-import { needsFollowUpToday, LEAD_SOURCES } from "../src/lib/crm";
-import { formatMemberPhone, maskPhoneNumber, shouldMaskPhones } from "../src/lib/phone-mask";
-import { waMeLink } from "../src/lib/messages";
-import { encryptSecret, decryptSecret } from "../src/lib/crypto";
-import { writeAudit } from "../src/lib/audit";
+import { prisma } from "../src/backend/prisma";
+import { setGymSetting, getGymSetting } from "../src/backend/gym-settings";
+import { isFeatureEnabled } from "../src/backend/feature-flags";
+import { submitRateCardLead } from "../src/backend/actions/lead-capture";
+import { needsFollowUpToday, LEAD_SOURCES } from "../src/shared/crm";
+import { formatMemberPhone, maskPhoneNumber, shouldMaskPhones } from "../src/backend/phone-mask";
+import { waMeLink } from "../src/shared/messages";
+import { encryptSecret, decryptSecret } from "../src/backend/crypto";
+import { writeAudit } from "../src/backend/audit";
 import {
   getInstagramPostsRoi,
   syncInstagramGraphApi,
-} from "../src/lib/instagram";
+} from "../src/backend/instagram";
 import {
   getReadyForGoogleReviewMembers,
   buildGoogleReviewWhatsAppLink,
-} from "../src/lib/retention";
-import { markGoogleReviewAskedAction } from "../src/app/actions/retention";
-import { markReferralRewardCreditedAction } from "../src/app/actions/referrals";
+} from "../src/backend/retention";
+import { markGoogleReviewAskedAction } from "../src/backend/actions/retention";
+import { markReferralRewardCreditedAction } from "../src/backend/actions/referrals";
 
 describe("Task 4: Growth Modules Test Suite", () => {
   // ─── PART 1: Public Rate-Card QR & Walk-In Capture ──────────────────────────

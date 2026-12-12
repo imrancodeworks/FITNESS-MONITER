@@ -1,12 +1,12 @@
-import { formatIst } from "@/lib/ist-date";
-import { requirePageCapability } from "@/lib/auth-guard";
-import { getCurrentGym } from "@/lib/gym";
-import { prisma } from "@/lib/prisma";
+import { formatIst } from "@/shared/ist-date";
+import { requirePageCapability } from "@/backend/auth-guard";
+import { getCurrentGym } from "@/backend/gym";
+import { prisma } from "@/backend/prisma";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Calendar } from "lucide-react";
 import { connection } from "next/server";
-import RenewMembershipForm from "@/components/RenewMembershipForm";
+import RenewMembershipForm from "@/frontend/components/RenewMembershipForm";
 
 export default async function RenewMembershipPage({ searchParams }: { searchParams: Promise<{ memberId?: string; claim?: string }> }) {
   await connection();

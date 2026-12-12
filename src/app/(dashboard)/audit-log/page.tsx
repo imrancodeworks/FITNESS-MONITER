@@ -1,9 +1,10 @@
+import { ROLE_LABELS } from "@/shared/permissions";
 import { connection } from "next/server";
-import { requirePageCapability } from "@/lib/auth-guard";
-import { getCurrentGym } from "@/lib/gym";
-import { prisma } from "@/lib/prisma";
-import { getAuditLogs, type AuditLogRow } from "@/lib/audit-viewer";
-import { formatIst } from "@/lib/ist-date";
+import { requirePageCapability } from "@/backend/auth-guard";
+import { getCurrentGym } from "@/backend/gym";
+import { prisma } from "@/backend/prisma";
+import { getAuditLogs, type AuditLogRow } from "@/backend/audit-viewer";
+import { formatIst } from "@/shared/ist-date";
 import Link from "next/link";
 import { 
   ShieldCheck, 
@@ -113,7 +114,7 @@ export default async function AuditLogPage({ searchParams }: PageProps) {
               <option value="">All Staff</option>
               {users.map((u) => (
                 <option key={u.id} value={u.id}>
-                  {u.name} ({u.role})
+                  {u.name} ({ROLE_LABELS[u.role]})
                 </option>
               ))}
             </select>
@@ -204,7 +205,7 @@ export default async function AuditLogPage({ searchParams }: PageProps) {
                         {row.actorName || "System Automation"}
                       </div>
                       <div className="text-muted-foreground text-[11px]">
-                        {row.actorRole || "SYSTEM"}
+                        {ROLE_LABELS[row.actorRole as keyof typeof ROLE_LABELS] ?? row.actorRole ?? "System"}
                       </div>
                     </td>
 

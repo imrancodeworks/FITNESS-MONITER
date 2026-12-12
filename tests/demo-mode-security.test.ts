@@ -1,10 +1,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { prisma } from "../src/lib/prisma";
-import { resetDemoGymSandbox, switchDemoGymTier, launchDemoRolePreview, DemoSandboxError } from "../src/lib/demo-sandbox";
-import { decrypt } from "../src/lib/session";
-import { getPlatformOverview } from "../src/lib/platform-governance";
-import { FEATURE_FLAGS, demoFeatureSettings, PLAN_CATALOG } from "../src/lib/plan-catalog";
+import { prisma } from "../src/backend/prisma";
+import { resetDemoGymSandbox, switchDemoGymTier, launchDemoRolePreview, DemoSandboxError } from "../src/backend/demo-sandbox";
+import { decrypt } from "../src/backend/session";
+import { getPlatformOverview } from "../src/backend/platform-governance";
+import { FEATURE_FLAGS, demoFeatureSettings, PLAN_CATALOG } from "../src/shared/plan-catalog";
 
 describe("Super-admin demo sandbox safety", () => {
   it("rejects live tenants, resets repeatedly with immutable audit history, switches tiers, and issues short role sessions", async () => {
@@ -27,6 +27,8 @@ describe("Super-admin demo sandbox safety", () => {
     assert.deepEqual(await prisma.gym.findUniqueOrThrow({ where: { id: realGym.id }, select: { id: true, planTier: true, subscriptionStatus: true, maxActiveMembers: true, maxStaffUsers: true } }), realBefore);
 
     const overviewBefore = await getPlatformOverview();
+    const realGyms = () => prisma.gym.findMany({ where: { isDemo: false }, orderBy: { id: "asc" }, select: { id: true, planTier: true, subscriptionStatus: true, maxActiveMembers: true, maxStaffUsers: true } });
+    const realGymsBefore = await realGyms();
     const first = await resetDemoGymSandbox(actor, "127.0.0.1");
     const demoId = first.gymId;
     const demoMember = await prisma.member.findFirstOrThrow({ where: { gymId: demoId }, select: { id: true } });
@@ -55,8 +57,7 @@ describe("Super-admin demo sandbox safety", () => {
     assert.ok(await prisma.platformAuditLog.findFirst({ where: { targetGymId: demoId, action: "DEMO_ROLE_PREVIEW_LAUNCHED" } }));
     const overviewAfter = await getPlatformOverview();
     assert.deepEqual({ totalGyms: overviewAfter.totalGyms, active: overviewAfter.active, trial: overviewAfter.trial, grace: overviewAfter.grace, suspended: overviewAfter.suspended, monthlyRecurringRevenue: overviewAfter.monthlyRecurringRevenue }, { totalGyms: overviewBefore.totalGyms, active: overviewBefore.active, trial: overviewBefore.trial, grace: overviewBefore.grace, suspended: overviewBefore.suspended, monthlyRecurringRevenue: overviewBefore.monthlyRecurringRevenue });
-    const [north, south] = await prisma.gym.findMany({ where: { slug: { in: ["aimrix-thiruvanmiyur-aimrix", "aimrix-koramangala-defaul"] } }, select: { slug: true, planTier: true, subscriptionStatus: true, isDemo: true } });
-    assert.equal(north?.planTier, "ENTERPRISE"); assert.equal(north?.subscriptionStatus, "ACTIVE"); assert.equal(north?.isDemo, false);
-    assert.equal(south?.planTier, "ENTERPRISE"); assert.equal(south?.subscriptionStatus, "ACTIVE"); assert.equal(south?.isDemo, false);
+    // Resetting and re-tiering the sandbox must leave every real gym exactly as it was.
+    assert.deepEqual(await realGyms(), realGymsBefore);
   });
 });

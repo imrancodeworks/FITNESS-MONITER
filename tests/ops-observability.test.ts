@@ -2,8 +2,8 @@ import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { loadEnvConfig } from "@next/env";
 loadEnvConfig(process.cwd());
-import { prisma } from "../src/lib/prisma";
-import { assessDbRole, assessJob, assessNotifications, getDeepHealth, STALE_RUNNING_MS, type JobRunRow } from "../src/lib/ops-health";
+import { prisma } from "../src/backend/prisma";
+import { assessDbRole, assessJob, assessNotifications, getDeepHealth, STALE_RUNNING_MS, type JobRunRow } from "../src/backend/ops-health";
 
 after(async () => { await prisma.$disconnect(); });
 

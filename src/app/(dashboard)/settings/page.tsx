@@ -1,5 +1,5 @@
-import { ConfirmSubmit } from "@/components/ui/Confirm";
-import { prisma } from "@/lib/prisma";
+import { ConfirmSubmit } from "@/frontend/components/ui/Confirm";
+import { prisma } from "@/backend/prisma";
 import { connection } from "next/server";
 import { 
   updateAdmissionFee, 
@@ -8,18 +8,19 @@ import {
   updateFeatureSettings,
   updateDiscountCap,
   updateRetentionTemplates,
-  updateGrowthSettings
-} from "@/app/actions/settings";
+  updateGrowthSettings,
+  updatePayrollSettings
+} from "@/backend/actions/settings";
 import { Save, Plus, MessageSquare, Share2, Camera, Star } from "lucide-react";
-import EditablePlanRow from "@/components/EditablePlanRow";
-import GymProfileForm from "@/components/settings/GymProfileForm";
-import RateCardQrPoster from "@/components/RateCardQrPoster";
-import { getCurrentGym } from "@/lib/gym";
-import { requirePageCapability } from "@/lib/auth-guard";
-import { getGymSettings } from "@/lib/gym-settings";
-import { DEFAULT_TEMPLATES } from "@/lib/retention";
+import EditablePlanRow from "@/frontend/components/EditablePlanRow";
+import GymProfileForm from "@/frontend/components/settings/GymProfileForm";
+import RateCardQrPoster from "@/frontend/components/RateCardQrPoster";
+import { getCurrentGym } from "@/backend/gym";
+import { requirePageCapability } from "@/backend/auth-guard";
+import { getGymSettings } from "@/backend/gym-settings";
+import { DEFAULT_TEMPLATES } from "@/backend/retention";
 import Link from "next/link";
-import { ENTERPRISE_FEATURES, FEATURE_LABELS, GROWTH_PRO_FEATURES, resolveEntitledFeatures, type FeatureFlag } from "@/lib/plan-catalog";
+import { ENTERPRISE_FEATURES, FEATURE_LABELS, GROWTH_PRO_FEATURES, resolveEntitledFeatures, type FeatureFlag } from "@/shared/plan-catalog";
 
 
 export default async function SettingsPage() {
@@ -118,6 +119,30 @@ export default async function SettingsPage() {
             </form>
           </section>
 
+          {entitledFeatures.trainer_payroll && settings.trainer_payroll !== "false" && (
+            <section className="bg-card text-card-foreground border border-border rounded-xl shadow-sm">
+              <div className="p-6 border-b border-border/50">
+                <h2 className="text-xl font-semibold">Payroll &amp; Bonus</h2>
+              </div>
+              <form action={updatePayrollSettings} className="p-6 space-y-4">
+                <div className="space-y-2">
+                  <label htmlFor="payrollBonusAmount" className="text-sm font-medium">Common monthly bonus per employee (₹)</label>
+                  <input id="payrollBonusAmount" type="number" min="0" step="0.01" name="payrollBonusAmount" defaultValue={settings.payrollBonusAmount ?? "0"} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm" />
+                  <p className="text-xs text-muted-foreground">Filled in for every trainer and staff member in Payroll. You can change it per person there.</p>
+                </div>
+                <div className="space-y-2">
+                  <label htmlFor="payrollBonusLabel" className="text-sm font-medium">Bonus note</label>
+                  <input id="payrollBonusLabel" name="payrollBonusLabel" maxLength={120} placeholder="Festival bonus, gratuity…" defaultValue={settings.payrollBonusLabel ?? ""} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm" />
+                </div>
+                <div className="space-y-2">
+                  <label htmlFor="defaultPtCommissionPercent" className="text-sm font-medium">PT commission for new trainers (%)</label>
+                  <input id="defaultPtCommissionPercent" type="number" min="0" max="100" step="0.5" name="defaultPtCommissionPercent" defaultValue={settings.defaultPtCommissionPercent ?? "20"} className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm" />
+                </div>
+                <ConfirmSubmit title="Save payroll settings?" editLabel="Edit" okLabel="Yes, save" className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-brand-500 text-white hover:bg-brand-600 h-10 px-4"><Save className="mr-2 h-4 w-4" /> Save Payroll Settings</ConfirmSubmit>
+              </form>
+            </section>
+          )}
+
           {/* Section 6: Front-Desk Discount Cap */}
           <section className="bg-card text-card-foreground border border-border rounded-xl shadow-sm">
             <div className="p-6 border-b border-border/50">
@@ -161,8 +186,8 @@ export default async function SettingsPage() {
                   return <div key={key} className="flex flex-wrap items-center gap-3">
                     <input type="checkbox" id={key} name={inputName} value="true" defaultChecked={checked} disabled={!entitled} className="h-4 w-4 rounded border-slate-600 text-brand-600 focus:ring-brand-600 disabled:opacity-50" />
                     <label htmlFor={key} className="text-sm font-medium">{FEATURE_LABELS[key]}</label>
-                    {!entitled && <span className="rounded-full bg-[#FFC300]/10 px-2.5 py-1 text-xs font-semibold text-[#8a6200]">Locked — Upgrade to {group.title === "Growth Pro" ? "Growth Pro" : "Enterprise"}</span>}
-                    {typeof override === "boolean" && <span className="rounded-full bg-[#DAF7A6]/20 px-2.5 py-1 text-xs font-semibold text-emerald-800">Admin Override</span>}
+                    {!entitled && <span className="rounded-full bg-[#FFC300]/10 px-2.5 py-1 text-xs font-semibold text-[#FFC300]">Locked — Upgrade to {group.title === "Growth Pro" ? "Growth Pro" : "Enterprise"}</span>}
+                    {typeof override === "boolean" && <span className="rounded-full bg-[#DAF7A6]/10 px-2.5 py-1 text-xs font-semibold text-[#DAF7A6]">Admin Override</span>}
                   </div>;
                 })}
               </fieldset>)}

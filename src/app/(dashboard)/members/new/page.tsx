@@ -1,11 +1,11 @@
-import { getCurrentGym } from "@/lib/gym";
-import { prisma } from "@/lib/prisma";
+import { getCurrentGym } from "@/backend/gym";
+import { prisma } from "@/backend/prisma";
 import { connection } from "next/server";
-import AddMemberForm from "@/components/AddMemberForm";
-import MemberUsageMeter from "@/components/members/MemberUsageMeter";
-import { requirePageCapability } from "@/lib/auth-guard";
-import { admissionFeeFor } from "@/lib/gym-settings";
-import { isFeatureEnabled } from "@/lib/feature-flags";
+import AddMemberForm from "@/frontend/components/AddMemberForm";
+import MemberUsageMeter from "@/frontend/components/members/MemberUsageMeter";
+import { requirePageCapability } from "@/backend/auth-guard";
+import { admissionFeeFor } from "@/backend/gym-settings";
+import { isFeatureEnabled } from "@/backend/feature-flags";
 
 export default async function NewMemberPage({ searchParams }: PageProps<"/members/new">) {
   await connection();

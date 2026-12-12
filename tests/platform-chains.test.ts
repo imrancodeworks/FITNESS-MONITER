@@ -1,8 +1,9 @@
 import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { prisma } from "../src/lib/prisma";
-import { ChainRuleError, createChain, mutateChain } from "../src/lib/platform-chains";
+import { prisma } from "../src/backend/prisma";
+import { mutatePlatformGym } from "../src/backend/platform-governance";
+import { ChainRuleError, createChain, mutateChain } from "../src/backend/platform-chains";
 
 const admin = { id: "", email: "chain-test@platform.local" };
 
@@ -66,13 +67,19 @@ describe("Super-admin chains (branches)", () => {
     });
   });
 
-  it("plan default: a Starter gym limits its chain to one branch", async () => {
+  it("Starter is single-location: no second branch, even with a raised chain limit, and no downgrade inside a chain", async () => {
     await inRollback(async (tx) => {
       await makeAdmin(tx);
       const a = await makeGym(tx, "STARTER"), b = await makeGym(tx, "ENTERPRISE");
-      const org = await createChain({ name: "Starter Chain", ownerEmail: "s@chain.test", maxBranches: null }, admin, null, tx);
+      const org = await createChain({ name: "Starter Chain", ownerEmail: "s@chain.test", maxBranches: 5 }, admin, null, tx);
       await mutateChain(org.id, { action: "add-branch", gymId: a.gym.id }, admin, null, tx);
-      await assert.rejects(mutateChain(org.id, { action: "add-branch", gymId: b.gym.id }, admin, null, tx), /limit reached \(1\)/);
+      await assert.rejects(mutateChain(org.id, { action: "add-branch", gymId: b.gym.id }, admin, null, tx), /single location/);
+
+      const c = await makeGym(tx, "ENTERPRISE"), d = await makeGym(tx, "ENTERPRISE");
+      const pair = await createChain({ name: "Pair", ownerEmail: "p@chain.test", maxBranches: null }, admin, null, tx);
+      await mutateChain(pair.id, { action: "add-branch", gymId: c.gym.id }, admin, null, tx);
+      await mutateChain(pair.id, { action: "add-branch", gymId: d.gym.id }, admin, null, tx);
+      await assert.rejects(mutatePlatformGym({ gymId: c.gym.id, action: "tier", planTier: "STARTER" }, admin, null, tx), /single location/);
     });
   });
 });

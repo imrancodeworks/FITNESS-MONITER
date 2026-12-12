@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { createHash } from "node:crypto";
-import { clientIp } from "@/lib/client-ip";
-import { hitRateLimit } from "@/lib/rate-limit";
-import { platformNotFound, platformSameOrigin } from "@/lib/platform-http";
-import { PASSKEY_CHALLENGE_COOKIE, createLoginOptions, passkeyChallengeCookieOptions, signPasskeyChallenge } from "@/lib/platform-passkey";
+import { clientIp } from "@/backend/client-ip";
+import { hitRateLimit } from "@/backend/rate-limit";
+import { platformNotFound, platformSameOrigin } from "@/backend/platform-http";
+import { PASSKEY_CHALLENGE_COOKIE, createLoginOptions, passkeyChallengeCookieOptions, signPasskeyChallenge } from "@/backend/platform-passkey";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 

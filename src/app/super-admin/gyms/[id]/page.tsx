@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requirePlatformAdminPage } from "@/lib/platform-auth";
-import { getPlatformGymDetail } from "@/lib/platform-governance";
-import { effectiveMemberLimit, effectiveStaffLimit, isFeatureFlag, PLAN_CATALOG } from "@/lib/plan-catalog";
+import { requirePlatformAdminPage } from "@/backend/platform-auth";
+import { getPlatformGymDetail } from "@/backend/platform-governance";
+import { effectiveMemberLimit, effectiveStaffLimit, FEATURE_LABELS, isFeatureFlag, PLAN_CATALOG } from "@/shared/plan-catalog";
 import { Panel } from "../../components";
 import { GymControls } from "./gym-controls";
 
@@ -30,7 +30,7 @@ export default async function PlatformGymDetailPage({ params }: { params: Promis
       <section className="rounded-2xl border border-white/10 bg-[#2C3E50] p-5"><p className="text-sm text-white/55">Active members / quota</p><p className="mt-2 text-2xl font-bold text-[#DAF7A6]">{quota(gym.activeMembers, effectiveMemberLimit(gym.planTier, gym.maxActiveMembers))}</p></section>
       <section className="rounded-2xl border border-white/10 bg-[#2C3E50] p-5"><p className="text-sm text-white/55">Active staff / quota</p><p className="mt-2 text-2xl font-bold text-[#DAF7A6]">{quota(gym.activeStaff, effectiveStaffLimit(gym.planTier, gym.maxStaffUsers))}</p></section>
     </div>
-    <section className="mt-4 rounded-2xl border border-white/10 bg-[#2C3E50] p-5"><h2 className="font-semibold">Feature overrides</h2><div className="mt-3 flex flex-wrap gap-2">{overrides.length ? overrides.map(([key, value]) => <span key={key} className={`rounded-full px-3 py-1 text-xs ${value ? "bg-[#DAF7A6]/10 text-[#DAF7A6]" : "bg-white/10 text-white/65"}`}>{key.replaceAll("_", " ")}: {value ? "on" : "off"}</span>) : <span className="text-sm text-white/45">No custom overrides.</span>}</div></section>
+    <section className="mt-4 rounded-2xl border border-white/10 bg-[#2C3E50] p-5"><h2 className="font-semibold">Feature overrides</h2><div className="mt-3 flex flex-wrap gap-2">{overrides.length ? overrides.map(([key, value]) => <span key={key} className={`rounded-full px-3 py-1 text-xs ${value ? "bg-[#DAF7A6]/10 text-[#DAF7A6]" : "bg-white/10 text-white/65"}`}>{isFeatureFlag(key) ? FEATURE_LABELS[key] : key}: {value ? "on" : "off"}</span>) : <span className="text-sm text-white/45">No custom overrides.</span>}</div></section>
     <section className="mt-4 rounded-2xl border border-white/10 bg-[#2C3E50] p-5"><h2 className="font-semibold">Billing notes</h2><p className="mt-2 whitespace-pre-wrap break-words text-sm text-white/60">{gym.billingNotes || "No billing notes."}</p></section>
     <GymControls gymId={gym.id} currentTier={gym.planTier} status={gym.subscriptionStatus} memberLimit={effectiveMemberLimit(gym.planTier, gym.maxActiveMembers)} staffLimit={effectiveStaffLimit(gym.planTier, gym.maxStaffUsers)} activeMembers={gym.activeMembers} activeStaff={gym.activeStaff} plan={{ maxActiveMembers: PLAN_CATALOG[gym.planTier].maxActiveMembers, memberCeiling: PLAN_CATALOG[gym.planTier].memberCeiling, extraMemberPackSize: PLAN_CATALOG[gym.planTier].extraMemberPackSize, extraMemberPackInr: PLAN_CATALOG[gym.planTier].extraMemberPackInr }} />
   </Panel>;

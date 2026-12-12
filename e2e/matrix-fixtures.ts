@@ -1,8 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 import { PrismaClient, type PlanTier, type Prisma, type SubscriptionStatus } from "@prisma/client";
 import { DEMO_E2E_ADMIN_EMAIL, DEMO_E2E_ADMIN_PASSWORD, DEMO_E2E_TOTP_SECRET } from "./demo-admin";
-import { generateTotpCode } from "../src/lib/totp";
-import { signExpiring } from "../src/lib/signing";
+import { generateTotpCode } from "../src/backend/totp";
+import { signExpiring } from "../src/backend/signing";
 
 /** The seeded Koramangala branch every staff fixture belongs to (prisma/seed.js). */
 export const MATRIX_GYM_ID = "default-gym";
@@ -47,7 +47,7 @@ export const NAV: Array<{ name: string; href: string; roles: StaffRole[] | "all"
   { name: "Reports & Analytics", href: "/reports", roles: ["CHAIN_OWNER", "BRANCH_MANAGER"] },
   { name: "Monthly Profit & Loss", href: "/reports/profit-loss", roles: ["CHAIN_OWNER", "BRANCH_MANAGER"], feature: "profit_loss_erp" },
   { name: "Audit Trail", href: "/audit-log", roles: ["CHAIN_OWNER", "BRANCH_MANAGER"], feature: "audit_log_viewer" },
-  { name: "Trainer Payroll", href: "/reports/trainers", roles: ["CHAIN_OWNER", "BRANCH_MANAGER"], feature: "trainer_payroll" },
+  { name: "Payroll", href: "/reports/trainers", roles: ["CHAIN_OWNER", "BRANCH_MANAGER"], feature: "trainer_payroll" },
   { name: "Gym Settings", href: "/settings", roles: ["CHAIN_OWNER", "BRANCH_MANAGER"] },
   { name: "Staff & Roles", href: "/staff", roles: ["CHAIN_OWNER", "BRANCH_MANAGER"] },
 ];
@@ -141,7 +141,7 @@ export async function platformAdminLogin(page: Page, db: PrismaClient): Promise<
   await page.waitForURL((url) => url.pathname === "/super-admin");
 }
 
-/** Member sign-in link, as staff would share it on WhatsApp (src/lib/member-auth.ts). */
+/** Member sign-in link, as staff would share it on WhatsApp (src/backend/member-auth.ts). */
 export function memberLink(memberId: string): string {
   return `/m/auth/link?t=${encodeURIComponent(signExpiring("member-link", memberId, 10 * 60_000))}`;
 }

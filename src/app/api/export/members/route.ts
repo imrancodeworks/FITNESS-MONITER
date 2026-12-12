@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { staffForRoute } from "@/lib/auth-guard";
-import { prisma } from "@/lib/prisma";
-import { getMemberExportBatch, memberExportLine, MEMBER_EXPORT_MAX_ROWS, recordMemberExportAudit } from "@/lib/member-export";
+import { staffForRoute } from "@/backend/auth-guard";
+import { prisma } from "@/backend/prisma";
+import { getMemberExportBatch, memberExportLine, MEMBER_EXPORT_MAX_ROWS, recordMemberExportAudit } from "@/backend/member-export";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

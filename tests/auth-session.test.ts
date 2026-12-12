@@ -1,9 +1,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { sessionSecret, EnvError } from "../src/lib/env";
-import { hitRateLimit, isRateLimited, resetRateLimit } from "../src/lib/rate-limit";
-import { encrypt, decrypt } from "../src/lib/session";
-import { prisma } from "../src/lib/prisma";
+import { sessionSecret, EnvError } from "../src/backend/env";
+import { hitRateLimit, isRateLimited, resetRateLimit } from "../src/backend/rate-limit";
+import { encrypt, decrypt } from "../src/backend/session";
+import { prisma } from "../src/backend/prisma";
 
 describe("Auth & Session Hardening", () => {
   it("Startup fails when SESSION_SECRET is missing or short (<32 chars) in production", () => {

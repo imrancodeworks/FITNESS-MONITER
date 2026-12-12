@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
-import { requirePlatformAdminPage } from "@/lib/platform-auth";
-import { getChainDetail } from "@/lib/platform-chains";
+import { requirePlatformAdminPage } from "@/backend/platform-auth";
+import { getChainDetail } from "@/backend/platform-chains";
 import { Panel } from "../../components";
 import { ChainControls } from "../chain-forms";
 

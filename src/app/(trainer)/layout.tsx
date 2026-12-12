@@ -1,10 +1,10 @@
 export const dynamic = "force-dynamic";
 
-import { requirePageCapability } from "@/lib/auth-guard";
-import { getCurrentGym } from "@/lib/gym";
-import BackButton from "@/components/BackButton";
-import LiveRefresh from "@/components/LiveRefresh";
-import { DemoSandboxRibbon } from "@/components/demo/DemoSandboxRibbon";
+import { requirePageCapability } from "@/backend/auth-guard";
+import { getCurrentGym } from "@/backend/gym";
+import BackButton from "@/frontend/components/BackButton";
+import LiveRefresh from "@/frontend/components/LiveRefresh";
+import { DemoSandboxRibbon } from "@/frontend/components/demo/DemoSandboxRibbon";
 
 /** Mobile-first shell for the trainer portal (no desk sidebar). */
 export default async function TrainerLayout({ children }: { children: React.ReactNode }) {

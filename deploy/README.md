@@ -113,4 +113,4 @@ Do not drop the current production database as the first restore step. Test rest
 5. Check direct URL and server action/API denial after disabling each optional feature, then test re-enabling. Register biometric devices only after HTTPS, serial/device token, and IP policy are configured.
 6. Make a test member/payment/receipt, check staff phone masking and role visibility, perform a test cash close, and complete a backup/restore rehearsal before launch.
 
-For the complete route, server-action, API, quota, and role matrix, see the repository root `THREE_LAYER_SAAS_AUDIT.md`.
+For the complete route, server-action, API, quota, and role matrix, see `docs/THREE_LAYER_SAAS_AUDIT.md`.

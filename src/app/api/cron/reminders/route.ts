@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { cronAuthError } from "@/lib/cron-auth";
-import { log } from "@/lib/logger";
-import { runNamedJob } from "@/jobs/definitions";
+import { cronAuthError } from "@/backend/cron-auth";
+import { log } from "@/backend/logger";
+import { runNamedJob } from "@/backend/jobs/definitions";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;

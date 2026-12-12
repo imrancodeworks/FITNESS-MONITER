@@ -2,11 +2,11 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadEnvConfig } from '@next/env';
 loadEnvConfig(process.cwd());
-import { generateTotpCode, generateTotpSecret, verifyTotp, totpAuthUri } from '../src/lib/totp';
-import { encryptSecret, decryptSecret } from '../src/lib/crypto';
-import { platformPerimeterAllows } from '../src/lib/platform-perimeter';
-import { platformAdminSecret, EnvError } from '../src/lib/env';
-import { createPlatformToken, verifyPlatformToken, platformCookieOptions } from '../src/lib/platform-session';
+import { generateTotpCode, generateTotpSecret, verifyTotp, totpAuthUri } from '../src/backend/totp';
+import { encryptSecret, decryptSecret } from '../src/backend/crypto';
+import { platformPerimeterAllows } from '../src/backend/platform-perimeter';
+import { platformAdminSecret, EnvError } from '../src/backend/env';
+import { createPlatformToken, verifyPlatformToken, platformCookieOptions } from '../src/backend/platform-session';
 
 describe('Super-admin security primitives', () => {
   it('implements RFC 6238 six-digit SHA-1 vectors and one-step tolerance', () => {

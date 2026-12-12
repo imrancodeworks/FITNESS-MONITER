@@ -1,10 +1,11 @@
-import { log } from "@/lib/logger";
+import { log } from "@/backend/logger";
 import { NextResponse, type NextRequest } from "next/server";
-import { staffForRoute } from "@/lib/auth-guard";
-import { getCurrentGym } from "@/lib/gym";
-import { istMonthRange, trainerMonthStats } from "@/lib/trainer-stats";
-import { round2 } from "@/lib/payments";
-import { guardFeatureForApi } from "@/lib/feature-flags";
+import { staffForRoute } from "@/backend/auth-guard";
+import { getCurrentGym } from "@/backend/gym";
+import { istMonthRange } from "@/backend/trainer-stats";
+import { getPayroll, rowTotal } from "@/backend/payroll";
+import { round2 } from "@/shared/payments";
+import { guardFeatureForApi } from "@/backend/feature-flags";
 
 export const dynamic = "force-dynamic";
 
@@ -26,60 +27,23 @@ export async function GET(req: NextRequest) {
     if (guard) return guard;
 
     const range = istMonthRange(req.nextUrl.searchParams.get("month") ?? undefined);
-    const rows = await trainerMonthStats(gym.id, range);
+    const rows = await getPayroll(gym.id, range);
 
-    const header = [
-      "Trainer",
-      "Phone",
-      "Status",
-      "Base Salary (INR)",
-      "PT Sessions Completed",
-      "PT Packages Sold",
-      "PT Package Revenue (INR)",
-      "PT Fees Collected (INR)",
-      "Commission %",
-      "Commission Earned (INR)",
-      "Net Payout (INR)",
-    ];
+    const header = ["Employee", "Role", "Salary (INR)", "PT Sessions Completed", "PT Commission (INR)", "Bonus (INR)", "Total (INR)", "Status", "Paid By"];
+    const salary = (r: (typeof rows)[number]) => r.paid?.baseSalary ?? r.salary;
+    const commission = (r: (typeof rows)[number]) => r.paid?.commission ?? r.commission;
+    const bonus = (r: (typeof rows)[number]) => r.paid?.bonus ?? 0;
     const lines = rows.map((r) =>
-      [
-        r.name,
-        r.phone,
-        r.isActive ? "Active" : "Inactive",
-        r.isActive ? r.baseSalary : 0,
-        r.sessionsCompleted,
-        r.packagesSold,
-        r.packageRevenue,
-        r.ptCollected,
-        r.commissionPercent,
-        r.commissionEarned,
-        r.netPayout,
-      ]
+      [r.name, r.roleLabel, salary(r), r.sessions, commission(r), bonus(r), rowTotal(r), r.paid ? "Paid" : "Not paid", r.paid?.paymentMode ?? ""]
         .map(cell)
         .join(","),
     );
     const sum = (f: (r: (typeof rows)[number]) => number) => round2(rows.reduce((a, r) => a + f(r), 0));
-    lines.push(
-      [
-        "TOTAL",
-        "",
-        "",
-        sum((r) => (r.isActive ? r.baseSalary : 0)),
-        sum((r) => r.sessionsCompleted),
-        sum((r) => r.packagesSold),
-        sum((r) => r.packageRevenue),
-        sum((r) => r.ptCollected),
-        "",
-        sum((r) => r.commissionEarned),
-        sum((r) => r.netPayout),
-      ]
-        .map(cell)
-        .join(","),
-    );
+    lines.push(["TOTAL", "", sum(salary), sum((r) => r.sessions), sum(commission), sum(bonus), sum(rowTotal), "", ""].map(cell).join(","));
 
     // UTF-8 BOM so Excel renders ₹ and Indian names correctly.
-    const csv = `﻿${[cell(`${gym.name} — Trainer Salary Sheet — ${range.label}`), header.map(cell).join(","), ...lines].join("\r\n")}\r\n`;
-    const filename = `trainer-payroll-${range.key}.csv`;
+    const csv = `﻿${[cell(`${gym.name} — Salary Sheet — ${range.label}`), header.map(cell).join(","), ...lines].join("\r\n")}\r\n`;
+    const filename = `payroll-${range.key}.csv`;
     return new NextResponse(csv, {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",

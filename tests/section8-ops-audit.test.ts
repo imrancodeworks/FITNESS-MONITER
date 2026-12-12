@@ -10,15 +10,15 @@ loadEnvConfig(process.cwd());
 
 import { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
-import { prisma } from "../src/lib/prisma";
-import { cronAuthError } from "../src/lib/cron-auth";
-import { runJob } from "../src/jobs/job-run";
-import { JOBS } from "../src/jobs/definitions";
-import { sweepAccessStatus } from "../src/jobs/access-sweep";
-import { runReminders } from "../src/jobs/reminders";
-import { sendAutomatedNotification } from "../src/lib/notifications";
-import { whatsAppStatus, type SendResult } from "../src/lib/whatsapp";
-import { istAddDays, istToday } from "../src/lib/ist-date";
+import { prisma } from "../src/backend/prisma";
+import { cronAuthError } from "../src/backend/cron-auth";
+import { runJob } from "../src/backend/jobs/job-run";
+import { JOBS } from "../src/backend/jobs/definitions";
+import { sweepAccessStatus } from "../src/backend/jobs/access-sweep";
+import { runReminders } from "../src/backend/jobs/reminders";
+import { sendAutomatedNotification } from "../src/backend/notifications";
+import { whatsAppStatus, type SendResult } from "../src/backend/whatsapp";
+import { istAddDays, istToday } from "../src/shared/ist-date";
 
 /**
  * Section 8 — OPS-01 (scheduled jobs: cron auth, JobRun claims, sweep, reminder dedupe) and

@@ -17,7 +17,7 @@
     "tenant:create": "tsx scripts/onboard-gym.ts",
     "platform:create-admin": "tsx scripts/create-platform-admin.ts",
     "test:e2e": "playwright test",
-    "test:security": "tsx --test \"tests/**/*.test.ts\"",
+    "test:security": "tsx --test --test-concurrency=1 \"tests/**/*.test.ts\"",
     "test:scale": "tsx scripts/benchmark-scale.ts",
     "test:contracts": "tsx --test tests/contract-strict-schemas.test.ts",
     "test:e2e:matrix": "playwright test --project=\"Role matrix desktop\" --project=\"Role matrix mobile 390\" --project=\"API contracts\"",

@@ -1,11 +1,11 @@
-import { requirePageCapability } from "@/lib/auth-guard";
+import { requirePageCapability } from "@/backend/auth-guard";
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { getCurrentGym } from "@/lib/gym";
-import { getKioskFeed } from "@/lib/kiosk-feed";
-import { getAppBaseUrl } from "@/lib/receipt-link";
-import { initials } from "@/lib/access";
-import KioskScreen from "@/components/kiosk/KioskScreen";
+import { getCurrentGym } from "@/backend/gym";
+import { getKioskFeed } from "@/backend/kiosk-feed";
+import { getAppBaseUrl } from "@/backend/receipt-link";
+import { initials } from "@/shared/access";
+import KioskScreen from "@/frontend/components/kiosk/KioskScreen";
 
 export const metadata: Metadata = { title: "Reception Kiosk" };
 

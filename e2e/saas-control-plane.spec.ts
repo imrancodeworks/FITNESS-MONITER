@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { DEMO_E2E_ADMIN_EMAIL, DEMO_E2E_ADMIN_PASSWORD, DEMO_E2E_TOTP_SECRET } from "./demo-admin";
-import { generateTotpCode } from "../src/lib/totp";
+import { generateTotpCode } from "../src/backend/totp";
 
 test("platform provisions, upgrades, suspends and reactivates a Starter tenant", async ({ page, browser }, testInfo) => {
   test.setTimeout(120_000);
@@ -42,6 +42,7 @@ test("platform provisions, upgrades, suspends and reactivates a Starter tenant",
     await createForm.locator('select[name="status"]').selectOption("ACTIVE");
     await page.getByLabel("Expiry date (IST)").fill(new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10));
     await page.getByRole("button", { name: "Create gym" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "OK" }).click();
     await page.waitForURL(/\/super-admin\/gyms\//);
     const detailPath = new URL(page.url()).pathname;
     const gym = await db.gym.findUniqueOrThrow({ where: { slug }, select: { id: true } });

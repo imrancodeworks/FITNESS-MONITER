@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { getMemberSessionId, memberPassToken } from "@/lib/member-auth";
-import { prisma } from "@/lib/prisma";
-import { guardFeatureForApi } from "@/lib/feature-flags";
-import { getGymSubscriptionLifecycle } from "@/lib/entitlements";
+import { getMemberSessionId, memberPassToken } from "@/backend/member-auth";
+import { prisma } from "@/backend/prisma";
+import { guardFeatureForApi } from "@/backend/feature-flags";
+import { getGymSubscriptionLifecycle } from "@/backend/entitlements";
 
 export const dynamic = "force-dynamic";
 
@@ -13,9 +13,9 @@ export async function GET() {
 
   const member = await prisma.member.findUnique({
     where: { id: memberId },
-    select: { gymId: true },
+    select: { gymId: true, isArchived: true },
   });
-  if (!member) return NextResponse.json({ error: "Member not found" }, { status: 404 });
+  if (!member || member.isArchived) return NextResponse.json({ error: "Member not found" }, { status: 404 });
   const lifecycle = await getGymSubscriptionLifecycle(member.gymId);
   if (lifecycle.status === "SUSPENDED" || lifecycle.status === "NOT_FOUND") return NextResponse.json({ error: "SUBSCRIPTION_SUSPENDED" }, { status: 403, headers: { "Cache-Control": "no-store" } });
 

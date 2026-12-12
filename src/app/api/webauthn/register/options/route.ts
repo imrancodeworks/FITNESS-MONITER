@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { readJsonRequest, WebAuthnRegisterOptionsBody } from "@/lib/route-schemas";
-import { guardFeatureForApi } from "@/lib/feature-flags";
-import { hitRateLimit } from "@/lib/rate-limit";
-import { clientIp } from "@/lib/client-ip";
-import { publicWebAuthnError } from "@/lib/webauthn-errors";
-import { getMemberRegistrationOptions } from "@/lib/webauthn";
-import { getStaffContext, hasBranchAccess } from "@/lib/auth-guard";
-import { getGymSubscriptionLifecycle } from "@/lib/entitlements";
-import { getMemberSessionId } from "@/lib/member-auth";
+import { readJsonRequest, WebAuthnRegisterOptionsBody } from "@/backend/route-schemas";
+import { guardFeatureForApi } from "@/backend/feature-flags";
+import { hitRateLimit } from "@/backend/rate-limit";
+import { clientIp } from "@/backend/client-ip";
+import { publicWebAuthnError } from "@/backend/webauthn-errors";
+import { getMemberRegistrationOptions } from "@/backend/webauthn";
+import { getStaffContext, hasBranchAccess } from "@/backend/auth-guard";
+import { getGymSubscriptionLifecycle } from "@/backend/entitlements";
+import { getMemberSessionId } from "@/backend/member-auth";
 
 export async function POST(req: NextRequest) {
   try {

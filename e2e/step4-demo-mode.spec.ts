@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { DEMO_E2E_ADMIN_EMAIL, DEMO_E2E_ADMIN_PASSWORD, DEMO_E2E_TOTP_SECRET } from "./demo-admin";
-import { generateTotpCode } from "../src/lib/totp";
+import { generateTotpCode } from "../src/backend/totp";
 
 test("platform admin resets, previews a tier, launches demo manager, and exits safely", async ({ page }) => {
   const errors: string[] = [];

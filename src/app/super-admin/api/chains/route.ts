@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { clientIp } from "@/lib/client-ip";
-import { requirePlatformAdmin } from "@/lib/platform-auth";
-import { createChain } from "@/lib/platform-chains";
-import { platformApiError, platformNotFound, platformSameOrigin, readPlatformJson } from "@/lib/platform-http";
-import { CreateChainSchema } from "@/lib/platform-schemas";
+import { clientIp } from "@/backend/client-ip";
+import { requirePlatformAdmin } from "@/backend/platform-auth";
+import { createChain } from "@/backend/platform-chains";
+import { platformApiError, platformNotFound, platformSameOrigin, readPlatformJson } from "@/backend/platform-http";
+import { CreateChainSchema } from "@/backend/platform-schemas";
 
 export async function POST(request: Request) {
   const hidden = platformNotFound(request);

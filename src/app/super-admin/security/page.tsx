@@ -1,6 +1,6 @@
-import { requirePlatformAdminPage } from "@/lib/platform-auth";
-import { totpFallbackAllowed } from "@/lib/platform-passkey";
-import { prisma } from "@/lib/prisma";
+import { requirePlatformAdminPage } from "@/backend/platform-auth";
+import { totpFallbackAllowed } from "@/backend/platform-passkey";
+import { prisma } from "@/backend/prisma";
 import { Panel } from "../components";
 import { PasskeyManager } from "./passkey-manager";
 

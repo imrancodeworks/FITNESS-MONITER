@@ -1,9 +1,9 @@
-import { log } from "@/lib/logger";
+import { log } from "@/backend/logger";
 import { NextResponse } from "next/server";
-import { staffForRoute } from "@/lib/auth-guard";
-import { getCurrentGym } from "@/lib/gym";
-import { getKioskFeed } from "@/lib/kiosk-feed";
-import { getAppBaseUrl } from "@/lib/receipt-link";
+import { staffForRoute } from "@/backend/auth-guard";
+import { getCurrentGym } from "@/backend/gym";
+import { getKioskFeed } from "@/backend/kiosk-feed";
+import { getAppBaseUrl } from "@/backend/receipt-link";
 
 export const dynamic = "force-dynamic";
 

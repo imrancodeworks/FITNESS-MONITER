@@ -1,21 +1,22 @@
+import { whatsAppStatus } from "@/backend/whatsapp";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ArrowLeft, CheckCircle2, ExternalLink } from "lucide-react";
 
-import { prisma } from "@/lib/prisma";
-import { getCurrentGym } from "@/lib/gym";
-import { formatINR } from "@/lib/payments";
-import { receiptNumber } from "@/lib/receipt";
-import PrintFrameButton from "@/components/receipts/PrintFrameButton";
-import WhatsAppButton from "@/components/WhatsAppButton";
-import { receiptMessageText, waMeLink } from "@/lib/messages";
-import { ptPackageLabel } from "@/lib/crm";
-import { getAppBaseUrl, publicReceiptUrl } from "@/lib/receipt-link";
-import { requirePageCapability } from "@/lib/auth-guard";
-import { can } from "@/lib/permissions";
-import { shouldMaskPhones } from "@/lib/phone-mask";
-import VoidPaymentForm from "@/components/receipts/VoidPaymentForm";
+import { prisma } from "@/backend/prisma";
+import { getCurrentGym } from "@/backend/gym";
+import { formatINR } from "@/shared/payments";
+import { receiptNumber } from "@/backend/receipt";
+import PrintFrameButton from "@/frontend/components/receipts/PrintFrameButton";
+import WhatsAppButton from "@/frontend/components/WhatsAppButton";
+import { receiptMessageText, waMeLink } from "@/shared/messages";
+import { ptPackageLabel } from "@/shared/crm";
+import { getAppBaseUrl, publicReceiptUrl } from "@/backend/receipt-link";
+import { requirePageCapability } from "@/backend/auth-guard";
+import { can } from "@/shared/permissions";
+import { shouldMaskPhones } from "@/backend/phone-mask";
+import VoidPaymentForm from "@/frontend/components/receipts/VoidPaymentForm";
 
 function shareLink(
   baseUrl: string | null,
@@ -96,7 +97,7 @@ export default async function ReceiptPreviewPage({ params, searchParams }: PageP
       {justRecorded && (
         <div className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">
           <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-          Payment of {formatINR(payment.amount)} recorded. A WhatsApp receipt has been queued for the member — you can also print or share it below.
+          Payment of {formatINR(payment.amount)} recorded. {!whatsAppStatus().simulated ? "A WhatsApp receipt has been queued for the member — you can also print or share it below." : "Automatic WhatsApp is not set up, so share or print the receipt below."}
         </div>
       )}
 

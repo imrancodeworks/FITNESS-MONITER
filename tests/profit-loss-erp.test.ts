@@ -1,12 +1,12 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { prisma } from "../src/lib/prisma";
-import { getProfitLoss, getProfitLossTrend, istMonthRange, parseProfitLossMonth } from "../src/lib/profit-loss";
-import { isFeatureEnabled } from "../src/lib/feature-flags";
-import { can } from "../src/lib/permissions";
-import { sanitizeSpreadsheetCell } from "../src/lib/member-import";
-import { writeAudit } from "../src/lib/audit";
+import { prisma } from "../src/backend/prisma";
+import { getProfitLoss, getProfitLossTrend, istMonthRange, parseProfitLossMonth } from "../src/backend/profit-loss";
+import { isFeatureEnabled } from "../src/backend/feature-flags";
+import { can } from "../src/shared/permissions";
+import { sanitizeSpreadsheetCell } from "../src/backend/member-import";
+import { writeAudit } from "../src/backend/audit";
 
 describe("Monthly Profit & Loss ERP", () => {
   it("parses a bounded month and computes IST calendar boundaries", () => {

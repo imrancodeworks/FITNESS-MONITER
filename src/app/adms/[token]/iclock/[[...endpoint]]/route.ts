@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
-import { admsCdataGet, admsCdataPost, admsDeviceCmd, admsGetRequest, admsPing } from "@/lib/adms-handlers";
-import { admsText } from "@/lib/iclock-http";
+import { admsCdataGet, admsCdataPost, admsDeviceCmd, admsGetRequest, admsPing } from "@/backend/adms-handlers";
+import { admsText } from "@/backend/iclock-http";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;

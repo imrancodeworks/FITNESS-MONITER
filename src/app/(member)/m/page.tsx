@@ -1,16 +1,16 @@
-import { formatIst } from "@/lib/ist-date";
+import { formatIst } from "@/shared/ist-date";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { CalendarDays, Dumbbell, Flame, ReceiptText, RefreshCw, ShieldAlert, ShieldCheck, Trophy } from "lucide-react";
-import { getMemberSessionId, memberPassToken } from "@/lib/member-auth";
-import { getMemberDashboard } from "@/lib/member-app";
-import { getAppBaseUrl, publicPayUrl, publicReceiptUrl } from "@/lib/receipt-link";
-import { VERIFIED_STATUS_LABELS } from "@/lib/access";
-import { formatINR } from "@/lib/payments";
-import { istDateKey } from "@/lib/time";
-import { cn } from "@/lib/utils";
-import MemberPassQr from "@/components/member/MemberPassQr";
-import MemberLogoutButton from "@/components/member/MemberLogoutButton";
+import { getMemberSessionId, memberPassToken } from "@/backend/member-auth";
+import { getMemberDashboard } from "@/backend/member-app";
+import { getAppBaseUrl, publicPayUrl, publicReceiptUrl } from "@/backend/receipt-link";
+import { VERIFIED_STATUS_LABELS } from "@/shared/access";
+import { formatINR } from "@/shared/payments";
+import { istDateKey } from "@/shared/time";
+import { cn } from "@/shared/utils";
+import MemberPassQr from "@/frontend/components/member/MemberPassQr";
+import MemberLogoutButton from "@/frontend/components/member/MemberLogoutButton";
 
 const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
 

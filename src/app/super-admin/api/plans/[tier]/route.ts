@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import type { PlanTier } from "@prisma/client";
-import { clientIp } from "@/lib/client-ip";
-import { requirePlatformAdmin } from "@/lib/platform-auth";
-import { platformApiError, platformNotFound, platformSameOrigin, readPlatformJson } from "@/lib/platform-http";
-import { PlatformPlanRuleSchema } from "@/lib/platform-schemas";
-import { PLAN_TIERS, savePlanRule } from "@/lib/plan-rules";
+import { clientIp } from "@/backend/client-ip";
+import { requirePlatformAdmin } from "@/backend/platform-auth";
+import { platformApiError, platformNotFound, platformSameOrigin, readPlatformJson } from "@/backend/platform-http";
+import { PlatformPlanRuleSchema } from "@/backend/platform-schemas";
+import { PLAN_TIERS, savePlanRule } from "@/backend/plan-rules";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 

@@ -1,14 +1,14 @@
-import { log } from "@/lib/logger";
+import { log } from "@/backend/logger";
 import { after, NextResponse, type NextRequest } from "next/server";
-import { KioskPassBody, readJsonRequest } from "@/lib/route-schemas";
-import { prisma } from "@/lib/prisma";
-import { staffForRoute } from "@/lib/auth-guard";
-import { getCurrentGym } from "@/lib/gym";
-import { VERIFIED_STATUS_LABELS } from "@/lib/access";
-import { accessMemberInclude, syncMemberAccessSafely } from "@/lib/devices";
-import { verifyMemberPass } from "@/lib/member-auth";
-import { recordGatePunch } from "@/lib/punch";
-import { canCheckInAt } from "@/lib/roaming";
+import { KioskPassBody, readJsonRequest } from "@/backend/route-schemas";
+import { prisma } from "@/backend/prisma";
+import { staffForRoute } from "@/backend/auth-guard";
+import { getCurrentGym } from "@/backend/gym";
+import { VERIFIED_STATUS_LABELS } from "@/shared/access";
+import { accessMemberInclude, syncMemberAccessSafely } from "@/backend/devices";
+import { verifyMemberPass } from "@/backend/member-auth";
+import { recordGatePunch } from "@/backend/punch";
+import { canCheckInAt } from "@/backend/roaming";
 
 export const dynamic = "force-dynamic";
 

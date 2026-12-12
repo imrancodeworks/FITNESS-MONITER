@@ -5,17 +5,17 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { PlanTier, Prisma, PrismaClient } from "@prisma/client";
-import { prisma } from "../src/lib/prisma";
-import { applyPlanRule, DEFAULT_PLAN_CATALOG, FEATURE_FLAGS, GROWTH_PRO_FEATURES, OPERATIONAL_OPT_IN_FEATURES, PLAN_CATALOG, type FeatureFlag } from "../src/lib/plan-catalog";
-import { featureDefaultsForTier, provisionTenant, type TenantInput } from "../src/lib/tenant-provisioning";
-import { createPlatformGym, mutatePlatformGym } from "../src/lib/platform-governance";
-import { assertActiveMemberQuota, getGymSubscriptionLifecycle, isFeatureEffectivelyEnabled, isFeatureEntitled, QuotaExceededError, subscriptionStatusAt } from "../src/lib/entitlements";
-import { assertFeatureForAction, guardFeatureForApi } from "../src/lib/feature-flags";
-import { applyFeatureSettings } from "../src/lib/feature-settings";
-import { assertStaffChangeWithinQuota } from "../src/lib/staff-quota";
-import { savePlanRule } from "../src/lib/plan-rules";
-import { subscriptionLifecycle } from "../src/jobs/definitions";
-import { istAddDays, istEndOfDay, istStartOfDay } from "../src/lib/ist-date";
+import { prisma } from "../src/backend/prisma";
+import { applyPlanRule, DEFAULT_PLAN_CATALOG, FEATURE_FLAGS, GROWTH_PRO_FEATURES, OPERATIONAL_OPT_IN_FEATURES, PLAN_CATALOG, type FeatureFlag } from "../src/shared/plan-catalog";
+import { featureDefaultsForTier, provisionTenant, type TenantInput } from "../src/backend/tenant-provisioning";
+import { createPlatformGym, mutatePlatformGym } from "../src/backend/platform-governance";
+import { assertActiveMemberQuota, getGymSubscriptionLifecycle, isFeatureEffectivelyEnabled, isFeatureEntitled, QuotaExceededError, subscriptionStatusAt } from "../src/backend/entitlements";
+import { assertFeatureForAction, guardFeatureForApi } from "../src/backend/feature-flags";
+import { applyFeatureSettings } from "../src/backend/feature-settings";
+import { assertStaffChangeWithinQuota } from "../src/backend/staff-quota";
+import { savePlanRule } from "../src/backend/plan-rules";
+import { subscriptionLifecycle } from "../src/backend/jobs/definitions";
+import { istAddDays, istEndOfDay, istStartOfDay } from "../src/shared/ist-date";
 
 /**
  * Multi-tenancy, subscription lifecycle and 3-layer gating acceptance (TEN-01 … TEN-07).

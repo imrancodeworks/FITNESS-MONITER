@@ -2,12 +2,12 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import type { RegistrationResponseJSON } from "@simplewebauthn/server";
-import { clientIp } from "@/lib/client-ip";
-import { requirePlatformAdmin } from "@/lib/platform-auth";
-import { writePlatformAudit } from "@/lib/platform-audit";
-import { platformNotFound, platformSameOrigin, readPlatformJson } from "@/lib/platform-http";
-import { PASSKEY_CHALLENGE_COOKIE, claimPasskeyChallenge, passkeyChallengeCookieOptions, readPasskeyChallenge, verifyAndStoreRegistration } from "@/lib/platform-passkey";
-import { prisma } from "@/lib/prisma";
+import { clientIp } from "@/backend/client-ip";
+import { requirePlatformAdmin } from "@/backend/platform-auth";
+import { writePlatformAudit } from "@/backend/platform-audit";
+import { platformNotFound, platformSameOrigin, readPlatformJson } from "@/backend/platform-http";
+import { PASSKEY_CHALLENGE_COOKIE, claimPasskeyChallenge, passkeyChallengeCookieOptions, readPasskeyChallenge, verifyAndStoreRegistration } from "@/backend/platform-passkey";
+import { prisma } from "@/backend/prisma";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const MAX_PASSKEYS = 10;
